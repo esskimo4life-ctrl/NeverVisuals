@@ -57,12 +57,14 @@ public class Afterimage extends Module {
       .range(1.0F, 24.0F);
    private final ValueSetting rise = new ValueSetting("setting.afterimage.rise.name", "setting.afterimage.rise.desc")
       .setValue(100.0F)
-      .range(0.0F, 300.0F);
+      .range(0.0F, 300.0F)
+      .visible(() -> !this.style.isSelected("Sandevistan"));
    private final ValueSetting opacity = new ValueSetting("setting.afterimage.opacity.name", "setting.afterimage.opacity.desc")
       .setValue(100.0F)
       .range(10.0F, 100.0F);
    private final BooleanSetting dust = new BooleanSetting("setting.afterimage.dust.name", "setting.afterimage.dust.desc")
-      .setValue(true);
+      .setValue(true)
+      .visible(() -> !this.style.isSelected("Sandevistan"));
    private final BooleanSetting onWalk = new BooleanSetting("setting.afterimage.onwalk.name", "setting.afterimage.onwalk.desc")
       .setValue(true);
    private final ValueSetting walkStep = new ValueSetting("setting.afterimage.walkstep.name", "setting.afterimage.walkstep.desc")
@@ -81,9 +83,6 @@ public class Afterimage extends Module {
       .visible(this.onSprint::isValue);
    private final BooleanSetting onHit = new BooleanSetting("setting.afterimage.onhit.name", "setting.afterimage.onhit.desc")
       .setValue(false);
-   private final BooleanSetting sandevistanLines = new BooleanSetting("setting.afterimage.sandevistanlines.name", "setting.afterimage.sandevistanlines.desc")
-      .setValue(true)
-      .visible(() -> this.style.isSelected("Sandevistan"));
    private final SelectSetting colorMode = new SelectSetting("setting.afterimage.colormode.name", "setting.afterimage.colormode.desc")
       .value("Sync", "Custom")
       .selected("Sync");
@@ -129,7 +128,6 @@ public class Afterimage extends Module {
          this.onSprint,
          this.sprintInterval,
          this.onHit,
-         this.sandevistanLines,
          this.colorMode,
          this.customColor,
          this.customColor2
@@ -304,21 +302,25 @@ public class Afterimage extends Module {
             continue;
          }
 
+         boolean isSandevistan = "Sandevistan".equals(styleName);
          float t = Math.max(0.0F, Math.min(1.0F, echo.age / life));
          float fade = "Statue".equals(styleName)
             ? 1.0F - Math.max(0.0F, Math.min(1.0F, (t - 0.45F) / 0.55F))
-            : (float)Math.pow(1.0F - t, 1.5);
+            : (isSandevistan ? (float)Math.pow(1.0F - t, 1.25) : (float)Math.pow(1.0F - t, 1.5));
 
          double dx = echo.x - camPos.x;
          double dy = echo.y + 1.0 - camPos.y;
          double dz = echo.z - camPos.z;
-         float nearFade = smoothstep(0.7F, 1.5F, (float)Math.sqrt(dx * dx + dy * dy + dz * dz));
+         float dist = (float)Math.sqrt(dx * dx + dy * dy + dz * dz);
+         float nearFade = isSandevistan && !mc.options.getCameraType().isFirstPerson()
+            ? smoothstep(0.22F, 0.58F, dist)
+            : smoothstep(0.7F, 1.5F, dist);
          float visible = fade * nearFade * baseOpacity;
          if (visible <= 0.01F) {
             continue;
          }
 
-         int tint = "Sandevistan".equals(styleName) ? sandevistanColor(echo.seq, t) : this.getAccentColor(t);
+         int tint = isSandevistan ? sandevistanColor(echo.seq, t) : this.getAccentColor(t);
          int light = "Statue".equals(styleName) ? echo.light : 15728880;
          int argb;
          RenderType renderType;
@@ -326,7 +328,7 @@ public class Afterimage extends Module {
          switch (styleName) {
             case "Sandevistan" -> {
                renderType = RenderTypes.entityTranslucentEmissive(WHITE_TEX_ID);
-               argb = ColorUtil.multAlpha(tint, visible * 0.72F);
+               argb = ColorUtil.multAlpha(tint, visible * 0.78F);
             }
             case "Hologram" -> {
                renderType = RenderTypes.entityTranslucentEmissive(WHITE_TEX_ID);
@@ -347,7 +349,6 @@ public class Afterimage extends Module {
             }
          }
 
-         boolean isSandevistan = "Sandevistan".equals(styleName);
          double liftOffset = isSandevistan ? 0.0 : (double)(t * t * 0.45F * lift);
          float grow = 0.9375F * (1.0F + (isSandevistan || "Statue".equals(styleName) ? 0.0F : 0.05F * t));
 
@@ -390,36 +391,8 @@ public class Afterimage extends Module {
 
    @EventHandler
    public void onWorldRender(WorldRenderEvent event) {
-      if (!this.isEnabled() || mc.gameRenderer == null) {
+      if (!this.isEnabled() || mc.gameRenderer == null || this.style.isSelected("Sandevistan")) {
          return;
-      }
-
-      if (this.style.isSelected("Sandevistan") && this.sandevistanLines.isValue() && this.echoes.size() >= 2) {
-         float life = Math.max(0.2F, this.lifetime.getValue());
-         float baseOp = this.opacity.getValue() / 100.0F;
-         for (int i = 1; i < this.echoes.size(); i++) {
-            Afterimage.Echo a = this.echoes.get(i - 1);
-            Afterimage.Echo b = this.echoes.get(i);
-            float tb = Math.max(0.0F, Math.min(1.0F, b.age / life));
-            float alpha = (float)Math.pow(1.0F - tb, 1.4) * baseOp * 0.75F;
-            if (alpha <= 0.02F) {
-               continue;
-            }
-            int cA = ColorUtil.multAlpha(sandevistanColor(a.seq, Math.min(1.0F, a.age / life)), alpha);
-            int cB = ColorUtil.multAlpha(sandevistanColor(b.seq, tb), alpha);
-            double[] heights = {0.35, 0.95, 1.45};
-            for (double hOff : heights) {
-               Render3DUtil.drawLine(
-                  null,
-                  new Vec3(a.x, a.y + hOff, a.z),
-                  new Vec3(b.x, b.y + hOff, b.z),
-                  cA,
-                  cB,
-                  1.8F,
-                  true
-               );
-            }
-         }
       }
 
       if (!this.dust.isValue() || this.motes.isEmpty()) {
@@ -443,6 +416,13 @@ public class Afterimage extends Module {
    }
 
    private void advanceMotes(float dt, float life, float time) {
+      if (this.style.isSelected("Sandevistan")) {
+         if (!this.motes.isEmpty()) {
+            this.motes.clear();
+         }
+         this.moteBudget = 0.0F;
+         return;
+      }
       for (int i = this.motes.size() - 1; i >= 0; i--) {
          double[] mote = this.motes.get(i);
          mote[3] += dt;

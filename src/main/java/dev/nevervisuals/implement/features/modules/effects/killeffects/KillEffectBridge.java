@@ -7,6 +7,11 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.nevervisuals.api.system.font.FontRenderer;
+import dev.nevervisuals.api.system.font.Fonts;
+import dev.nevervisuals.api.system.shape.ShapeProperties;
+import dev.nevervisuals.base.util.color.ColorUtil;
+import dev.nevervisuals.base.util.math.ProjectionUtil;
 import dev.nevervisuals.base.util.render.compat.RawFramebuffer;
 import dev.nevervisuals.mixins.accessor.RenderTypeAccessor;
 import java.util.ArrayDeque;
@@ -15,6 +20,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -116,8 +122,10 @@ public final class KillEffectBridge {
       long startNanos = System.nanoTime();
       Vec3 modelOrigin = surface != null && (cfg.mode() == KillEffectMode.BUS || cfg.mode() == KillEffectMode.SPIRIT)
          ? surface.origin() : feet;
-      EntityVisual entityVisual = !isShahed && target != null
+      EntityVisual entityVisual = !isShahed && cfg.mode() != KillEffectMode.SPIRIT && target != null
          ? EntityVisual.capture(dispatcher, target, modelOrigin, viewerPos, cfg.mode(), startNanos) : null;
+      GhostPlayerSprite ghostSprite = cfg.mode() == KillEffectMode.SPIRIT
+         ? GhostPlayerSprite.capture(target, modelOrigin, cfg.primaryColor(), startNanos) : null;
 
       EFFECTS.addLast(new ParticleEffect(
          level,
@@ -130,6 +138,7 @@ public final class KillEffectBridge {
          seedAngle,
          skyFactor,
          entityVisual,
+         ghostSprite,
          snapshot,
          startNanos
       ));
@@ -189,12 +198,75 @@ public final class KillEffectBridge {
          if (effect.entityVisual() != null) {
             effect.entityVisual().submit(ctx, camPos, now);
          }
+         if (effect.ghostSprite() != null) {
+            effect.ghostSprite().submit(ctx, camPos, now);
+         }
          if (effect.energyVisual() != null) {
             effect.energyVisual().submit(ctx, camPos, now);
          }
          if (effect.customKillVisual() != null) {
             effect.customKillVisual().submit(ctx, camPos, now);
          }
+      }
+   }
+
+   public static void renderHud(GuiGraphics context) {
+      List<ParticleEffect> active = renderEffects;
+      if (active.isEmpty() || context == null) {
+         return;
+      }
+      Minecraft mc = Minecraft.getInstance();
+      if (mc == null || mc.getWindow() == null) {
+         return;
+      }
+      int sw = mc.getWindow().getGuiScaledWidth();
+      int sh = mc.getWindow().getGuiScaledHeight();
+      long now = System.nanoTime();
+      FontRenderer font = Fonts.getSize(10, Fonts.Type.INTER_BOLD);
+      var matrix = context.pose();
+
+      for (ParticleEffect effect : active) {
+         if (effect.mode() != KillEffectMode.GRAVE || effect.victimName() == null || effect.victimName().isEmpty()) {
+            continue;
+         }
+         long elapsed = now - effect.startedAtNanos();
+         if (elapsed < 0L || elapsed >= KillEffectMode.GRAVE.durationNanos) {
+            continue;
+         }
+         double t = (double)elapsed / KillEffectMode.GRAVE.durationNanos;
+         if (t < 0.22 || t > 0.92) {
+            continue;
+         }
+         float alpha = (float)(KillMeshHelper.smooth(0.22, 0.30, t) * (1.0 - KillMeshHelper.smooth(0.80, 0.92, t)));
+         if (alpha <= 0.03F) {
+            continue;
+         }
+         Vec3 worldPt = effect.origin().add(0.0, 2.05, 0.0);
+         Vec3 screen = ProjectionUtil.worldSpaceToScreenSpace(worldPt);
+         if (screen.z <= 0.0 || screen.z >= 1.0) {
+            continue;
+         }
+         if (screen.x < -40.0 || screen.x > sw + 40.0 || screen.y < -20.0 || screen.y > sh + 20.0) {
+            continue;
+         }
+         String label = "⚔ " + effect.victimName();
+         float textW = font.getStringWidth(label);
+         float pillW = textW + 12.0F;
+         float pillH = 15.0F;
+         float px = (float)screen.x - pillW * 0.5F;
+         float py = (float)screen.y - pillH;
+         int accent = ColorUtil.multAlpha(0xFF000000 | (effect.primaryRgb() & 0xFFFFFF), alpha * 0.85F);
+         int bg = ColorUtil.multAlpha(0xDD0B0C14, alpha);
+         int fg = ColorUtil.multAlpha(0xFFF3F4F6, alpha);
+         dev.nevervisuals.base.QuickImports.rectangle.render(
+            ShapeProperties.create(matrix, px, py, pillW, pillH)
+               .round(4.0F)
+               .thickness(0.8F)
+               .outlineColor(accent)
+               .color(bg)
+               .build()
+         );
+         font.drawCenteredInRow(matrix, label, px, py, pillW, pillH, fg);
       }
    }
 

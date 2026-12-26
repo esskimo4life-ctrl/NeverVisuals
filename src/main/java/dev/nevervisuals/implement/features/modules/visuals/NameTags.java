@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.Holder;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -79,6 +80,9 @@ public class NameTags extends Module {
             if (player == mc.player && (!this.showSelf.isValue() || mc.options.getCameraType().isFirstPerson())) {
                continue;
             }
+            if ((player.isInvisible() || player.isInvisibleTo(mc.player) || player.hasEffect(MobEffects.INVISIBILITY)) && !this.hasArmor(player)) {
+               continue;
+            }
             if (!this.isLineOfSightVisible(camPos, player)) {
                continue;
             }
@@ -112,6 +116,15 @@ public class NameTags extends Module {
    /**
     * Anti-wallhack check: never render tags through solid blocks.
     */
+   private boolean hasArmor(Player player) {
+      for (EquipmentSlot slot : ARMOR_SLOTS) {
+         if (!player.getItemBySlot(slot).isEmpty()) {
+            return true;
+         }
+      }
+      return false;
+   }
+
    private boolean isLineOfSightVisible(Vec3 camPos, Entity target) {
       if (mc.level == null || mc.player == null) {
          return false;

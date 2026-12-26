@@ -1,6 +1,7 @@
 package dev.nevervisuals.implement.features.modules.effects.killeffects;
 
 import dev.nevervisuals.api.system.sound.SoundManager;
+import dev.nevervisuals.base.util.entity.VisibleUtils;
 import java.util.List;
 import java.util.Random;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -32,8 +33,11 @@ final class ParticleEffect {
    private final long hiddenUntilNanos;
    private final ShahedVisual shahedVisual;
    private final EntityVisual entityVisual;
+   private final GhostPlayerSprite ghostSprite;
    private final EnergyVisual energyVisual;
    private final CustomKillVisual customKillVisual;
+   private final String victimName;
+   private final int primaryRgb;
 
    private int age;
    private final long startedAtNanos;
@@ -52,6 +56,7 @@ final class ParticleEffect {
       double shahedSeed,
       double ambient,
       EntityVisual entityVisual,
+      GhostPlayerSprite ghostSprite,
       EntitySnapshot shahedTargetSnapshot,
       long nowNanos
    ) {
@@ -87,25 +92,29 @@ final class ParticleEffect {
          );
 
       this.shahedScar = ground.contacts().isEmpty() ? null : new ShahedScar(ground.contacts());
-      this.hiddenTarget = (entityVisual != null || targetVisual != null) ? target : null;
+      this.hiddenTarget = (entityVisual != null || ghostSprite != null || targetVisual != null) ? target : null;
       this.hiddenUntilNanos = this.mode == KillEffectMode.SHAHED ? ShahedTiming.END_NANOS : this.mode.durationNanos;
       ShahedDebrisTerrain debrisTerrain = this.mode == KillEffectMode.SHAHED ? null : new ShahedDebrisTerrain(world, this.origin);
       this.energyVisual = this.mode == KillEffectMode.LIGHTNING
          ? new EnergyVisual(this.mode, this.origin, rawHeight, cfg.primaryColor(), debrisTerrain, nowNanos)
          : null;
       this.entityVisual = entityVisual;
+      this.ghostSprite = ghostSprite;
+      this.primaryRgb = cfg.primaryColor();
+      this.victimName = target != null ? VisibleUtils.getDisplayName(target) : "";
       Identifier victimSkin = target instanceof AbstractClientPlayer acp && acp.getSkin() != null && acp.getSkin().body() != null
          ? acp.getSkin().body().texturePath()
          : null;
-      double balloonFaceYaw = Math.atan2(viewerPos.x - this.origin.x, viewerPos.z - this.origin.z);
-      this.customKillVisual = this.mode != KillEffectMode.SHAHED
+      double viewYaw = Math.atan2(viewerPos.x - this.origin.x, viewerPos.z - this.origin.z);
+      this.customKillVisual = (this.mode != KillEffectMode.SHAHED && this.mode != KillEffectMode.SPIRIT)
          ? new CustomKillVisual(
             this.mode,
             this.origin,
             this.feetOffset,
             rawHeight,
             rawWidth,
-            this.mode == KillEffectMode.BALLOON || this.mode == KillEffectMode.BUS ? balloonFaceYaw : this.yaw,
+            this.mode == KillEffectMode.BALLOON || this.mode == KillEffectMode.BUS ? viewYaw : this.yaw,
+            viewYaw,
             cfg.primaryColor(),
             cfg.accentColor(),
             cfg.starBurst(),
@@ -190,16 +199,60 @@ final class ParticleEffect {
             }
          }
          case SPIRIT -> {
-            if (!this.stage1Done && p >= 0.42 && this.volume > 0.0F) {
-               this.stage1Done = true;
-               EffectAudio.playSpatial(this.origin, SoundEvents.SOUL_ESCAPE.value(), this.volume, 0.90F, 1.15F);
-               EffectAudio.playSpatial(this.origin, SoundEvents.AMETHYST_BLOCK_CHIME, this.volume, 1.00F, 1.20F);
-               EffectAudio.playSpatial(this.origin, SoundEvents.NOTE_BLOCK_CHIME.value(), this.volume, 0.85F, 1.35F);
+            if (p < 0.72 && this.age % 3 == 0) {
+               double rise = Math.pow(p, 0.85) * 3.2;
+               this.emit(world, ParticleTypes.SOUL, (this.random.nextDouble() - 0.5) * 0.45, rise + 0.5, (this.random.nextDouble() - 0.5) * 0.45, 0.0, 0.025, 0.0);
             }
-            if (p < 0.64 && this.age % 2 == 0) {
-               double lift = 12 * Ritual.lift(p);
-               this.emit(world, ParticleTypes.SOUL, (this.random.nextDouble() - 0.5) * 0.8, lift + 0.3, (this.random.nextDouble() - 0.5) * 0.8, 0.0, 0.035, 0.0);
-               this.emit(world, ParticleTypes.END_ROD, (this.random.nextDouble() - 0.5) * 0.9, lift + 0.6, (this.random.nextDouble() - 0.5) * 0.9, 0.0, 0.025, 0.0);
+         }
+         case GRAVE -> {
+            if (!this.stage1Done && p >= 0.22) {
+               this.stage1Done = true;
+               if (this.volume > 0.0F) {
+                  EffectAudio.playSpatial(this.origin, SoundEvents.ANVIL_PLACE, this.volume, 0.95F, 0.82F);
+                  EffectAudio.playSpatial(this.origin, SoundEvents.DEEPSLATE_BREAK, this.volume, 1.0F, 0.75F);
+                  EffectAudio.playSpatial(this.origin, SoundEvents.NOTE_BLOCK_BELL.value(), this.volume, 0.85F, 0.65F);
+               }
+               for (int i = 0; i < 12; i++) {
+                  double a = Math.PI * 2.0 * i / 12.0;
+                  this.emit(world, ParticleTypes.CAMPFIRE_COSY_SMOKE, Math.cos(a) * 0.45, 0.14, Math.sin(a) * 0.45, Math.cos(a) * 0.08, 0.04, Math.sin(a) * 0.08);
+               }
+            }
+         }
+         case TRAIN -> {
+            if (!this.stage1Done && p >= 0.24) {
+               this.stage1Done = true;
+               if (this.volume > 0.0F) {
+                  EffectAudio.playSpatial(this.origin, SoundEvents.MINECART_RIDING, this.volume, 1.0F, 0.85F);
+                  EffectAudio.playSpatial(this.origin, SoundEvents.NOTE_BLOCK_BASS.value(), this.volume, 0.95F, 0.62F);
+               }
+            }
+            if (!this.stage2Done && p >= TrainScene.IMPACT_T) {
+               this.stage2Done = true;
+               if (this.volume > 0.0F) {
+                  EffectAudio.playSpatial(this.origin, SoundEvents.ANVIL_LAND, this.volume, 1.0F, 0.70F);
+                  EffectAudio.playSpatial(this.origin, SoundEvents.GENERIC_EXPLODE.value(), this.volume, 0.85F, 0.92F);
+                  EffectAudio.playSpatial(this.origin, SoundEvents.IRON_DOOR_CLOSE, this.volume, 0.90F, 0.68F);
+               }
+               for (int i = 0; i < 14; i++) {
+                  double a = Math.PI * 2.0 * i / 14.0;
+                  this.emit(world, ParticleTypes.CRIT, Math.cos(a) * 0.35, 0.45, Math.sin(a) * 0.35, Math.cos(a) * 0.22, 0.16, Math.sin(a) * 0.22);
+               }
+            }
+         }
+         case TOILET -> {
+            if (!this.stage1Done && p >= ToiletScene.PLUNGE_T) {
+               this.stage1Done = true;
+               if (this.volume > 0.0F) {
+                  EffectAudio.playSpatial(this.origin, SoundManager.TRINKET_BUBBLE, this.volume, 1.25F, 0.90F);
+                  EffectAudio.playSpatial(this.origin, SoundManager.TRINKET_SQUISH, this.volume, 1.0F, 0.85F);
+               }
+            }
+            if (!this.stage2Done && p >= ToiletScene.FLUSH_START_T) {
+               this.stage2Done = true;
+               if (this.volume > 0.0F) {
+                  EffectAudio.playSpatial(this.origin, SoundEvents.BREEZE_WHIRL, this.volume, 0.95F, 1.22F);
+                  EffectAudio.playSpatial(this.origin, SoundManager.TRINKET_BUBBLE, this.volume, 1.0F, 1.35F);
+               }
             }
          }
          case BURN -> {
@@ -463,9 +516,19 @@ final class ParticleEffect {
          }
          case BUS -> EffectAudio.playSpatial(origin, SoundEvents.MINECART_RIDING, volume, .6F, .7F);
          case SPIRIT -> {
-            EffectAudio.playSpatial(this.origin, SoundEvents.BEACON_ACTIVATE, this.volume, 0.85F, 1.25F);
-            EffectAudio.playSpatial(this.origin, SoundEvents.SOUL_ESCAPE.value(), this.volume, 1.00F, 0.78F);
-            EffectAudio.playSpatial(this.origin, SoundEvents.BELL_RESONATE, this.volume, 0.65F, 1.45F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.SOUL_ESCAPE.value(), this.volume, 0.78F, 1.08F);
+         }
+         case GRAVE -> {
+            EffectAudio.playSpatial(this.origin, SoundEvents.BASALT_BREAK, this.volume, 0.85F, 0.72F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.BREEZE_INHALE, this.volume, 0.65F, 0.78F);
+         }
+         case TRAIN -> {
+            EffectAudio.playSpatial(this.origin, SoundEvents.ANVIL_PLACE, this.volume, 0.80F, 1.35F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.NOTE_BLOCK_BELL.value(), this.volume, 0.90F, 0.88F);
+         }
+         case TOILET -> {
+            EffectAudio.playSpatial(this.origin, SoundManager.TRINKET_POP, this.volume, 0.95F, 1.15F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.CHERRY_WOOD_BREAK, this.volume, 0.65F, 1.35F);
          }
          case BURN -> {
             EffectAudio.playSpatial(this.origin, SoundEvents.FIRECHARGE_USE, this.volume, 1.00F, 0.75F);
@@ -537,6 +600,30 @@ final class ParticleEffect {
       return this.entityVisual;
    }
 
+   GhostPlayerSprite ghostSprite() {
+      return this.ghostSprite;
+   }
+
+   KillEffectMode mode() {
+      return this.mode;
+   }
+
+   Vec3 origin() {
+      return this.origin;
+   }
+
+   String victimName() {
+      return this.victimName;
+   }
+
+   int primaryRgb() {
+      return this.primaryRgb;
+   }
+
+   long startedAtNanos() {
+      return this.startedAtNanos;
+   }
+
    EnergyVisual energyVisual() {
       return this.energyVisual;
    }
@@ -548,6 +635,7 @@ final class ParticleEffect {
    boolean hasVisual() {
       return this.shahedVisual != null
          || this.entityVisual != null
+         || this.ghostSprite != null
          || this.energyVisual != null
          || this.customKillVisual != null;
    }

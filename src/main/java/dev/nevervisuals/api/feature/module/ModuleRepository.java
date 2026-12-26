@@ -82,6 +82,7 @@ import dev.nevervisuals.implement.features.modules.visuals.HandTweaks;
 import dev.nevervisuals.implement.features.modules.visuals.HitColor;
 import dev.nevervisuals.implement.features.modules.visuals.HitRange;
 import dev.nevervisuals.implement.features.modules.visuals.ItemPhysics;
+import dev.nevervisuals.implement.features.modules.visuals.LootBeams;
 import dev.nevervisuals.implement.features.modules.visuals.MotionBlur;
 import dev.nevervisuals.implement.features.modules.visuals.NameTags;
 import dev.nevervisuals.implement.features.modules.visuals.NoRender;
@@ -118,6 +119,7 @@ public class ModuleRepository {
          new HitColor(),
          new HitRange(),
          new ItemPhysics(),
+         new LootBeams(),
          new MotionBlur(),
          new NameTags(),
          new NoRender(),

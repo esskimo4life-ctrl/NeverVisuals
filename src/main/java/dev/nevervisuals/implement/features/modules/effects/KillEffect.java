@@ -5,6 +5,7 @@ import dev.nevervisuals.api.event.events.entity.EntityDamageEvent;
 import dev.nevervisuals.api.event.events.entity.EntityDeathEvent;
 import dev.nevervisuals.api.event.events.player.EventAttack;
 import dev.nevervisuals.api.event.events.player.TickEvent;
+import dev.nevervisuals.api.event.events.render.DrawEvent;
 import dev.nevervisuals.api.feature.module.Module;
 import dev.nevervisuals.api.feature.module.ModuleCategory;
 import dev.nevervisuals.api.feature.module.setting.implement.BooleanSetting;
@@ -55,7 +56,10 @@ public class KillEffect extends Module {
          "Tornado",
          "Sakura",
          "Slash",
-         "Shatter"
+         "Shatter",
+         "Grave",
+         "Train",
+         "Toilet"
       )
       .selected("Shahed");
 
@@ -74,7 +78,10 @@ public class KillEffect extends Module {
          "Tornado",
          "Sakura",
          "Slash",
-         "Shatter"
+         "Shatter",
+         "Grave",
+         "Train",
+         "Toilet"
       )
       .selected("Lightning");
 
@@ -189,6 +196,14 @@ public class KillEffect extends Module {
       if (this.firedKills.putIfAbsent(entity, now) == null) {
          this.fireKillEffect(entity, byFriend);
       }
+   }
+
+   @EventHandler
+   public void onDraw(DrawEvent event) {
+      if (!this.isEnabled() || mc.player == null || mc.level == null) {
+         return;
+      }
+      KillEffectBridge.renderHud(event.getDrawContext());
    }
 
    @EventHandler

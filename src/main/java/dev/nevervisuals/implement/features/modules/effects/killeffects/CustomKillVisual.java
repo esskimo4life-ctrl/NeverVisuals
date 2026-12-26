@@ -27,6 +27,7 @@ final class CustomKillVisual {
    private final float height;
    private final float width;
    private final double yaw;
+   private final double viewYaw;
    private final int primaryRgb;
    private final int accentRgb;
    private final boolean starBurst;
@@ -46,6 +47,7 @@ final class CustomKillVisual {
       float height,
       float width,
       double yaw,
+      double viewYaw,
       int primaryRgb,
       int accentRgb,
       boolean starBurst,
@@ -61,6 +63,7 @@ final class CustomKillVisual {
       this.height = Math.max(0.4F, height);
       this.width = Math.max(0.4F, width);
       this.yaw = yaw;
+      this.viewYaw = viewYaw;
       this.primaryRgb = primaryRgb & 0x00FFFFFF;
       this.accentRgb = accentRgb & 0x00FFFFFF;
       this.starBurst = starBurst;
@@ -94,6 +97,9 @@ final class CustomKillVisual {
          case SAKURA -> 520;
          case SLASH -> 80;
          case SHATTER -> 120;
+         case GRAVE -> 56;
+         case TRAIN -> 68;
+         case TOILET -> 54;
          default -> 0;
       };
       if (count == 0) {
@@ -345,6 +351,46 @@ final class CustomKillVisual {
             sy = crystal ? 0.10 + rnd.nextDouble() * 0.15 : 0.016;
             sz = 0.055 + rnd.nextDouble() * 0.11;
             rgb = glassPalette[rnd.nextInt(glassPalette.length)];
+         } else if (mode == KillEffectMode.GRAVE) {
+            rad = 0.12 + rnd.nextDouble() * 0.48;
+            ox = Math.cos(ang) * rad;
+            oz = Math.sin(ang) * rad;
+            oy = 0.08 + rnd.nextDouble() * 0.25;
+            crystal = i >= 36;
+            double spd = 1.6 + rnd.nextDouble() * (crystal ? 3.2 : 2.5);
+            vx = Math.cos(ang) * spd;
+            vz = Math.sin(ang) * spd;
+            vy = 1.8 + rnd.nextDouble() * 3.4;
+            sx = crystal ? 0.028 : 0.045 + rnd.nextDouble() * 0.06;
+            sy = crystal ? 0.048 : 0.038 + rnd.nextDouble() * 0.05;
+            sz = crystal ? 0.028 : 0.045 + rnd.nextDouble() * 0.06;
+            rgb = crystal ? (i % 2 == 0 ? 0xFFE699 : primaryRgb) : earthPalette[rnd.nextInt(earthPalette.length)];
+         } else if (mode == KillEffectMode.TRAIN) {
+            ox = (rnd.nextDouble() - 0.5) * 0.35;
+            oy = 0.12 + rnd.nextDouble() * 0.65;
+            oz = (rnd.nextDouble() - 0.5) * 0.35;
+            double spd = 2.8 + rnd.nextDouble() * 5.8;
+            vx = Math.cos(ang) * spd;
+            vz = Math.sin(ang) * spd;
+            vy = 1.8 + rnd.nextDouble() * 4.4;
+            sx = 0.032;
+            sy = 0.048;
+            sz = 0.032;
+            rgb = i % 3 == 0 ? 0xFFF2B2 : (i % 3 == 1 ? 0xFF8C24 : 0xFF4514);
+         } else if (mode == KillEffectMode.TOILET) {
+            rad = rnd.nextDouble() * 0.18;
+            ox = Math.cos(ang) * rad;
+            oz = Math.sin(ang) * rad;
+            oy = 0.04 + rnd.nextDouble() * 0.12;
+            double spd = 1.1 + rnd.nextDouble() * 2.4;
+            vx = Math.cos(ang) * spd;
+            vz = Math.sin(ang) * spd;
+            vy = 2.8 + rnd.nextDouble() * 3.2;
+            boolean foam = i % 3 == 0;
+            sx = foam ? 0.048 + rnd.nextDouble() * 0.035 : 0.032 + rnd.nextDouble() * 0.025;
+            sy = sx;
+            sz = sx;
+            rgb = foam ? 0xF0F9FF : (i % 2 == 0 ? 0x38BDF8 : 0x0EA5E9);
          } else {
             // LIGHTNING: charred rock clods (even) + crackling plasma spark streaks (odd)
             rad = width * (0.14 + 0.56 * rnd.nextDouble());
@@ -423,7 +469,19 @@ final class CustomKillVisual {
          return;
       }
       if (mode == KillEffectMode.SPIRIT) {
-         Ritual.ascend(ctx,ox,floor,oz,t,12,primaryRgb,true);
+         return;
+      }
+      double durationSec = this.mode.durationNanos * 1.0E-9;
+      if (mode == KillEffectMode.GRAVE) {
+         GraveScene.render(ctx, ox, floor, oz, this.viewYaw, t, sec, durationSec, this.primaryRgb, this.skyAmbient, this.terrain, this.primaryShards);
+         return;
+      }
+      if (mode == KillEffectMode.TRAIN) {
+         TrainScene.render(ctx, ox, floor, oz, this.viewYaw, t, sec, durationSec, this.skyAmbient, this.terrain, this.primaryShards);
+         return;
+      }
+      if (mode == KillEffectMode.TOILET) {
+         ToiletScene.render(ctx, ox, floor, oz, this.viewYaw + Math.PI * 0.5, t, sec, durationSec, this.skyAmbient, this.terrain, this.primaryShards);
          return;
       }
       airMotion(ctx,ox,oy,oz,t,sec);
@@ -599,6 +657,17 @@ final class CustomKillVisual {
                   0.32 * Math.sin(ka), ka, -0.32 * Math.cos(ka),
                   0x8AD6FA, 0xFFFFFF, 0.72 * spireGrow, 28.0, 0.50, this.skyAmbient
                );
+            }
+         });
+
+         // Volumetric cold-air sinking frost mist around crystal monolith
+         ctx.submitTexture(WISP, (pose, vc) -> {
+            for (int i = 0; i < 10; i++) {
+               double a = TAU * i / 10.0 + sec * 0.6;
+               double r = iceW * 1.15 + 0.35 * ((i % 3) * 0.4 + sec * 0.35);
+               double my = oy + 0.14 + (1.0 - ((sec * 0.55 + i * 0.13) % 1.0)) * 0.55;
+               double sz = 0.36 + (i % 3) * 0.14;
+               KillMeshHelper.emitBillboard(pose, vc, ox + Math.cos(a) * r, my, oz + Math.sin(a) * r, sz, sz * 0.65, a, 0xD8F2FF, 0.34 * Math.min(1.0, p * 2.2));
             }
          });
 
@@ -838,6 +907,33 @@ final class CustomKillVisual {
             });
          }
 
+         // Live spaghettified plasma tether pulling from the fleeing victim into the event horizon!
+         if (t >= 0.32 && t < 0.72) {
+            Vec3 vOff = EntityVisual.singularityVictimOffset(t, this.viewYaw, this.height);
+            double vx = ox + vOff.x;
+            double vy = oy + vOff.y + this.height * 0.52;
+            double vz = oz + vOff.z;
+            double tetherAlpha = smooth(0.32, 0.42, t) * (1.0 - smooth(0.68, 0.72, t)) * diskFade;
+            ctx.submitEnergyQuads((pose, vc) -> {
+               Matrix4f mat = pose.pose();
+               Vec3 corePt = new Vec3(ox, cy, oz);
+               Vec3 victimPt = new Vec3(vx, vy, vz);
+               int segs = 12;
+               Vec3 prev = corePt;
+               for (int k = 1; k <= segs; k++) {
+                  double f = k / (double)segs;
+                  Vec3 next = corePt.lerp(victimPt, f).add(
+                     Math.sin(sec * 16.0 + f * 7.0) * 0.08 * Math.sin(f * Math.PI),
+                     Math.cos(sec * 14.0 + f * 6.0) * 0.06 * Math.sin(f * Math.PI),
+                     Math.sin(sec * 12.0 - f * 5.0) * 0.08 * Math.sin(f * Math.PI)
+                  );
+                  double w = 0.022 + 0.036 * (1.0 - f);
+                  KillMeshHelper.emitBeam(mat, vc, prev.x, prev.y, prev.z, next.x, next.y, next.z, w, argb(KillMeshHelper.mixRgb(this.primaryRgb, 0xFFF2D6, 0.55 - 0.35 * f), tetherAlpha * 0.85));
+                  prev = next;
+               }
+            });
+         }
+
          // Razor-sharp Einstein photon ring, bent lensing arches, twin polar jets & magnetic coils + 95 shards
          ctx.submitEnergyQuads((pose, vc) -> {
             Matrix4f mat = pose.pose();
@@ -903,6 +999,22 @@ final class CustomKillVisual {
                   mat, vc, x, y, z,
                   x + (tx / tLen) * streakLen, y + (ty / tLen) * streakLen, z + (tz / tLen) * streakLen,
                   0.024, argb(s.rgb(), a)
+               );
+            }
+         });
+
+         // Ground dust/suction streaks dragged radially inward from 3.6m toward the singularity!
+         ctx.submitTexture(WISP, (pose, vc) -> {
+            for (int i = 0; i < 16; i++) {
+               double frac = (sec * 0.75 + i / 16.0) % 1.0;
+               double r = 3.6 * (1.0 - frac * frac);
+               double a = i * (TAU / 16.0) + frac * 1.4 + sec * 0.8;
+               double sz = 0.24 + 0.28 * (1.0 - frac);
+               double alpha = Math.sin(frac * Math.PI) * 0.40 * diskFade;
+               KillMeshHelper.emitBillboard(
+                  pose, vc,
+                  ox + Math.cos(a) * r, oy + 0.14 + frac * (this.height * 0.55), oz + Math.sin(a) * r,
+                  sz * 1.35, sz * 0.65, a, KillMeshHelper.mixRgb(0x6B5A7A, 0xFFD9A6, frac * 0.55), alpha
                );
             }
          });
@@ -1034,21 +1146,20 @@ final class CustomKillVisual {
                KillMeshHelper.emitGroundDecal(pose, vc, ox, oy + 0.04, oz, rad, p * 0.8, 0xF5EFE2, (1.0 - p) * 0.88)
             );
          }
-         // 24 rolling 3D ground dust puffs expanding from impact + 8 vibrating snapped brass harp strings
+         // Soft volumetric WISP ground dust puffs expanding from impact + 8 vibrating snapped brass harp strings
          if (dtAfter < 1.35) {
             double dustProg = dtAfter / 1.35;
-            double dustAlpha = Math.sin(dustProg * Math.PI) * 0.46 * fade;
+            double dustAlpha = Math.sin(dustProg * Math.PI) * 0.52 * fade;
             if (dustAlpha > 0.01) {
-               ctx.submitTranslucentQuads((pose, vc) -> {
-                  Matrix4f mat = pose.pose();
-                  for (int i = 0; i < 24; i++) {
-                     double a = TAU * i / 24.0 + 0.18;
-                     double r = 0.60 + Math.pow(dustProg, 0.58) * 2.45;
-                     double dr = (0.24 + dustProg * 0.36) * (1.0 - dustProg * 0.35);
-                     KillMeshHelper.emitShadedSphere(
-                        mat, vc,
-                        ox + Math.cos(a) * r, oy + 0.15 + dustProg * 0.34, oz + Math.sin(a) * r,
-                        dr, 5, 8, 0x8F867A, dustAlpha, true, 4.0, 0.05, this.skyAmbient
+               ctx.submitTexture(WISP, (pose, vc) -> {
+                  for (int i = 0; i < 18; i++) {
+                     double a = TAU * i / 18.0 + 0.18;
+                     double r = 0.65 + Math.pow(dustProg, 0.58) * 2.55;
+                     double sz = (0.36 + dustProg * 0.58) * (1.0 - dustProg * 0.22);
+                     KillMeshHelper.emitBillboard(
+                        pose, vc,
+                        ox + Math.cos(a) * r, oy + 0.18 + dustProg * 0.44, oz + Math.sin(a) * r,
+                        sz, sz * 0.78, a + dustProg * 0.8, 0x9C9285, dustAlpha
                      );
                   }
                });
@@ -1244,23 +1355,22 @@ final class CustomKillVisual {
          });
       }
 
-      // 32-puff buoyant turbulent pyroclastic smoke column: soot-black with orange underglow -> charcoal -> wispy grey
-      ctx.submitTranslucentQuads((pose, vc) -> {
-         Matrix4f mat = pose.pose();
-         for (int i = 0; i < 32; i++) {
-            double frac = (sec * 0.44 + i / 32.0) % 1.0;
-            double smokeAlpha = Math.sin(frac * Math.PI) * 0.46 * fade;
+      // Soft volumetric WISP pyroclastic smoke column: glowing orange soot base -> charcoal -> wispy gray
+      ctx.submitTexture(WISP, (pose, vc) -> {
+         for (int i = 0; i < 28; i++) {
+            double frac = (sec * 0.42 + i / 28.0) % 1.0;
+            double smokeAlpha = Math.sin(frac * Math.PI) * 0.56 * fade;
             if (smokeAlpha <= 0.01) {
                continue;
             }
-            double sy = oy + this.height * 0.35 + frac * 4.7;
-            double windDrift = frac * frac * 1.25;
-            double sx = ox + Math.cos(i * 1.7 + sec * 0.8) * (0.20 + frac * 0.70) + windDrift * 0.45;
-            double sz = oz + Math.sin(i * 2.1 + sec * 0.7) * (0.20 + frac * 0.70) + windDrift * 0.25;
-            double sr = (0.20 + frac * 0.48) * (0.58 + 0.42 * fade);
-            int baseSmoke = KillMeshHelper.mixRgb(0x5A2814, 0x242122, smooth(0.0, 0.30, frac));
-            int smokeCol = KillMeshHelper.mixRgb(baseSmoke, 0x525052, smooth(0.45, 1.0, frac));
-            KillMeshHelper.emitShadedSphere(mat, vc, sx, sy, sz, sr, 6, 10, smokeCol, smokeAlpha, true, 4.0, 0.04, this.skyAmbient);
+            double sy = oy + this.height * 0.25 + frac * 5.1;
+            double windDrift = frac * frac * 1.45;
+            double sx = ox + Math.cos(i * 1.7 + sec * 0.9) * (0.18 + frac * 0.72) + windDrift * 0.45;
+            double sz = oz + Math.sin(i * 2.1 + sec * 0.75) * (0.18 + frac * 0.72) + windDrift * 0.25;
+            double szW = (0.34 + frac * 0.88) * (0.62 + 0.38 * fade);
+            int baseSmoke = KillMeshHelper.mixRgb(0x7A3214, 0x201D1E, smooth(0.0, 0.26, frac));
+            int smokeCol = KillMeshHelper.mixRgb(baseSmoke, 0x625F62, smooth(0.42, 1.0, frac));
+            KillMeshHelper.emitBillboard(pose, vc, sx, sy, sz, szW, szW * 1.08, i * 1.1 + sec * (i % 2 == 0 ? 0.45 : -0.40), smokeCol, smokeAlpha);
          }
       });
 
@@ -1351,24 +1461,23 @@ final class CustomKillVisual {
          );
       }
 
-      // 18 puffs rising superheated ozone steam & dark scorch smoke column
+      // Soft volumetric WISP superheated ozone steam & dark scorch smoke column
       if (t > 0.03 && t < 0.94) {
          double smokeFade = smooth(0.03, 0.16, t) * (1.0 - smooth(0.55, 0.94, t));
          if (smokeFade > 0.01) {
-            ctx.submitTranslucentQuads((pose, vc) -> {
-               Matrix4f mat = pose.pose();
-               for (int i = 0; i < 18; i++) {
-                  double frac = (sec * 0.65 + i / 18.0) % 1.0;
-                  double a = Math.sin(frac * Math.PI) * 0.40 * smokeFade;
+            ctx.submitTexture(WISP, (pose, vc) -> {
+               for (int i = 0; i < 16; i++) {
+                  double frac = (sec * 0.62 + i / 16.0) % 1.0;
+                  double a = Math.sin(frac * Math.PI) * 0.48 * smokeFade;
                   if (a <= 0.01) {
                      continue;
                   }
-                  double sy = oy + 0.18 + frac * 3.5;
+                  double sy = oy + 0.18 + frac * 3.6;
                   double sx = ox + Math.cos(i * 2.1 + sec * 0.9) * (0.16 + frac * 0.48);
                   double sz = oz + Math.sin(i * 1.7 + sec * 0.8) * (0.16 + frac * 0.48);
-                  double sr = (0.18 + frac * 0.38) * (0.7 + 0.3 * smokeFade);
-                  int sCol = KillMeshHelper.mixRgb(0x3D434E, 0x8EA4BD, frac * 0.45);
-                  KillMeshHelper.emitShadedSphere(mat, vc, sx, sy, sz, sr, 5, 8, sCol, a, true, 4.0, 0.05, this.skyAmbient);
+                  double szW = (0.30 + frac * 0.62) * (0.72 + 0.28 * smokeFade);
+                  int sCol = KillMeshHelper.mixRgb(0x3D434E, 0x9CB4CF, frac * 0.55);
+                  KillMeshHelper.emitBillboard(pose, vc, sx, sy, sz, szW, szW, i * 0.9 + sec * 0.5, sCol, a);
                }
             });
          }
@@ -1621,21 +1730,20 @@ final class CustomKillVisual {
                KillMeshHelper.emitShadedSphere(pose.pose(), vc, ox, oy + 0.5 + fp * 1.1, oz, fbR, 8, 12, fbCol, (1.0 - fp) * 0.85, false, 1.0, 0.0, 1.0)
             );
          }
-         ctx.submitTranslucentQuads((pose, vc) -> {
-            Matrix4f mat = pose.pose();
-            for (int i = 0; i < 28; i++) {
-               double frac = (dtAfter * 0.42 + i / 28.0) % 1.0;
-               double alpha = Math.sin(frac * Math.PI) * 0.48 * plumeFade;
+         ctx.submitTexture(WISP, (pose, vc) -> {
+            for (int i = 0; i < 24; i++) {
+               double frac = (dtAfter * 0.40 + i / 24.0) % 1.0;
+               double alpha = Math.sin(frac * Math.PI) * 0.54 * plumeFade;
                if (alpha <= 0.01) {
                   continue;
                }
-               double mushroomSpread = frac > 0.55 ? 0.85 + (frac - 0.55) * 2.8 : 0.25 + frac * 0.7;
+               double mushroomSpread = frac > 0.55 ? 0.85 + (frac - 0.55) * 2.9 : 0.25 + frac * 0.7;
                double sx = ox + Math.cos(i * 1.9 + sec * 0.7) * mushroomSpread;
                double sz = oz + Math.sin(i * 2.3 + sec * 0.6) * mushroomSpread;
-               double sy = oy + 0.35 + frac * 4.6;
-               double sr = 0.28 + frac * 0.55;
-               int sCol = KillMeshHelper.mixRgb(0x883518, 0x262122, smooth(0.0, 0.32, frac));
-               KillMeshHelper.emitShadedSphere(mat, vc, sx, sy, sz, sr, 5, 9, sCol, alpha, true, 4.0, 0.04, this.skyAmbient);
+               double sy = oy + 0.35 + frac * 4.8;
+               double szW = 0.48 + frac * 0.96;
+               int sCol = KillMeshHelper.mixRgb(0x9C3D18, 0x262122, smooth(0.0, 0.32, frac));
+               KillMeshHelper.emitBillboard(pose, vc, sx, sy, sz, szW, szW * 1.02, i * 1.3 + sec * 0.35, sCol, alpha);
             }
          });
       }

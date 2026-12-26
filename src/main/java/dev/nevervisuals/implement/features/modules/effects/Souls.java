@@ -66,14 +66,14 @@ public class Souls extends Module {
    private final BooleanSetting onDeath = new BooleanSetting("setting.souls.ondeath.name", "setting.souls.ondeath.desc").setValue(true);
    private final BooleanSetting onTotem = new BooleanSetting("setting.souls.ontotem.name", "setting.souls.ontotem.desc").setValue(true);
    private final ValueSetting duration = new ValueSetting("setting.souls.duration.name", "setting.souls.duration.desc")
-      .setValue(14.6F)
-      .range(0.6F, 16F);
+      .setValue(2.8F)
+      .range(0.6F, 12.0F);
    private final ValueSetting riseHeight = new ValueSetting("setting.souls.rise.name", "setting.souls.rise.desc")
-      .setValue(12F)
-      .range(0.8F, 16F);
+      .setValue(3.2F)
+      .range(0.8F, 12.0F);
    private final SelectSetting colorMode = new SelectSetting("setting.souls.colormode.name", "setting.souls.colormode.desc")
-      .value("Gold", "Sync", "Ghost White", "Custom")
-      .selected("Gold");
+      .value("Ghost White", "Gold", "Sync", "Custom")
+      .selected("Ghost White");
    private final ColorSetting soulColor = new ColorSetting("setting.souls.color.name", "setting.souls.color.desc")
       .setColor(0xFF93C5FD)
       .visible(() -> this.colorMode.isSelected("Custom"));
@@ -254,8 +254,6 @@ public class Souls extends Module {
             it.remove();
             continue;
          }
-         dev.nevervisuals.implement.features.modules.effects.killeffects.KillEffectBridge.soulLight(
-            poseStack, collector, camPos, new Vec3(soul.x,soul.y,soul.z),t,maxRise,resolveTint(),particles.isValue());
          if (!soul.hasPlayerPose) {
             continue;
          }
@@ -264,16 +262,15 @@ public class Souls extends Module {
             continue;
          }
 
-         float riseT = smoothstep(.18F,.68F,t);
-         float alphaK = 1.0F - smoothstep(.52F,.66F,t);
-         float alpha = Mth.clamp(alphaK * GHOST_ALPHA_START, 0.0F, 1.0F);
+         float riseT = (float)Math.pow(t, 0.85);
+         float alpha = smoothstep(0.0F, 0.12F, t) * (1.0F - smoothstep(0.28F, 1.0F, t)) * 0.72F;
          if (alpha <= 0.015F) {
             continue;
          }
 
          double wy = soul.y + riseT * maxRise;
-         float rotYaw = soul.yaw + t * SPIN_DEGREES;
-         int tint = ColorUtil.overCol(0xFFFFFFFF, this.resolveTint(), 0.62F);
+         float rotYaw = soul.yaw;
+         int tint = ColorUtil.overCol(0xFFFFFFFF, this.resolveTint(), 0.35F);
          int argb = ColorUtil.multAlpha(tint, alpha);
          Identifier tex = soul.skin != null ? soul.skin : WHITE_TEX_ID;
          RenderType rt = RenderTypes.entityTranslucent(tex);
@@ -323,14 +320,14 @@ public class Souls extends Module {
 
    @EventHandler
    public void onWorldRender(WorldRenderEvent event) {
-      if (!this.isEnabled() || this.souls.isEmpty() || mc.level == null) {
+      if (!this.isEnabled() || !this.particles.isValue() || this.souls.isEmpty() || mc.level == null) {
          return;
       }
       long now = System.currentTimeMillis();
       long durMs = Math.max(400L, Math.round(this.duration.getValue() * 1000.0F));
       float maxRise = this.riseHeight.getValue();
       int tint = this.resolveTint();
-      int wisps = this.particles.isValue() ? Math.min(6, Math.max(2, Optimizations.scaleParticleCount(6))) : 0;
+      int wisps = Math.min(4, Math.max(2, Optimizations.scaleParticleCount(4)));
 
       Iterator<Soul> it = this.souls.iterator();
       while (it.hasNext()) {
@@ -343,55 +340,21 @@ public class Souls extends Module {
          if (t < 0.0F) {
             continue;
          }
-
-         float riseT = smoothstep(.18F,.68F,t);
-         float alphaK = 1.0F - smoothstep(.52F,.66F,t);
-         if (alphaK <= .005F) continue;
-         float scale = Mth.clamp(soul.height * 0.6F, 0.7F, 1.4F);
-         double centerY = soul.y + riseT * maxRise + soul.height * 0.55;
-         Vec3 origin = new Vec3(soul.x, soul.y + 0.15, soul.z);
-         Vec3 center = new Vec3(soul.x, centerY, soul.z);
-
-         // Ethereal ascending spirit tail + multi-layer glowing soul orb/star
-         Render3DUtil.drawLine(
-            event.getStack().last(),
-            origin,
-            center,
-            ColorUtil.multAlpha(tint, alphaK * 0.08F),
-            ColorUtil.multAlpha(tint, alphaK * 0.78F),
-            2.6F * scale,
-            true
-         );
-         Render3DUtil.drawBillboard(BLOOM, center, 1.35F * scale, ColorUtil.multAlpha(tint, alphaK * 0.72F), true);
-         Render3DUtil.drawBillboardAdditive(BLOOM, center, 0.85F * scale, ColorUtil.multAlpha(tint, alphaK * 0.90F), true);
-         Render3DUtil.drawBillboardAdditive(STAR, center, 0.50F * scale, ColorUtil.multAlpha(0xFFFFFFFF, alphaK * 0.95F), true);
-
-         if (wisps > 0) {
-            double rad = Math.max(0.45, soul.width * 0.72);
-            for (int i = 0; i < wisps; i++) {
-               double ang = (now / 320.0) + i * (Math.PI * 2.0 / wisps);
-               double wpx = soul.x + Math.cos(ang) * rad;
-               double wpz = soul.z + Math.sin(ang) * rad;
-               double wpy = centerY + Math.sin(ang * 1.6 + t * 5.0) * 0.35;
-               Vec3 wp = new Vec3(wpx, wpy, wpz);
-               double prevAng = ang - 0.38;
-               Vec3 prevWp = new Vec3(
-                  soul.x + Math.cos(prevAng) * rad * 0.92,
-                  wpy - 0.14,
-                  soul.z + Math.sin(prevAng) * rad * 0.92
-               );
-               Render3DUtil.drawLine(
-                  event.getStack().last(),
-                  prevWp,
-                  wp,
-                  ColorUtil.multAlpha(tint, alphaK * 0.05F),
-                  ColorUtil.multAlpha(tint, alphaK * 0.65F),
-                  1.8F,
-                  true
-               );
-               Render3DUtil.drawBillboard(BLOOM, wp, 0.30F * scale, ColorUtil.multAlpha(tint, alphaK * 0.62F), true);
-               Render3DUtil.drawBillboardAdditive(BLOOM, wp, 0.34F * scale, ColorUtil.multAlpha(tint, alphaK * 0.78F), true);
-            }
+         float riseT = (float)Math.pow(t, 0.85);
+         float alpha = smoothstep(0.0F, 0.12F, t) * (1.0F - smoothstep(0.28F, 1.0F, t)) * 0.45F;
+         if (alpha <= 0.01F) {
+            continue;
+         }
+         double centerY = soul.y + riseT * maxRise + soul.height * 0.52;
+         double rad = Math.max(0.38, soul.width * 0.65);
+         for (int i = 0; i < wisps; i++) {
+            double ang = (now / 420.0) + i * (Math.PI * 2.0 / wisps);
+            Vec3 wp = new Vec3(
+               soul.x + Math.cos(ang) * rad,
+               centerY + Math.sin(ang * 1.4 + t * 4.0) * 0.25,
+               soul.z + Math.sin(ang) * rad
+            );
+            Render3DUtil.drawBillboardAdditive(BLOOM, wp, 0.22F, ColorUtil.multAlpha(tint, alpha * 0.65F), true);
          }
       }
    }

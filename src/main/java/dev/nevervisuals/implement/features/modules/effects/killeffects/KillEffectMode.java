@@ -4,19 +4,22 @@ import java.util.Locale;
 
 public enum KillEffectMode {
    LIGHTNING(2200, 0xA8D8FF),
-   SPIRIT(14600, 0xFFDA72),
+   SPIRIT(2800, 0xE6F2FF),
    BUS(6500, 0x89845D),
-   BURN(3200, 0xFF7B24),
+   BURN(3800, 0xFF7B24),
    FREEZE(3000, 0x9EE8FF),
    BALLOON(3500, 0xFFCC44),
-   SINGULARITY(3400, 0xA772FF),
+   SINGULARITY(4600, 0xA772FF),
    PIANO(3400, 0x242428),
    SHAHED(10900, 0xF3AC46),
    METEOR(3600, 0xFF5A22),
    TORNADO(3800, 0x7DE2FF),
    SAKURA(13900, 0xFFA8D6),
    SLASH(2600, 0xFF2855),
-   SHATTER(3200, 0x8FE8FF);
+   SHATTER(3200, 0x8FE8FF),
+   GRAVE(5200, 0x9B8CFF),
+   TRAIN(4800, 0xD93829),
+   TOILET(5000, 0x38BDF8);
 
    public final long durationNanos;
    public final int defaultColorRgb;
@@ -46,6 +49,9 @@ public enum KillEffectMode {
          case "sakura" -> SAKURA;
          case "slash" -> SLASH;
          case "shatter" -> SHATTER;
+         case "grave", "могила" -> GRAVE;
+         case "train", "поезд" -> TRAIN;
+         case "toilet", "унитаз" -> TOILET;
          default -> SHAHED;
       };
    }
