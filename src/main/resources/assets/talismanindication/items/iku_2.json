@@ -1,0 +1,7 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "talismanindication:item/iku_2"
+  },
+  "oversized_in_gui": true
+}

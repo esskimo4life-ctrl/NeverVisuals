@@ -1,0 +1,1 @@
+{"parent": "minecraft:item/handheld", "textures": {"layer0": "macestyle:item/s19_0", "particle": "#layer0"}}

@@ -1,0 +1,42 @@
+{
+  "kill_prison_close": {
+    "sounds": [
+      {
+        "name": "nevervisuals:kill/prison_close",
+        "stream": false
+      }
+    ]
+  },
+  "kill_prison_open": {
+    "sounds": [
+      {
+        "name": "nevervisuals:kill/prison_open",
+        "stream": false
+      }
+    ]
+  },
+  "kill_sever": {
+    "sounds": [
+      {
+        "name": "nevervisuals:kill/sever",
+        "stream": false
+      }
+    ]
+  },
+  "kill_shahed_left": {
+    "sounds": [
+      {
+        "name": "nevervisuals:kill/shahed_left",
+        "stream": false
+      }
+    ]
+  },
+  "kill_shahed_right": {
+    "sounds": [
+      {
+        "name": "nevervisuals:kill/shahed_right",
+        "stream": false
+      }
+    ]
+  }
+}
