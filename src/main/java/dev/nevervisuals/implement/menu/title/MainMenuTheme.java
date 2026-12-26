@@ -7,7 +7,7 @@ public enum MainMenuTheme {
       "sunset",
       "Sunset",
       "Слева · Тёмная",
-      false,
+      DefaultAlign.LEFT,
       false,
       0xFFF5D4AC,
       0x661C0F08,
@@ -22,14 +22,13 @@ public enum MainMenuTheme {
       0xB22B1E28,
       0xE6432E3C,
       0x38FFFFFF,
-      0xFFFFFFFF,
-      ParticleMode.EMBERS
+      0xFFFFFFFF
    ),
    TAIGA(
       "taiga",
       "Taiga",
       "Справа · Тёмная",
-      true,
+      DefaultAlign.RIGHT,
       false,
       0xFFD7E2DC,
       0x660B1110,
@@ -44,14 +43,13 @@ public enum MainMenuTheme {
       0xB0171D1E,
       0xE4273133,
       0x30FFFFFF,
-      0xFFE8F0EC,
-      ParticleMode.MIST
+      0xFFE8F0EC
    ),
    SNOW(
       "snow",
       "Snow Night",
       "Слева · Тёмная",
-      false,
+      DefaultAlign.LEFT,
       false,
       0xFFE2EEFF,
       0x7709101C,
@@ -66,14 +64,13 @@ public enum MainMenuTheme {
       0xB5161E2B,
       0xE8243147,
       0x30FFFFFF,
-      0xFFEAF2FF,
-      ParticleMode.SNOW
+      0xFFEAF2FF
    ),
    CAT(
       "cat",
       "Sketch Cat",
       "Слева · Светлая",
-      false,
+      DefaultAlign.LEFT,
       true,
       0xFF1F2329,
       0x22FFFFFF,
@@ -88,14 +85,13 @@ public enum MainMenuTheme {
       0xEBFFFFFF,
       0xFFEDF0F5,
       0x28181C24,
-      0xFF1C2026,
-      ParticleMode.PETALS
+      0xFF1C2026
    ),
    ASCII(
       "ascii",
       "ASCII Mono",
       "Справа · Тёмная",
-      true,
+      DefaultAlign.RIGHT,
       false,
       0xFFF2F4F7,
       0x88000000,
@@ -110,18 +106,101 @@ public enum MainMenuTheme {
       0xB80F1114,
       0xE820252C,
       0x34FFFFFF,
+      0xFFFFFFFF
+   ),
+   BLISS(
+      "bliss",
+      "Bliss",
+      "Слева · Классика",
+      DefaultAlign.LEFT,
+      false,
       0xFFFFFFFF,
-      ParticleMode.PIXELS
+      0x660B2942,
+      0xB81E3B5A,
+      0xD8274E73,
+      0xEB1A344E,
+      0x40FFFFFF,
+      0xAA93D5FF,
+      0xFFFFFFFF,
+      0xFFE8F4FF,
+      0xFF7DD3FC,
+      0xB81D3A4E,
+      0xE429506B,
+      0x38FFFFFF,
+      0xFFFFFFFF
+   ),
+   TWILIGHT(
+      "twilight",
+      "Twilight",
+      "Центр · Сумерки",
+      DefaultAlign.CENTER,
+      false,
+      0xFFFFC4D8,
+      0x771E0B18,
+      0xB8211528,
+      0xDA33203E,
+      0xEC422950,
+      0x3AFFFFFF,
+      0xAAFF9EC2,
+      0xFFFDF2F8,
+      0xFFF5D0E0,
+      0xFFFF9EC2,
+      0xB8211528,
+      0xE6362242,
+      0x36FFFFFF,
+      0xFFFDF2F8
+   ),
+   WILLOW(
+      "willow",
+      "Golden Willow",
+      "Справа · Закат",
+      DefaultAlign.RIGHT,
+      false,
+      0xFFF7DA8E,
+      0x77231808,
+      0xBC2A2417,
+      0xDE3D3421,
+      0xEE4D422A,
+      0x3EFFE8B0,
+      0xAAF7DA8E,
+      0xFFFFFBF0,
+      0xFFF3E2B8,
+      0xFFF7DA8E,
+      0xBC2A2417,
+      0xE83E3522,
+      0x3AFFE8B0,
+      0xFFFFFBF0
+   ),
+   SAKURA_SKY(
+      "sakura_sky",
+      "Sakura Sky",
+      "Слева · Светлая",
+      DefaultAlign.LEFT,
+      true,
+      0xFF9E2B4B,
+      0x33FFFFFF,
+      0xE8FFFFFF,
+      0xFAFFF0F5,
+      0xFFFDE2EB,
+      0x389E2B4B,
+      0x99C43C62,
+      0xFF2B1D24,
+      0xFF7A2840,
+      0xFFC43C62,
+      0xEBFFFFFF,
+      0xFFFFF0F5,
+      0x359E2B4B,
+      0xFF7A2840
    );
 
-   public enum ParticleMode {
-      EMBERS, MIST, SNOW, PETALS, PIXELS
+   public enum DefaultAlign {
+      LEFT, CENTER, RIGHT
    }
 
    public final String id;
    public final String displayName;
    public final String subtitle;
-   public final boolean rightAligned;
+   public final DefaultAlign defaultAlign;
    public final boolean lightTheme;
    public final Identifier bgTex;
    public final Identifier thumbTex;
@@ -139,13 +218,12 @@ public enum MainMenuTheme {
    public final int socialHoverBg;
    public final int socialBorder;
    public final int socialIconColor;
-   public final ParticleMode particleMode;
 
    MainMenuTheme(
       String id,
       String displayName,
       String subtitle,
-      boolean rightAligned,
+      DefaultAlign defaultAlign,
       boolean lightTheme,
       int logoColor,
       int logoShadowColor,
@@ -160,13 +238,12 @@ public enum MainMenuTheme {
       int socialBg,
       int socialHoverBg,
       int socialBorder,
-      int socialIconColor,
-      ParticleMode particleMode
+      int socialIconColor
    ) {
       this.id = id;
       this.displayName = displayName;
       this.subtitle = subtitle;
-      this.rightAligned = rightAligned;
+      this.defaultAlign = defaultAlign;
       this.lightTheme = lightTheme;
       this.bgTex = Identifier.fromNamespaceAndPath("nevervisuals", "textures/mainmenu/bg_" + id + ".png");
       this.thumbTex = Identifier.fromNamespaceAndPath("nevervisuals", "textures/mainmenu/thumb_" + id + ".png");
@@ -184,7 +261,6 @@ public enum MainMenuTheme {
       this.socialHoverBg = socialHoverBg;
       this.socialBorder = socialBorder;
       this.socialIconColor = socialIconColor;
-      this.particleMode = particleMode;
    }
 
    public static MainMenuTheme byId(String id) {
