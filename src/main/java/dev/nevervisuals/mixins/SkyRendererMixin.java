@@ -24,19 +24,21 @@ public class SkyRendererMixin {
    private void never$renderStyleHubSky(int skyColor, CallbackInfo ci) {
       if (StyleHubSkyRenderer.renderCustomSky()) {
          ci.cancel();
+      } else if (dev.nevervisuals.base.util.render.world.LexoraSkyRenderer.renderCustomSky()) {
+         ci.cancel();
       }
    }
 
    @Inject(method = "renderDarkDisc", at = @At("HEAD"), cancellable = true)
    private void never$hideDarkDiscForStyleHubSky(CallbackInfo ci) {
-      if (StyleHubSkyRenderer.isCustomSkyActive()) {
+      if (StyleHubSkyRenderer.isCustomSkyActive() || dev.nevervisuals.base.util.render.world.LexoraSkyRenderer.isCustomSkyActive()) {
          ci.cancel();
       }
    }
 
    @Inject(method = "renderSunriseAndSunset", at = @At("HEAD"), cancellable = true)
    private void never$hideSunriseForStyleHubSky(PoseStack poseStack, float sunAngle, int sunriseColor, CallbackInfo ci) {
-      if (StyleHubSkyRenderer.isCustomSkyActive()) {
+      if (StyleHubSkyRenderer.isCustomSkyActive() || dev.nevervisuals.base.util.render.world.LexoraSkyRenderer.isCustomSkyActive()) {
          ci.cancel();
       }
    }
@@ -52,7 +54,7 @@ public class SkyRendererMixin {
       float starBrightness,
       CallbackInfo ci
    ) {
-      if (StyleHubSkyRenderer.shouldHideVanillaCelestials()) {
+      if (StyleHubSkyRenderer.shouldHideVanillaCelestials() || dev.nevervisuals.base.util.render.world.LexoraSkyRenderer.isCustomSkyActive()) {
          ci.cancel();
       }
    }

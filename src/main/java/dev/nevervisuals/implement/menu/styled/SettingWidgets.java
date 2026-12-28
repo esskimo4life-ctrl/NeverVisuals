@@ -637,8 +637,6 @@ public final class SettingWidgets implements QuickImports {
    }
 
    public void mouseReleased() {
-      if (this.draggingSlider!=null && "HUD 2".equals(this.draggingSlider.getNameKey()))
-         dev.nevervisuals.api.feature.draggable.AbstractDraggable.triggerSave();
       this.draggingSlider = null;
       this.draggingColor = null;
    }

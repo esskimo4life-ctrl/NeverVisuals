@@ -45,11 +45,16 @@ public class HolyWorldHelper extends Module {
       .range(2.0F, 20.0F)
       .visible(this.itemZones::isValue);
 
+   private final BooleanSetting onlyNamedBinds = new BooleanSetting("setting.hwhelper.onlynamedbinds.name", "setting.hwhelper.onlynamedbinds.desc")
+      .setValue(true);
    private final BindSetting bindTrap = new BindSetting("setting.hwhelper.bindtrap.name", "setting.hwhelper.bindtrap.desc");
    private final BindSetting bindExplosiveTrap = new BindSetting("setting.hwhelper.bindexplosive.name", "setting.hwhelper.bindexplosive.desc");
    private final BindSetting bindStan = new BindSetting("setting.hwhelper.bindstan.name", "setting.hwhelper.bindstan.desc");
    private final BindSetting bindSnowball = new BindSetting("setting.hwhelper.bindsnowball.name", "setting.hwhelper.bindsnowball.desc");
    private final BindSetting bindDust = new BindSetting("setting.hwhelper.binddust.name", "setting.hwhelper.binddust.desc");
+   private final BindSetting bindPlast = new BindSetting("setting.hwhelper.bindplast.name", "setting.hwhelper.bindplast.desc");
+   private final BindSetting bindDisorient = new BindSetting("setting.hwhelper.binddisorient.name", "setting.hwhelper.binddisorient.desc");
+   private final BindSetting bindGodAura = new BindSetting("setting.hwhelper.bindgodaura.name", "setting.hwhelper.bindgodaura.desc");
 
    private final QuickUseState quickUseState = new QuickUseState();
    private final List<QuickBind> quickBinds = new ArrayList<>();
@@ -64,14 +69,61 @@ public class HolyWorldHelper extends Module {
       GroupSetting zoneGroup = new GroupSetting("group.hwhelper.zones.name", "group.hwhelper.zones.desc", false)
          .settings(this.itemZones, this.onlyNamedItems, this.stanRadius, this.trapRadius, this.explosiveTrapRadius, this.snowRadius, this.dustRadius);
       GroupSetting bindGroup = new GroupSetting("group.hwhelper.binds.name", "group.hwhelper.binds.desc", false)
-         .settings(this.bindTrap, this.bindExplosiveTrap, this.bindStan, this.bindSnowball, this.bindDust);
+         .settings(
+            this.onlyNamedBinds,
+            this.bindTrap,
+            this.bindExplosiveTrap,
+            this.bindStan,
+            this.bindSnowball,
+            this.bindDust,
+            this.bindPlast,
+            this.bindDisorient,
+            this.bindGodAura
+         );
       this.setup(zoneGroup, bindGroup);
 
-      this.quickBinds.add(new QuickBind(this.bindTrap, "Трапка", s -> s.is(Items.POPPED_CHORUS_FRUIT) || s.is(Items.NETHERITE_SCRAP)));
-      this.quickBinds.add(new QuickBind(this.bindExplosiveTrap, "Взрывная трапка", s -> s.is(Items.FIRE_CHARGE)));
-      this.quickBinds.add(new QuickBind(this.bindStan, "Стан", s -> s.is(Items.NETHER_STAR)));
-      this.quickBinds.add(new QuickBind(this.bindSnowball, "Снежок", s -> s.is(Items.SNOWBALL)));
-      this.quickBinds.add(new QuickBind(this.bindDust, "Пыль", s -> s.is(Items.SUGAR)));
+      // Strictly hotbar-only (slots 0..8 via ServerHelperUtil.findHotbarSlot)
+      this.quickBinds.add(new QuickBind(
+         this.bindTrap,
+         "Трапка",
+         s -> ServerHelperUtil.matchesItem(s, Items.POPPED_CHORUS_FRUIT, this.onlyNamedBinds.isValue())
+            || ServerHelperUtil.matchesItem(s, Items.NETHERITE_SCRAP, this.onlyNamedBinds.isValue())
+      ));
+      this.quickBinds.add(new QuickBind(
+         this.bindExplosiveTrap,
+         "Взрывная трапка",
+         s -> ServerHelperUtil.matchesItem(s, Items.FIRE_CHARGE, this.onlyNamedBinds.isValue())
+      ));
+      this.quickBinds.add(new QuickBind(
+         this.bindStan,
+         "Стан",
+         s -> ServerHelperUtil.matchesItem(s, Items.NETHER_STAR, this.onlyNamedBinds.isValue())
+      ));
+      this.quickBinds.add(new QuickBind(
+         this.bindSnowball,
+         "Снежок заморозки",
+         s -> ServerHelperUtil.matchesItem(s, Items.SNOWBALL, this.onlyNamedBinds.isValue())
+      ));
+      this.quickBinds.add(new QuickBind(
+         this.bindDust,
+         "Явная пыль",
+         s -> ServerHelperUtil.matchesItem(s, Items.SUGAR, this.onlyNamedBinds.isValue())
+      ));
+      this.quickBinds.add(new QuickBind(
+         this.bindPlast,
+         "Пласт",
+         s -> ServerHelperUtil.matchesItem(s, Items.DRIED_KELP, this.onlyNamedBinds.isValue())
+      ));
+      this.quickBinds.add(new QuickBind(
+         this.bindDisorient,
+         "Дезориентация",
+         s -> ServerHelperUtil.matchesItem(s, Items.ENDER_EYE, this.onlyNamedBinds.isValue())
+      ));
+      this.quickBinds.add(new QuickBind(
+         this.bindGodAura,
+         "Божья аура",
+         s -> ServerHelperUtil.matchesItem(s, Items.PHANTOM_MEMBRANE, this.onlyNamedBinds.isValue())
+      ));
    }
 
    @EventHandler
@@ -128,6 +180,12 @@ public class HolyWorldHelper extends Module {
                ServerHelperUtil.drawSnowballPreview(pose, mc.player, mc.level, this.snowRadius.getValue(), 4.0, 0xFF38BDF8);
             } else if (ServerHelperUtil.matchesItem(held, Items.SUGAR, namedOnly)) {
                ServerHelperUtil.drawZoneBox(pose, center, this.dustRadius.getValue(), 1.0, 6.0, 0xFF38BDF8);
+            } else if (ServerHelperUtil.matchesItem(held, Items.DRIED_KELP, namedOnly)) {
+               ServerHelperUtil.drawZoneBox(pose, center, 2.5, 1.0, 4.0, 0xFF22C55E);
+            } else if (ServerHelperUtil.matchesItem(held, Items.ENDER_EYE, namedOnly)) {
+               ServerHelperUtil.drawZoneBox(pose, center, 10.0, 1.0, 6.0, 0xFF8B5CF6);
+            } else if (ServerHelperUtil.matchesItem(held, Items.PHANTOM_MEMBRANE, namedOnly)) {
+               ServerHelperUtil.drawZoneBox(pose, center, 2.0, 1.0, 3.0, 0xFFFACC15);
             }
          }
       }

@@ -19,7 +19,14 @@ public enum KillEffectMode {
    SHATTER(3200, 0x8FE8FF),
    GRAVE(5200, 0x9B8CFF),
    TRAIN(4800, 0xD93829),
-   TOILET(5000, 0x38BDF8);
+   TOILET(5000, 0x38BDF8),
+   // LexoraVisuals kill effects
+   BLOOD_NOVA(2800, 0xDC1C28),
+   BLOOD_SPLATTER(2600, 0xB8141E),
+   COSMIC_SINGULARITY(3600, 0x8A5CF6),
+   DIVINE_BEAM(3200, 0xFFE27A),
+   DIVINE_WRATH(3000, 0xFFCE4A),
+   SOUL_ASCENSION(3400, 0x7AE4FF);
 
    public final long durationNanos;
    public final int defaultColorRgb;
@@ -52,6 +59,12 @@ public enum KillEffectMode {
          case "grave", "могила" -> GRAVE;
          case "train", "поезд" -> TRAIN;
          case "toilet", "унитаз" -> TOILET;
+         case "blood nova" -> BLOOD_NOVA;
+         case "blood splatter" -> BLOOD_SPLATTER;
+         case "cosmic singularity" -> COSMIC_SINGULARITY;
+         case "divine beam" -> DIVINE_BEAM;
+         case "divine wrath" -> DIVINE_WRATH;
+         case "soul ascension" -> SOUL_ASCENSION;
          default -> SHAHED;
       };
    }

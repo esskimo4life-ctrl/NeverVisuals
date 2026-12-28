@@ -1,5 +1,5 @@
 package dev.nevervisuals.implement.features.draggables;
-import dev.nevervisuals.base.util.render.CompactHud;
+import dev.nevervisuals.base.util.render.LexoraHudStyle;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -702,7 +702,7 @@ public class TargetHud extends AbstractDraggable {
       this.cachedAnchor = hudModule.anchor.getSelected();
       this.cachedDisplayMode = hudModule.displayMode.getSelected();
       this.cachedAnimationMode = hudModule.animationMode.getSelected();
-      this.cachedScale = CompactHud.active()?compactScale():hudModule.scale.getValue();
+      this.cachedScale = hudModule.scale.getValue();
       this.cachedXOffset = hudModule.xOffset.getValue();
       this.cachedLinkDistance = hudModule.linkDistance.getValue();
       this.cachedMaxLinks = (int)hudModule.maxLinks.getValue();
@@ -801,7 +801,7 @@ public class TargetHud extends AbstractDraggable {
    private void updateDimensions() {
       boolean hasGear = this.cachedShowItems && !this.cachedEquippedItems.isEmpty();
       boolean hasStatus = this.cachedShowStatusLine;
-      if (CompactHud.active()) {
+      if (LexoraHudStyle.active()) {
          this.setWidth(164);
       } else {
          this.setWidth(168);
@@ -863,7 +863,7 @@ public class TargetHud extends AbstractDraggable {
 
    @Override
    protected float getInteractionScale() {
-      return CompactHud.active()?compactScale():this.cachedScale;
+      return this.cachedScale;
    }
 
    @Override

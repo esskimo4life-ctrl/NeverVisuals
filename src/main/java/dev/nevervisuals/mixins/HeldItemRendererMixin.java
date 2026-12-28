@@ -95,6 +95,14 @@ public abstract class HeldItemRendererMixin {
    ) {
       int i = arm == HumanoidArm.RIGHT ? 1 : -1;
       float baseY = -0.52F + equipProgress * -0.6F;
+      var swingEditor = dev.nevervisuals.implement.features.modules.visuals.SwingEditor.getInstance();
+      if (swingEditor != null && swingEditor.isEnabled()) {
+         var mgr = dev.nevervisuals.implement.features.modules.visuals.swinganim.SwingManager.getInstance();
+         mgr.setSwingBack(swingEditor.swingBack.isValue());
+         mgr.setSpeed(swingEditor.speed.getValue());
+         mgr.applyToPose(matrices, swingProgress, arm);
+         return;
+      }
       matrices.translate(-i * 0.56F, -baseY, 0.72F);
       HandAnimationEvent event = new HandAnimationEvent(matrices, hand, swingProgress);
       EventManager.callEvent(event);

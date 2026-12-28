@@ -1,5 +1,5 @@
 package dev.nevervisuals.api.feature.draggable;
-import dev.nevervisuals.base.util.render.CompactHud;
+import dev.nevervisuals.base.util.render.LexoraHudStyle;
 
 import lombok.Generated;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -64,7 +64,6 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
    }
 
    public void resetPosition() {
-      anchorX=anchorY=-1; zoom.reset();
       this.neverAnchor = false;
       this.x = this.defaultX;
       this.y = this.defaultY;
@@ -320,9 +319,8 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
 
       if (this.resizing) {
          float deltaPx = ((float)mouseX - this.resizeStartX + ((float)mouseY - this.resizeStartY)) * 0.5F;
-         float nextScale = Mth.clamp(this.resizeStartScale + deltaPx / 100.0F, MIN_HUD_SCALE, secondLayout()?2.5F:MAX_HUD_SCALE);
-         if (secondLayout()) { zoom.setValue(nextScale); validPosition(); }
-         else this.setCustomScale(nextScale);
+         float nextScale = Mth.clamp(this.resizeStartScale + deltaPx / 100.0F, MIN_HUD_SCALE, MAX_HUD_SCALE);
+         this.setCustomScale(nextScale);
 
          float rx = this.getRenderX();
          float ry = this.getRenderY();
@@ -364,7 +362,7 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
          return false;
       }
       if (button == 0) {
-         if (!secondLayout()) this.neverAnchor = false;
+         this.neverAnchor = false;
          this.dragging = true;
          this.dragX = this.getRenderX() + this.getRenderWidth() / 2.0F - (float)mouseX;
          this.dragY = this.getRenderY() + this.getRenderHeight() / 2.0F - (float)mouseY;
@@ -374,7 +372,7 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
          this.resizing = true;
          this.resizeStartX = (float)mouseX;
          this.resizeStartY = (float)mouseY;
-         this.resizeStartScale = secondLayout() ? zoom.getValue() : this.getCustomScale();
+         this.resizeStartScale = this.getCustomScale();
          return true;
       }
       return false;
@@ -438,74 +436,20 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
    public boolean isNeverAnchor() { return neverAnchor; }
    public void setNeverAnchor(boolean value) { neverAnchor = value; }
 
-   // Each layout keeps its own coordinates. Store manual positions relative to the usable viewport.
-   private int compactX, compactY;
-   private float anchorX=-1, anchorY=-1;
-   private final ValueSetting zoom = new ValueSetting("HUD 2", "Масштаб виджета").setValue(1F).range(.5F,2.5F);
-
+   // Layout metadata (HUD 2 / CompactHud removed; Lexora HUD shares user draggable positions cleanly).
    public static ValueSetting scaleControl(ValueSetting original) {
-      String key=original.getNameKey();
-      if (!CompactHud.active() || !key.startsWith("setting.") ||
-          !(key.endsWith(".draggablescale.name") || key.equals("setting.targethud.scale.name"))) return original;
-      var repo=DraggableRepository.getInstance();
-      if (repo==null) return original;
-      AbstractDraggable widget=repo.get(key.substring(8,key.indexOf('.',8)));
-      return widget!=null && widget.secondLayout() ? widget.zoom : original;
-   }
-   private boolean secondLayout() {
-      return CompactHud.active() && switch (name) {
-         case "Watermark","Potions","Keybinds","CoolDowns","BetterNear","Inventory","NowPlaying",
-              "TargetHud","Notifications","Armor","HotBar","ActiveList","StaffList","EventList","CombatTimer" -> true;
-         default -> false;
-      };
+      return original;
    }
    public int classicX() { return x; }
    public int classicY() { return y; }
    public void writeLayout(com.google.gson.JsonObject json) {
-      json.addProperty("hud2Scale",zoom.getValue());
-      json.addProperty("hud2X",anchorX);
-      json.addProperty("hud2Y",anchorY);
+      // No-op: HUD 2 removed
    }
    public void readLayout(com.google.gson.JsonObject json) {
-      zoom.setValue(json.has("hud2Scale") ? Mth.clamp(json.get("hud2Scale").getAsFloat(),.5F,2.5F) : 1);
-      anchorX=json.has("hud2X") ? json.get("hud2X").getAsFloat() : -1;
-      anchorY=json.has("hud2Y") ? json.get("hud2Y").getAsFloat() : -1;
+      // No-op: HUD 2 removed
    }
 
-   private float stackHeight(String id) {
-      AbstractDraggable other=DraggableRepository.getInstance().get(id);
-      return other!=null && other.canDraw(other) ? other.getRenderHeight()+5*CompactHud.unit() : 0;
-   }
    public void validPosition() {
-      if (secondLayout() && !dragging) {
-         var win=net.minecraft.client.Minecraft.getInstance().getWindow();
-         float w=win.getGuiScaledWidth(),h=win.getGuiScaledHeight(),u=CompactHud.unit();
-         float rw=getRenderWidth(),rh=getRenderHeight(),left=11*u,top=10*u;
-         switch(name) {
-            case "Watermark" -> {}
-            case "HotBar" -> { left=(w-rw)/2; top=h-rh-5; }
-            case "ActiveList" -> left=w-rw-10*u;
-            case "StaffList" -> { left=w-rw-10*u; top+=stackHeight("ActiveList"); }
-            case "EventList" -> { left=w-rw-10*u; top+=stackHeight("ActiveList")+stackHeight("StaffList"); }
-            case "Potions" -> top+=stackHeight("Watermark");
-            case "Keybinds" -> top+=stackHeight("Watermark")+stackHeight("Potions");
-            case "CoolDowns" -> top+=stackHeight("Watermark")+stackHeight("Potions")+stackHeight("Keybinds");
-            case "BetterNear" -> top+=stackHeight("Watermark")+stackHeight("Potions")+stackHeight("Keybinds")+stackHeight("CoolDowns");
-            case "Inventory" -> { left=w-rw-10*u; top=h-rh-10*u; }
-            case "NowPlaying" -> top=h-rh-10*u;
-            case "TargetHud" -> { left=(w-rw)/2; top=h*.555F; }
-            case "Notifications" -> { left=(w-rw)/2; top=16*u; }
-            case "CombatTimer" -> { left=(w-rw)/2; top=40*u; }
-            case "Armor" -> { left=(w-rw)/2; top=h-5-40*DraggableRepository.getInstance().get("HotBar").getDraggableScale()-rh; }
-            default -> { return; }
-         }
-         if (anchorX>=0 && anchorY>=0) {
-            left=anchorX*(w-rw);
-            top=anchorY*(h-rh);
-         }
-         setPositionFromRender(Math.clamp(left,0F,Math.max(0,w-rw)),Math.clamp(top,0F,Math.max(0,h-rh)));
-         return;
-      }
       if (!neverAnchor || dragging) return;
       var window = net.minecraft.client.Minecraft.getInstance().getWindow();
       if (window == null) return;
@@ -515,7 +459,6 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
       switch (name) {
          case "Watermark" -> { left = (w - rw) / 2; top = h * 0.11F; }
          case "Potions" -> { left = w * 0.257F - rw / 2; top = h * 0.275F; }
-         case "BetterNear" -> { left = w * 0.01F; top = h * 0.38F; }
          case "Keybinds" -> { left = w * 0.753F - rw / 2; top = h * 0.244F; }
          case "CoolDowns" -> { left = w * 0.01F; top = h * 0.05F; }
          case "Armor" -> { left = w * 0.647F; top = h - rh - 4; }
@@ -535,18 +478,7 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
    }
 
    protected float getInteractionScale() {
-      if (secondLayout()) return compactScale();
       return this.getCustomScale();
-   }
-
-   protected float compactScale() {
-      float factor=switch(name) {
-         case "HotBar" -> 1.24F;
-         case "Notifications" -> 1.12F;
-         case "TargetHud" -> 1.06F;
-         default -> 1.06F;
-      };
-      return CompactHud.unit()*factor*zoom.getValue();
    }
 
    public float getCustomScale() {
@@ -599,14 +531,8 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
       float renderHeight = this.getRenderHeight();
       int cx=Math.round(renderX-(width-renderWidth)/2);
       int cy=Math.round(renderY-(height-renderHeight)/2);
-      if (secondLayout()) {
-         compactX=cx;
-         compactY=cy;
-         if (dragging) {
-            anchorX=Math.clamp(renderX/Math.max(1,window.getGuiScaledWidth()-renderWidth),0F,1F);
-            anchorY=Math.clamp(renderY/Math.max(1,window.getGuiScaledHeight()-renderHeight),0F,1F);
-         }
-      } else { x=cx; y=cy; }
+      x=cx;
+      y=cy;
    }
 
    @Generated
@@ -666,12 +592,12 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
 
    @Generated
    public int getX() {
-      return secondLayout() ? compactX : this.x;
+      return this.x;
    }
 
    @Generated
    public int getY() {
-      return secondLayout() ? compactY : this.y;
+      return this.y;
    }
 
    @Generated
@@ -691,7 +617,7 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
 
    @Generated
    public boolean isCanDrag() {
-      return this.canDrag || (secondLayout() && name.equals("HotBar"));
+      return this.canDrag;
    }
 
    @Generated

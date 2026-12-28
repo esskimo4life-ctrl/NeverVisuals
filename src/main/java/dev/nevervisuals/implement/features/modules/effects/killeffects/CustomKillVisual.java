@@ -100,6 +100,11 @@ final class CustomKillVisual {
          case GRAVE -> 56;
          case TRAIN -> 68;
          case TOILET -> 54;
+         case BLOOD_NOVA -> 72;
+         case BLOOD_SPLATTER -> 64;
+         case COSMIC_SINGULARITY -> 56;
+         case DIVINE_WRATH -> 52;
+         case SOUL_ASCENSION -> 24;
          default -> 0;
       };
       if (count == 0) {
@@ -472,6 +477,9 @@ final class CustomKillVisual {
          return;
       }
       double durationSec = this.mode.durationNanos * 1.0E-9;
+      if (LexoraKillVisual.render(mode, ctx, ox, floor, oz, t, sec, this.primaryRgb, this.primaryShards)) {
+         return;
+      }
       if (mode == KillEffectMode.GRAVE) {
          GraveScene.render(ctx, ox, floor, oz, this.viewYaw, t, sec, durationSec, this.primaryRgb, this.skyAmbient, this.terrain, this.primaryShards);
          return;

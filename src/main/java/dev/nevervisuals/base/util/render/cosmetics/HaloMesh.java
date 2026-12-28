@@ -30,9 +30,32 @@ public final class HaloMesh {
          crown(g, glow, tint, s, time);
       } else if (data.is("starlight")) {
          starlight(g, glow, tint, s, time, bob);
+      } else if (data.is("lexora nimb")) {
+         lexoraNimb(g, glow, tint, s, time, seed);
       } else {
          halo(g, glow, tint, s, time, bob);
       }
+   }
+
+   private static void lexoraNimb(Geo g, boolean glow, int tint, float s, float time, int seed) {
+      float floatAnim = (float)Math.sin(time * 2.5F + seed) * 0.04F;
+      float radius = Math.max(0.2F, Math.min(1.5F, 0.45F * s));
+      var mod = dev.nevervisuals.implement.features.modules.cosmetics.Halo.getInstance();
+      int c1 = mod != null ? mod.getNimbColor1() : tint;
+      int c2 = mod != null ? mod.getNimbColor2() : mul(tint, 0.7F);
+      float rotSpeed = mod != null ? mod.rotateSpeed.getValue() : 1.0F;
+      g.push();
+      g.translate(0.0F, -0.75F - floatAnim, 0.0F);
+      g.rotY(time * 0.9F * rotSpeed);
+      if (!glow) {
+         g.torus(radius, 0.024F, 40, 10, GOLD, c1, true);
+         g.torus(radius, 0.011F, 40, 6, WHITE, mul(c2, 1.15F), true);
+      } else {
+         float pulse = 0.78F + 0.22F * (float)Math.sin(time * 3.0F);
+         g.annulus(Math.max(0.08F, radius - 0.09F), radius + 0.09F, 40, GLOW_BAND, argb(c1, 0.48F * pulse), true);
+         g.annulus(Math.max(0.10F, radius - 0.04F), radius + 0.04F, 40, GLOW_BAND, argb(c2, 0.42F * pulse), true);
+      }
+      g.pop();
    }
 
    private static void halo(Geo g, boolean glow, int tint, float s, float time, float bob) {

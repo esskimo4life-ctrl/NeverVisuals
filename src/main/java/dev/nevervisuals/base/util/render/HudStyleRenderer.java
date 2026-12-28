@@ -26,7 +26,7 @@ public final class HudStyleRenderer implements QuickImports {
    }
 
    public static int getAccentColor() {
-      return CompactHud.active()?CompactHud.BLUE:ColorUtil.getClientColor();
+      return LexoraHudStyle.active() ? LexoraHudStyle.getAccentColor() : ColorUtil.getClientColor();
    }
 
    public static int getAccentColorSecondary() {
@@ -34,11 +34,11 @@ public final class HudStyleRenderer implements QuickImports {
    }
 
    public static int getTextColor() {
-      return 0xFFF5F7FB;
+      return LexoraHudStyle.active() ? LexoraHudStyle.getTextColor() : 0xFFF5F7FB;
    }
 
    public static int getSubTextColor() {
-      return 0xFFB4BED2;
+      return LexoraHudStyle.active() ? LexoraHudStyle.getSubTextColor() : 0xFFB4BED2;
    }
 
    public static void drawPanel(Object matrix, float x, float y, float width, float height) {
@@ -53,13 +53,8 @@ public final class HudStyleRenderer implements QuickImports {
       if (width <= 0.5F || height <= 0.5F) {
          return;
       }
-      if (CompactHud.active()) {
-         float radius=Math.min(8,height*.39F);
-         for(int i=3;i>=1;i--) {
-            float spread=i*1.5F;
-            CompactHud.box(matrix,x-spread,y-spread+1,width+2*spread,height+2*spread,radius+spread,0x10060710);
-         }
-         CompactHud.box(matrix,x,y,width,height,radius,0xBB201D29);
+      if (LexoraHudStyle.active()) {
+         LexoraHudStyle.drawPanel(matrix, x, y, width, height, round != null && round.length > 0 ? round[0] : LexoraHudStyle.getDefaultRound());
          return;
       }
       float radius = Math.min(5.5F, Math.min(width, height) * 0.32F);
@@ -206,17 +201,8 @@ public final class HudStyleRenderer implements QuickImports {
 
    public static void drawList(Object matrix, float x, float y, float width, float height, String title, Identifier icon) {
       var font = Fonts.getSize(14, Fonts.Type.INTER_DEFAULT);
-      if (CompactHud.active()) {
-         String label=switch(title) {
-            case "Effects" -> "Эффекты";
-            case "Keybinds" -> "Бинды";
-            case "Cooldowns" -> "Кулдауны";
-            default -> title.startsWith("Inventory") ? "Инвентарь" : title;
-         };
-         drawPanel(matrix,x,y,width,height);
-         font.drawLeftInRow(matrix,label,x+7,y+1,18,getTextColor());
-         drawIcon(matrix,icon,x+width-15,y+6,8,8,CompactHud.BLUE);
-         CompactHud.box(matrix,x+8+font.getStringWidth(label),y+10,Math.max(1,width-27-font.getStringWidth(label)),.5F,.2F,0x19FFFFFF);
+      if (LexoraHudStyle.active()) {
+         LexoraHudStyle.drawList(matrix, x, y, width, height, title, icon);
          return;
       }
       float titleWidth = font.getStringWidth(title) + 24;

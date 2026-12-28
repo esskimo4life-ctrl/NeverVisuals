@@ -1,5 +1,5 @@
 package dev.nevervisuals.implement.features.draggables;
-import dev.nevervisuals.base.util.render.CompactHud;
+import dev.nevervisuals.base.util.render.LexoraHudStyle;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,7 +69,7 @@ public class Armor extends AbstractDraggable {
       boolean elytraHud = mod == null || mod.elytraFlightHud.isValue();
       float pulse = 0.5F + 0.5F * (float)Math.sin(System.currentTimeMillis() * 0.012);
 
-      boolean compact = CompactHud.active();
+      boolean compact = LexoraHudStyle.active();
       float slotW = compact ? 31.0F : 20.0F;
       float gap = 2.0F;
       int count = Math.max(1, items.size());

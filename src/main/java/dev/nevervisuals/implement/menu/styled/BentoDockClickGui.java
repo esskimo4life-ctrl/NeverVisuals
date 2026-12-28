@@ -46,7 +46,7 @@ public final class BentoDockClickGui implements QuickImports {
 
    private static final Set<String> PRESET_PVP = Set.of(
       "nametags", "targetrender", "hitcolor", "hitrange", "handtweaks",
-      "hitparticles", "hitbubbles", "hitmarker", "betternear",
+      "hitparticles", "hitbubbles", "hitmarker",
       "autosprint", "targethud", "watermark", "hotbar", "potions", "cooldowns"
    );
    private static final Set<String> PRESET_AESTHETIC = Set.of(
@@ -315,8 +315,8 @@ public final class BentoDockClickGui implements QuickImports {
       Hit hudHit = new Hit(hudX, pillY, 50.0F, pillH, HIT_HUD, null);
       boolean hudHov = hudHit.contains(mx, my);
       p.drawControl(matrix, hudX, pillY, 50.0F, pillH, 8.0F, hudHov);
-      String hudMode = dev.nevervisuals.implement.features.modules.hud.Watermark.compact() ? "2" : "1";
-      Fonts.getSize(12, Fonts.Type.INTER_BOLD).drawCenteredInRow(matrix, "HUD: " + hudMode, hudX, pillY, 50.0F, pillH, hudHov ? p.accent : p.textPrimary);
+      String hudMode = dev.nevervisuals.implement.features.modules.hud.Watermark.isLexoraHud() ? "Lexora" : "Never";
+      Fonts.getSize(11, Fonts.Type.INTER_BOLD).drawCenteredInRow(matrix, hudMode, hudX, pillY, 50.0F, pillH, hudHov ? p.accent : p.textPrimary);
       this.hits.add(hudHit);
 
       // 3.5 Quick Config switcher pill
@@ -973,7 +973,7 @@ public final class BentoDockClickGui implements QuickImports {
             }
             case HIT_HUD -> {
                var layout = dev.nevervisuals.implement.features.modules.hud.Watermark.getInstance().layout;
-               layout.setSelected(layout.isSelected("2") ? "1" : "2");
+               layout.setSelected(layout.isSelected("Lexora") ? "Never" : "Lexora");
                dev.nevervisuals.api.feature.draggable.AbstractDraggable.triggerSave();
                return true;
             }

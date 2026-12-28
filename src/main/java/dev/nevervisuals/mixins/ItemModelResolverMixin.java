@@ -11,6 +11,10 @@ import dev.nevervisuals.implement.features.modules.visuals.stylehub.StyleHubMode
 public abstract class ItemModelResolverMixin {
    @ModifyVariable(method = "appendItemLayers", at = @At("HEAD"), argsOnly = true)
    private ItemStack never$styleHubItemModel(ItemStack stack) {
+      ItemStack sword = dev.nevervisuals.implement.features.modules.visuals.CustomSwords.applyRenderCopy(stack);
+      if (sword != stack) {
+         return sword;
+      }
       return StyleHubModelResolver.applyRenderCopy(stack);
    }
 }

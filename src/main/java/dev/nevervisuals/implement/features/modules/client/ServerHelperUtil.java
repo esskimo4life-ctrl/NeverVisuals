@@ -22,7 +22,13 @@ public final class ServerHelperUtil implements QuickImports {
    private ServerHelperUtil() {
    }
 
+   /**
+    * Strictly scans ONLY the player's hotbar (slots 0..8). Never reads or swaps main inventory (9..35).
+    */
    public static int findHotbarSlot(LocalPlayer player, Predicate<ItemStack> predicate) {
+      if (player == null || predicate == null) {
+         return -1;
+      }
       for (int i = 0; i < 9; i++) {
          ItemStack stack = player.getInventory().getItem(i);
          if (!stack.isEmpty() && predicate.test(stack)) {

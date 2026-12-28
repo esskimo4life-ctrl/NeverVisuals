@@ -78,6 +78,16 @@ public abstract class GameRendererMixin implements GuiRenderFlusher {
       WorldSaturationRenderer.filter(this.minecraft,true);
    }
 
+   @Inject(method = "renderItemInHand", at = @At("HEAD"))
+   private void never$beforeHandShader(float partialTick, boolean sleeping, Matrix4f modelViewMatrix, CallbackInfo ci) {
+      dev.nevervisuals.base.util.render.handshader.HandShaderEngine.onBeforeHandRender();
+   }
+
+   @Inject(method = "renderItemInHand", at = @At("RETURN"))
+   private void never$afterHandShader(float partialTick, boolean sleeping, Matrix4f modelViewMatrix, CallbackInfo ci) {
+      dev.nevervisuals.base.util.render.handshader.HandShaderEngine.onAfterHandRender();
+   }
+
    @Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
    private void onBobHurt(PoseStack poseStack, float partialTick, CallbackInfo ci) {
       NoRender noRender = NoRender.getInstance();

@@ -1,5 +1,5 @@
 package dev.nevervisuals.implement.features.draggables;
-import dev.nevervisuals.base.util.render.CompactHud;
+import dev.nevervisuals.base.util.render.LexoraHudStyle;
 
 import java.util.Locale;
 import java.util.Objects;
@@ -65,15 +65,19 @@ public class HotBar extends AbstractDraggable {
       ItemStack offHand = mc.player.getOffhandItem();
       float scale = this.getDraggableScale();
       this.selectItemX = MathUtil.interpolateSmooth(1.0, this.selectItemX, inventory.getSelectedSlot() * 20);
-      if (!CompactHud.active()) this.setX((mc.getWindow().getGuiScaledWidth() - this.getWidth()) / 2);
-      if (!CompactHud.active()) this.setY(Math.round(mc.getWindow().getGuiScaledHeight() - 5 - this.getHeight() / 2.0F - this.getHeight() / 2.0F * scale));
+      boolean lexora = LexoraHudStyle.active();
+      this.setX((mc.getWindow().getGuiScaledWidth() - this.getWidth()) / 2);
+      this.setY(Math.round(mc.getWindow().getGuiScaledHeight() - 5 - this.getHeight() / 2.0F - this.getHeight() / 2.0F * scale));
       long t0 = HudProfiler.nano();
       float panelRound = HudStyleRenderer.getDefaultRound();
-      float slotRound = 6.0F;
-      int selAcc = CompactHud.active()?CompactHud.BLUE:0xFFEFD2DE;
+      float slotRound = lexora ? 5.0F : 6.0F;
+      int selAcc = lexora ? LexoraHudStyle.getAccentColor() : 0xFFEFD2DE;
       HudStyleRenderer.drawPanel(matrix, this.getX() - 0.5F, this.getY() - 0.5F, this.getWidth() + 1, 23.0F, panelRound);
-      if (CompactHud.active()) for(int i=0;i<9;i++)
-         CompactHud.box(matrix,getX()+1+i*20,getY()+1,19,20,4,0x16FFFFFF);
+      if (lexora) {
+         for (int i = 0; i < 9; i++) {
+            rectangle.render(ShapeProperties.create(matrix, getX() + 1 + i * 20, getY() + 1, 19, 20).round(4).color(LexoraHudStyle.getSlotBgColor()).build());
+         }
+      }
       float selX = this.getX() + this.selectItemX + 1.0F;
       rectangle.render(
          ShapeProperties.create(matrix, selX, this.getY() + 1, 20.0, 20.0)
@@ -157,7 +161,7 @@ public class HotBar extends AbstractDraggable {
       HudProfiler.recordComponent("HB:Items", ti);
       long te = HudProfiler.nano();
       if (!this.cachedIsSpectator && !this.cachedIsCreative) {
-         if (CompactHud.active()) CompactHud.status(matrix,getX(),getY()-15);
+         if (LexoraHudStyle.active()) LexoraHudStyle.drawStatusStrip(matrix, getX(), getY() - 16, getWidth());
          else this.drawExperienceBar(matrix);
       }
 

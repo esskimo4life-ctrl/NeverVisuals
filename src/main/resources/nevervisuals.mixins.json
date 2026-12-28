@@ -59,6 +59,7 @@
     "MouseMixin",
     "OverlayTextureMixin",
     "PlayerEntityRendererMixin",
+    "PlayerModelEmoteMixin",
     "PlayerListHudMixin",
     "ScreenMixin",
     "SkyRendererMixin",

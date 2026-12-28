@@ -1,5 +1,5 @@
 package dev.nevervisuals.implement.features.draggables;
-import dev.nevervisuals.base.util.render.CompactHud;
+import dev.nevervisuals.base.util.render.LexoraHudStyle;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -70,7 +70,7 @@ public class Notifications extends AbstractDraggable implements NotificationServ
    public void drawDraggable(GuiGraphics context) {
       Matrix3x2fStack matrix = context.pose();
       FontRenderer font = Fonts.getSize(11, Fonts.Type.INTER_BOLD);
-      if (!CompactHud.active()) this.setX((window.getGuiScaledWidth() - this.getWidth()) / 2);
+      this.setX((window.getGuiScaledWidth() - this.getWidth()) / 2);
 
       float pillH = 18.0F;
       float pad = 8.0F;
@@ -88,7 +88,7 @@ public class Notifications extends AbstractDraggable implements NotificationServ
       for (Notification notif : this.list) {
          float anim = notif.anim.getOutput().floatValue();
          String raw = notif.text.getString();
-         float width = (CompactHud.active()?32:20) + font.getStringWidth(notif.text) + pad * 2.0F;
+         float width = (LexoraHudStyle.active() ? 32 : 20) + font.getStringWidth(notif.text) + pad * 2.0F;
          float startY = this.getY() + offsetY;
          float startX = this.getX() + (this.getWidth() - width) * 0.5F;
          String low = raw.toLowerCase();
@@ -118,8 +118,8 @@ public class Notifications extends AbstractDraggable implements NotificationServ
 
             font.drawLeftInRow(matrix, notif.text, ix + 15.0F, startY, pillH - 1.5F, HudStyleRenderer.getTextColor());
 
-            if (CompactHud.active()) {
-               CompactHud.ring(matrix,startX+width-9,cy,3.5F,lifeFrac,barCol);
+            if (LexoraHudStyle.active()) {
+               LexoraHudStyle.drawRing(matrix, startX + width - 9, cy, 3.5F, lifeFrac, barCol);
                return;
             }
             float bw = Math.max(16.0F, width - 16.0F);

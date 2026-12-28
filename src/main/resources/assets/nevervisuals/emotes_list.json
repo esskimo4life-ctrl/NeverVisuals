@@ -1,0 +1,582 @@
+[
+  {
+    "Id": "air_kiss",
+    "Name": "Воздушный поцелуй"
+  },
+  {
+    "Id": "backflip",
+    "Name": "Сальто назад"
+  },
+  {
+    "Id": "bandage_hand",
+    "Name": "Перебинтовать руку"
+  },
+  {
+    "Id": "be_ashamed",
+    "Name": "Стыдиться"
+  },
+  {
+    "Id": "clap",
+    "Name": "Аплодисменты"
+  },
+  {
+    "Id": "club_penguin_dance",
+    "Name": "Танец пингвина"
+  },
+  {
+    "Id": "consider_the_subject",
+    "Name": "Рассмотреть предмет"
+  },
+  {
+    "Id": "cool_drink_water",
+    "Name": "Круто выпить воды"
+  },
+  {
+    "Id": "crawl",
+    "Name": "Ползти §6(§eПередвижение§6)"
+  },
+  {
+    "Id": "cross_out_the_throat",
+    "Name": "Перечеркнуть горло"
+  },
+  {
+    "Id": "crouch",
+    "Name": "Приседания §8(§7Спорт§8)"
+  },
+  {
+    "Id": "crying",
+    "Name": "Плач"
+  },
+  {
+    "Id": "dab",
+    "Name": "Дэб"
+  },
+  {
+    "Id": "dance",
+    "Name": "Водоворот рук §1(§9Танец§1)"
+  },
+  {
+    "Id": "dance1",
+    "Name": "Руки в отпуск §1(§9Танец§1)"
+  },
+  {
+    "Id": "dance2",
+    "Name": "Головное торнадо §1(§9Танец§1)"
+  },
+  {
+    "Id": "die",
+    "Name": "Умереть"
+  },
+  {
+    "Id": "drink_some_water",
+    "Name": "Выпить воды"
+  },
+  {
+    "Id": "facepalm",
+    "Name": "Фэйспалм"
+  },
+  {
+    "Id": "fall_drunk",
+    "Name": "Пьяно упасть"
+  },
+  {
+    "Id": "fear",
+    "Name": "Страх"
+  },
+  {
+    "Id": "fighting_pose",
+    "Name": "Боевая поза"
+  },
+  {
+    "Id": "fighting_pose_with_a_bow",
+    "Name": "Боевая поза с луком"
+  },
+  {
+    "Id": "fighting_pose_with_shild",
+    "Name": "Боевая поза с щитом"
+  },
+  {
+    "Id": "fighting_stance_with_swords",
+    "Name": "Боевая поза с мечами"
+  },
+  {
+    "Id": "finishing",
+    "Name": "Добивание"
+  },
+  {
+    "Id": "floss",
+    "Name": "Флосс §1(§9Танец§1)"
+  },
+  {
+    "Id": "foot_tapping",
+    "Name": "Стук ногой §1(§9Танец§1)"
+  },
+  {
+    "Id": "forge",
+    "Name": "Ковать"
+  },
+  {
+    "Id": "gait1",
+    "Name": "Обычная походка §6(§eПередвижение§6)"
+  },
+  {
+    "Id": "gait2",
+    "Name": "Жизнерадостная походка §6(§eПередвижение§6)"
+  },
+  {
+    "Id": "gait3",
+    "Name": "Пугливая походка §6(§eПередвижение§6)"
+  },
+  {
+    "Id": "gait4",
+    "Name": "Грустная походка §6(§eПередвижение§6)"
+  },
+  {
+    "Id": "gait5",
+    "Name": "Дрожащая походка §6(§eПередвижение§6)"
+  },
+  {
+    "Id": "get_on_one_knee",
+    "Name": "Встать на колено"
+  },
+  {
+    "Id": "give_it_here",
+    "Name": "Подозвать"
+  },
+  {
+    "Id": "gopnik",
+    "Name": "Сесть как гопник"
+  },
+  {
+    "Id": "hands_behind",
+    "Name": "Руки за спину"
+  },
+  {
+    "Id": "hands_on_the_belt",
+    "Name": "Руки на пояс"
+  },
+  {
+    "Id": "hands_up",
+    "Name": "Руки вверх"
+  },
+  {
+    "Id": "hand_on_heart",
+    "Name": "Руку на сердце"
+  },
+  {
+    "Id": "hello",
+    "Name": "Привет"
+  },
+  {
+    "Id": "here",
+    "Name": "Иди сюда"
+  },
+  {
+    "Id": "hold",
+    "Name": "Держи"
+  },
+  {
+    "Id": "holding_hands",
+    "Name": "Держаться за руки §8(Левая рука) §8(§7Парная эмоция§8)"
+  },
+  {
+    "Id": "holding_hands1",
+    "Name": "Держаться за руки §8(Правая рука) §8(§7Парная эмоция§8)"
+  },
+  {
+    "Id": "hold_the_microphone",
+    "Name": "Держать микрофон"
+  },
+  {
+    "Id": "hold_the_microphone1",
+    "Name": "Держать микрофон двумя руками"
+  },
+  {
+    "Id": "hugs",
+    "Name": "Обнять сидя §8(§7Парная эмоция§8)"
+  },
+  {
+    "Id": "hype",
+    "Name": "Хайп §1(§9Танец§1)"
+  },
+  {
+    "Id": "i_lean_against_the_wall_to_smoke",
+    "Name": "Курить опираясь о стену"
+  },
+  {
+    "Id": "jump_on_the_spot",
+    "Name": "Прыжки на месте §8(§7Спорт§8)"
+  },
+  {
+    "Id": "jump_to_the_floor",
+    "Name": "Прыжок в пол"
+  },
+  {
+    "Id": "kazotsky_kick",
+    "Name": "Казачок"
+  },
+  {
+    "Id": "kneel_down",
+    "Name": "Встать на колени"
+  },
+  {
+    "Id": "kneel_down_with_your_hands_back",
+    "Name": "Встать на колени с руками назад"
+  },
+  {
+    "Id": "laugh",
+    "Name": "Посмеяться"
+  },
+  {
+    "Id": "lay",
+    "Name": "Лежать"
+  },
+  {
+    "Id": "lean_back_on_the_block",
+    "Name": "Облокотиться спиной на блок"
+  },
+  {
+    "Id": "lean_with_a_straight_hand_against_the_wall",
+    "Name": "Опереться прямой рукой о стену §8(Левая рука)"
+  },
+  {
+    "Id": "lean_with_a_straight_hand_against_the_wall1",
+    "Name": "Опереться прямой рукой о стену §8(Правая рука)"
+  },
+  {
+    "Id": "lean_your_elbow_on_the_wall",
+    "Name": "Опереться локтём о стену §8(Правая рука)"
+  },
+  {
+    "Id": "lean_your_elbow_on_the_wall1",
+    "Name": "Опереться локтём о стену §8(Левая рука)"
+  },
+  {
+    "Id": "lean_your_hand_on_the_block",
+    "Name": "Опереться локтём об блок §8(Левая рука)"
+  },
+  {
+    "Id": "lean_your_hand_on_the_block1",
+    "Name": "Опереться локтём об блок §8(Правая рука)"
+  },
+  {
+    "Id": "lie_on_your_stomach",
+    "Name": "Лежать на животе"
+  },
+  {
+    "Id": "look_through_a_magnifying_glass",
+    "Name": "Смотреть в лупу"
+  },
+  {
+    "Id": "lublin",
+    "Name": "Люблино §6(§eПередвижение§6)"
+  },
+  {
+    "Id": "lying_sideways1",
+    "Name": "Лежать боком (Левая сторона)"
+  },
+  {
+    "Id": "lying_sideways2",
+    "Name": "Лежать боком (Правая сторона)"
+  },
+  {
+    "Id": "lying_with_your_hands_behind_your_head",
+    "Name": "Лежать с руками за головой"
+  },
+  {
+    "Id": "malicious_refusal",
+    "Name": "Злостный отказ"
+  },
+  {
+    "Id": "masturbate",
+    "Name": "Мастурбировать"
+  },
+  {
+    "Id": "modelpose",
+    "Name": "Модельная поза §8(1 Вариант)"
+  },
+  {
+    "Id": "modelpose1",
+    "Name": "Модельная поза §8(2 Вариант)"
+  },
+  {
+    "Id": "modelpose2",
+    "Name": "Модельная поза §8(3 Вариант)"
+  },
+  {
+    "Id": "modelpose3",
+    "Name": "Модельная поза §8(4 Вариант)"
+  },
+  {
+    "Id": "modelpose4",
+    "Name": "Модельная поза §8(5 Вариант)"
+  },
+  {
+    "Id": "modelpose5",
+    "Name": "Модельная поза §8(6 Вариант)"
+  },
+  {
+    "Id": "modelpose6",
+    "Name": "Модельная поза §8(7 Вариант)"
+  },
+  {
+    "Id": "modelpose7",
+    "Name": "Модельная поза §8(8 Вариант)"
+  },
+  {
+    "Id": "modelpose8",
+    "Name": "Модельная поза §8(9 Вариант)"
+  },
+  {
+    "Id": "move_your_ass",
+    "Name": "Двигай задом §1(§9Танец§1)"
+  },
+  {
+    "Id": "no",
+    "Name": "Нет"
+  },
+  {
+    "Id": "outrage",
+    "Name": "Возмущение"
+  },
+  {
+    "Id": "palm",
+    "Name": "Фейспалм"
+  },
+  {
+    "Id": "pinched_back",
+    "Name": "Защемление спины"
+  },
+  {
+    "Id": "point",
+    "Name": "Указать"
+  },
+  {
+    "Id": "point_out",
+    "Name": "Указать"
+  },
+  {
+    "Id": "polite_hello",
+    "Name": "Уважительное приветствие"
+  },
+  {
+    "Id": "push_ups",
+    "Name": "Отжимания §8(§7Спорт§8)"
+  },
+  {
+    "Id": "roblox_potion_dance",
+    "Name": "Танец с зельем"
+  },
+  {
+    "Id": "rock_paper_scissors",
+    "Name": "Камень Ножницы Бумага"
+  },
+  {
+    "Id": "run",
+    "Name": "Бег §6(§eПередвижение§6)"
+  },
+  {
+    "Id": "salute",
+    "Name": "Отдать честь §8(1 Вариант)"
+  },
+  {
+    "Id": "salute1",
+    "Name": "Отдать честь §8(2 Вариант)"
+  },
+  {
+    "Id": "search",
+    "Name": "Искать в куче"
+  },
+  {
+    "Id": "selfie",
+    "Name": "Селфи"
+  },
+  {
+    "Id": "send",
+    "Name": "Послать"
+  },
+  {
+    "Id": "sexact",
+    "Name": "Трахать"
+  },
+  {
+    "Id": "sexpass",
+    "Name": "Встать раком"
+  },
+  {
+    "Id": "shrug_your_shoulders",
+    "Name": "Пожать плечами"
+  },
+  {
+    "Id": "shrug_your_shoulders1",
+    "Name": "Пожимание плечами §1(§9Танец§1)"
+  },
+  {
+    "Id": "sing_into_the_microphone",
+    "Name": "Петь в микрофон"
+  },
+  {
+    "Id": "sit",
+    "Name": "Сидеть"
+  },
+  {
+    "Id": "sit2",
+    "Name": "Сесть сложа руки"
+  },
+  {
+    "Id": "sit_down_like_a_boss",
+    "Name": "Сесть как босс"
+  },
+  {
+    "Id": "sit_down_like_a_genius",
+    "Name": "Сесть как гений"
+  },
+  {
+    "Id": "sit_elegantly",
+    "Name": "Элегантно сидеть"
+  },
+  {
+    "Id": "sit_thoughtfully",
+    "Name": "Задумчиво сидеть §8(Прямые ноги)"
+  },
+  {
+    "Id": "sit_thoughtfully1",
+    "Name": "Задумчиво сидеть §8(Согнутые ноги)"
+  },
+  {
+    "Id": "sit_with_your_hands_back",
+    "Name": "Сидеть с руками назад"
+  },
+  {
+    "Id": "sit_with_your_hands_on_your_knees",
+    "Name": "Сидеть с руками на коленях"
+  },
+  {
+    "Id": "sneak_around",
+    "Name": "Красться §6(§eПередвижение§6)"
+  },
+  {
+    "Id": "sneeze",
+    "Name": "Чихнуть"
+  },
+  {
+    "Id": "stomach_pain",
+    "Name": "Боль в животе"
+  },
+  {
+    "Id": "strange_dance",
+    "Name": "Странный танец §1(§9Танец§1)"
+  },
+  {
+    "Id": "strange_to_shoot",
+    "Name": "Странно выстрелить"
+  },
+  {
+    "Id": "successful_pose",
+    "Name": "Удачная поза"
+  },
+  {
+    "Id": "swim",
+    "Name": "Плавать §6(§eПередвижение§6)"
+  },
+  {
+    "Id": "swing_the_sword",
+    "Name": "Махать мечом"
+  },
+  {
+    "Id": "tadam",
+    "Name": "Та-дам §8(1 Вариант)"
+  },
+  {
+    "Id": "tadam1",
+    "Name": "Та-дам §8(2 Вариант)"
+  },
+  {
+    "Id": "talking",
+    "Name": "Тихо разговаривать"
+  },
+  {
+    "Id": "talking1",
+    "Name": "Разговаривать"
+  },
+  {
+    "Id": "talking2",
+    "Name": "Злобно разговаривать"
+  },
+  {
+    "Id": "talking_at_the_bar",
+    "Name": "Разговаривать у барной стойки"
+  },
+  {
+    "Id": "talking_on_a_phone",
+    "Name": "Разговаривать по телефону"
+  },
+  {
+    "Id": "think",
+    "Name": "Думать"
+  },
+  {
+    "Id": "to_die_by_hitting_the_wall",
+    "Name": "Умереть ударом об стену"
+  },
+  {
+    "Id": "to_smoke",
+    "Name": "Курить"
+  },
+  {
+    "Id": "tumbler",
+    "Name": "Неваляшка §1(§9Танец§1)"
+  },
+  {
+    "Id": "tverk",
+    "Name": "Твёрк §1(§9Танец§1)"
+  },
+  {
+    "Id": "twerk",
+    "Name": "Тверк"
+  },
+  {
+    "Id": "twine",
+    "Name": "Шпагат §8(§7Спорт§8)"
+  },
+  {
+    "Id": "twisting",
+    "Name": "Скручивания §8(§7Спорт§8)"
+  },
+  {
+    "Id": "typing_on_the_keyboard",
+    "Name": "Печатать на клавиатуре"
+  },
+  {
+    "Id": "t_pose",
+    "Name": "Т-Поза"
+  },
+  {
+    "Id": "view_flowers",
+    "Name": "Рассматривать цветы §2(§aПрирода§2)"
+  },
+  {
+    "Id": "waiting_for_the_race",
+    "Name": "Ожидание забега"
+  },
+  {
+    "Id": "wait_at_the_wall",
+    "Name": "Ожидать у стены"
+  },
+  {
+    "Id": "wave_your_hand",
+    "Name": "Махать рукой"
+  },
+  {
+    "Id": "worship",
+    "Name": "Поклоняться"
+  },
+  {
+    "Id": "writing_a_book",
+    "Name": "Писать"
+  },
+  {
+    "Id": "yes",
+    "Name": "Да"
+  }
+]

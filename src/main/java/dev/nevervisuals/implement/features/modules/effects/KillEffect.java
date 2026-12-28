@@ -59,7 +59,13 @@ public class KillEffect extends Module {
          "Shatter",
          "Grave",
          "Train",
-         "Toilet"
+         "Toilet",
+         "Blood Nova",
+         "Blood Splatter",
+         "Cosmic Singularity",
+         "Divine Beam",
+         "Divine Wrath",
+         "Soul Ascension"
       )
       .selected("Shahed");
 
@@ -81,7 +87,13 @@ public class KillEffect extends Module {
          "Shatter",
          "Grave",
          "Train",
-         "Toilet"
+         "Toilet",
+         "Blood Nova",
+         "Blood Splatter",
+         "Cosmic Singularity",
+         "Divine Beam",
+         "Divine Wrath",
+         "Soul Ascension"
       )
       .selected("Lightning");
 

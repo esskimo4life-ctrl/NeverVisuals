@@ -23,6 +23,42 @@ public class WorldTheme extends Module {
    public final BooleanSetting lighting = new BooleanSetting("setting.worldtheme.lighting.name", "setting.worldtheme.lighting.desc").setValue(true);
    public final BooleanSetting sky = new BooleanSetting("setting.worldtheme.sky.name", "setting.worldtheme.sky.desc").setValue(true);
 
+   // Lexora World Customizer controls
+   public final BooleanSetting customSky = new BooleanSetting("setting.worldtheme.customsky.name", "setting.worldtheme.customsky.desc").setValue(false);
+   public final SelectSetting skyType = new SelectSetting("setting.worldtheme.skytype.name", "setting.worldtheme.skytype.desc")
+      .value("Standard", "Water", "Caustic", "Thunder", "Pulsar")
+      .selected("Standard")
+      .visible(this.customSky::isValue);
+   public final SelectSetting skyColorMode = new SelectSetting("setting.worldtheme.skycolormode.name", "setting.worldtheme.skycolormode.desc")
+      .value("Theme", "Custom")
+      .selected("Theme")
+      .visible(this.customSky::isValue);
+   public final dev.nevervisuals.api.feature.module.setting.implement.ColorSetting skyColor1 =
+      new dev.nevervisuals.api.feature.module.setting.implement.ColorSetting("setting.worldtheme.skycolor.name", "setting.worldtheme.skycolor.desc")
+         .value(0xFF4F8BFF)
+         .visible(() -> this.customSky.isValue() && this.skyColorMode.isSelected("Custom"));
+   public final ValueSetting skySpeed = new ValueSetting("setting.worldtheme.skyspeed.name", "setting.worldtheme.skyspeed.desc")
+      .setValue(1.0F).range(0.1F, 3.0F)
+      .visible(this.customSky::isValue);
+   public final ValueSetting skyScale = new ValueSetting("setting.worldtheme.skyscale.name", "setting.worldtheme.skyscale.desc")
+      .setValue(5.0F).range(1.0F, 12.0F)
+      .visible(this.customSky::isValue);
+   public final BooleanSetting overrideTime = new BooleanSetting("setting.worldtheme.overridetime.name", "setting.worldtheme.overridetime.desc").setValue(false);
+   public final ValueSetting customTime = new ValueSetting("setting.worldtheme.customtime.name", "setting.worldtheme.customtime.desc")
+      .setValue(18000.0F).range(0.0F, 24000.0F)
+      .visible(this.overrideTime::isValue);
+   public final BooleanSetting overrideFog = new BooleanSetting("setting.worldtheme.overridefog.name", "setting.worldtheme.overridefog.desc").setValue(false);
+   public final dev.nevervisuals.api.feature.module.setting.implement.ColorSetting customFogColor =
+      new dev.nevervisuals.api.feature.module.setting.implement.ColorSetting("setting.worldtheme.customfog.name", "setting.worldtheme.customfog.desc")
+         .value(0xFF283458)
+         .visible(this.overrideFog::isValue);
+
+   public int getEffectiveSkyColor() {
+      return this.skyColorMode.isSelected("Custom")
+         ? this.skyColor1.getColor()
+         : dev.nevervisuals.base.util.color.ColorUtil.getClientColor();
+   }
+
    private String appliedKey = "";
    private String pendingKey = "";
    private int stableTicks;
@@ -33,7 +69,9 @@ public class WorldTheme extends Module {
 
    public WorldTheme() {
       super("module.worldtheme.name", ModuleCategory.WORLD);
-      this.setup(this.preset, this.intensity, this.plants, this.water, this.lighting, this.sky);
+      this.setup(this.preset, this.intensity, this.plants, this.water, this.lighting, this.sky,
+         this.customSky, this.skyType, this.skyColorMode, this.skyColor1, this.skySpeed, this.skyScale,
+         this.overrideTime, this.customTime, this.overrideFog, this.customFogColor);
    }
 
    @Override
@@ -87,6 +125,7 @@ public class WorldTheme extends Module {
       float[] one = new float[]{1.0F, 1.0F, 1.0F};
       boolean tintSky = this.sky.isValue();
       boolean tintLight = this.lighting.isValue();
+      int fogColor = this.overrideFog.isValue() ? this.customFogColor.getColor() : (tintSky ? p.fog : 0);
       WorldThemeVisuals.setTheme(
          new WorldThemeVisuals.Theme(
             this.intensity.getValue(),
@@ -94,7 +133,7 @@ public class WorldTheme extends Module {
             p.foliage,
             p.dryFoliage,
             p.water,
-            tintSky ? p.fog : 0,
+            fogColor,
             tintSky ? p.sky : one,
             tintLight ? p.skyLight : one,
             tintLight ? p.blockLight : one,

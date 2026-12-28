@@ -55,7 +55,7 @@ public class Inventory extends AbstractDraggable {
       boolean showHeader = this.cachedShowHeader;
       float headerH = showHeader ? HudStyleRenderer.getFramedHeaderHeight() + 3.0F : 5.0F;
       float w = 172.0F;
-      int rows = dev.nevervisuals.base.util.render.CompactHud.active() ? 3 : 4;
+      int rows = dev.nevervisuals.base.util.render.LexoraHudStyle.active() ? 3 : 4;
       float h = headerH + rows * SLOT + 8;
       this.setWidth(Math.round(w));
       this.setHeight(Math.round(h));

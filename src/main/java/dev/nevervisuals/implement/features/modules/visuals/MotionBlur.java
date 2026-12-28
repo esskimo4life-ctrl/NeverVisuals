@@ -17,7 +17,12 @@ public class MotionBlur extends Module {
       .selected("Velocity");
    public final ValueSetting strength = new ValueSetting("setting.motionblur.strength.name", "setting.motionblur.strength.desc")
       .setValue(0.5F)
-      .range(0.05F, 2.0F);
+      .range(0.05F, 4.0F);
+   public final BooleanSetting rrc = new BooleanSetting("setting.motionblur.rrc.name", "setting.motionblur.rrc.desc")
+      .setValue(true);
+   public final SelectSetting quality = new SelectSetting("setting.motionblur.quality.name", "setting.motionblur.quality.desc")
+      .value("Low", "Medium", "High", "Ultra")
+      .selected("High");
    public final ValueSetting samples = new ValueSetting("setting.motionblur.samples.name", "setting.motionblur.samples.desc")
       .setValue(16.0F)
       .range(4.0F, 48.0F)
@@ -50,6 +55,8 @@ public class MotionBlur extends Module {
       this.setup(
          this.mode,
          this.strength,
+         this.rrc,
+         this.quality,
          this.samples,
          this.weighted,
          this.useDepth,

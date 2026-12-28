@@ -42,13 +42,10 @@ public class DraggableRepository {
          new PlayerInfo(),
          new Keystrokes(),
          new dev.nevervisuals.implement.features.draggables.Keybinds(),
-         new dev.nevervisuals.implement.features.draggables.BetterNear(),
          new NowPlaying(),
          new CombatInfo(),
          new dev.nevervisuals.implement.features.draggables.CombatTimer(),
-         new dev.nevervisuals.base.util.render.CompactHud.Panel("ActiveList"),
-         new dev.nevervisuals.base.util.render.CompactHud.Panel("StaffList"),
-         new dev.nevervisuals.base.util.render.CompactHud.Panel("EventList")
+         new dev.nevervisuals.implement.features.draggables.DynamicIsland()
       );
    }
 
@@ -73,9 +70,9 @@ public class DraggableRepository {
       var modules = dev.nevervisuals.api.feature.module.ModuleProvider.getInstance();
       var window = net.minecraft.client.Minecraft.getInstance().getWindow();
       float scale = Math.max(0.5F, Math.min(window.getGuiScaledWidth() / 640F, window.getGuiScaledHeight() / 296F));
-      for (String name : List.of("Watermark", "Keybinds", "BetterNear", "Potions", "CoolDowns", "Armor", "HotBar")) {
+      for (String name : List.of("Watermark", "Keybinds", "Potions", "CoolDowns", "Armor", "HotBar")) {
          AbstractDraggable widget = get(name);
-         if (enable && !name.equals("BetterNear")) modules.get(name).setStateSilent(true);
+         if (enable) modules.get(name).setStateSilent(true);
          widget.setCustomScale(scale);
          widget.setNeverAnchor(true);
          widget.validPosition();

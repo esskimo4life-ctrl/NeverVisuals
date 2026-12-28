@@ -1,5 +1,5 @@
 package dev.nevervisuals.mixins;
-import dev.nevervisuals.base.util.render.CompactHud;
+import dev.nevervisuals.base.util.render.LexoraHudStyle;
 
 import java.util.ConcurrentModificationException;
 import java.util.List;
@@ -231,8 +231,8 @@ public abstract class InGameHudMixin implements QuickImports {
          context.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/hotbar_attack_indicator_background"), 0, 0, 1, 1);
          String statusBarsMode = dev.nevervisuals.implement.features.modules.hud.HotBar.getInstance().getStatusBarsMode().getSelected();
          if (this.minecraft.gameMode.canHurtPlayer()) {
-            if (CompactHud.active()) {
-               // The compact hotbar draws its own status row.
+            if (LexoraHudStyle.active()) {
+               // Lexora hotbar draws its own status strip.
             } else if (statusBarsMode.equals("Bars")) {
                this.renderCustomStatusBars(context);
             } else {

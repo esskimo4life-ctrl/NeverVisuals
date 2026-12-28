@@ -102,7 +102,8 @@ public final class MotionBlurEngine {
       }
 
       MotionBlurStrengthCalc.Result res = MotionBlurStrengthCalc.calculate(
-         mod.strength.getValue(), frameTimer.getFPS(), frameTimer.getRefreshRate(), mod.fpsScale.isValue(), mod.samples.getInt()
+         mod.strength.getValue(), frameTimer.getFPS(), frameTimer.getRefreshRate(),
+         mod.fpsScale.isValue(), mod.rrc.isValue(), mod.samples.getInt(), mod.quality.getSelected()
       );
       int profile = mod.weighted.isValue() ? 1 : 0;
       int useDepth = mod.useDepth.isValue() ? 1 : 0;
@@ -136,7 +137,8 @@ public final class MotionBlurEngine {
       }
 
       MotionBlurStrengthCalc.Result res = MotionBlurStrengthCalc.calculate(
-         mod.strength.getValue(), frameTimer.getFPS(), frameTimer.getRefreshRate(), mod.fpsScale.isValue(), mod.samples.getInt()
+         mod.strength.getValue(), frameTimer.getFPS(), frameTimer.getRefreshRate(),
+         mod.fpsScale.isValue(), mod.rrc.isValue(), mod.samples.getInt(), mod.quality.getSelected()
       );
       int profile = mod.weighted.isValue() ? 1 : 0;
       int useDepth = mod.useDepth.isValue() ? 1 : 0;

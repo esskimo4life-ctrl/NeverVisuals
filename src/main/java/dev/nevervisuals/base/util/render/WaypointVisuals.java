@@ -194,7 +194,7 @@ public final class WaypointVisuals implements QuickImports {
       boolean drawBottomPin
    ) {
       Matrix3x2fStack matrix = context.pose();
-      int bg = CompactHud.active() ? 0xDE1B1826 : 0xE40C0F18;
+      int bg = LexoraHudStyle.active() ? (LexoraHudStyle.isDark() ? 0xDE0E0E16 : 0xDEFFFFFF) : 0xE40C0F18;
       int border = ColorUtil.multAlpha(accentColor, 0.58F);
 
       // Card body

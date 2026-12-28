@@ -10,7 +10,7 @@ import dev.nevervisuals.api.system.font.Fonts;
 import dev.nevervisuals.api.system.shape.ShapeProperties;
 import dev.nevervisuals.base.util.color.ColorUtil;
 import dev.nevervisuals.base.util.entity.PlayerIntersectionUtil;
-import dev.nevervisuals.base.util.render.CompactHud;
+import dev.nevervisuals.base.util.render.LexoraHudStyle;
 import dev.nevervisuals.base.util.render.HudStyleRenderer;
 import dev.nevervisuals.implement.menu.styled.UiIcons;
 
@@ -33,7 +33,7 @@ public class CombatTimer extends AbstractDraggable {
       float progress = active ? mod.getProgress() : 0.62F;
 
       int barColor = rem <= 3.0F ? 0xFF4ADE80 : (rem <= 10.0F ? 0xFFFFB84D : 0xFFFF5A5A);
-      boolean compact = CompactHud.active();
+      boolean compact = LexoraHudStyle.active();
       float w = compact ? 124.0F : 132.0F;
       float h = compact ? 26.0F : 28.0F;
       this.setWidth(Math.round(w));
