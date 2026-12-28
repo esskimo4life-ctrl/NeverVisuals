@@ -73,6 +73,7 @@ public class StructureInfo extends Module {
 
    private static final class LazyIcons {
       static final ItemStack ICON_TRAP = Items.NETHERITE_SCRAP.getDefaultInstance();
+      static final ItemStack ICON_EXP_TRAP = Items.FIRE_CHARGE.getDefaultInstance();
       static final ItemStack ICON_SLAB = Items.DRIED_KELP.getDefaultInstance();
       static final ItemStack ICON_STAN = Items.NETHER_STAR.getDefaultInstance();
    }
@@ -102,6 +103,7 @@ public class StructureInfo extends Module {
 
    private final ConcurrentHashMap<BlockPos, ActiveStructure> activeStructures = new ConcurrentHashMap<>();
    private final ConcurrentHashMap<BlockPos, Block> pendingBlocks = new ConcurrentHashMap<>();
+   private final Set<BlockPos> pendingAirBlocks = ConcurrentHashMap.newKeySet();
    private volatile long pendingStartMs = 0L;
    private final Set<UUID> managedBossBars = new HashSet<>();
    private ClientLevel lastLevel;
@@ -166,6 +168,7 @@ public class StructureInfo extends Module {
    private void resetAll() {
       this.activeStructures.clear();
       this.pendingBlocks.clear();
+      this.pendingAirBlocks.clear();
       this.pendingStartMs = 0L;
       this.clearManagedBossBars();
    }
@@ -183,8 +186,15 @@ public class StructureInfo extends Module {
                return;
             }
             packet.runUpdates((pos, state) -> {
-               if (!state.isAir() && (hwMode ? !state.liquid() : LazyBlocks.TRACKED_BLOCKS.contains(state.getBlock()))) {
-                  if (this.pendingBlocks.isEmpty()) {
+               if (state.isAir()) {
+                  if (hwMode) {
+                     if (this.pendingBlocks.isEmpty() && this.pendingAirBlocks.isEmpty()) {
+                        this.pendingStartMs = System.currentTimeMillis();
+                     }
+                     this.pendingAirBlocks.add(pos.immutable());
+                  }
+               } else if (hwMode ? !state.liquid() : LazyBlocks.TRACKED_BLOCKS.contains(state.getBlock())) {
+                  if (this.pendingBlocks.isEmpty() && this.pendingAirBlocks.isEmpty()) {
                      this.pendingStartMs = System.currentTimeMillis();
                   }
                   this.pendingBlocks.put(pos.immutable(), state.getBlock());
@@ -194,11 +204,23 @@ public class StructureInfo extends Module {
       } else if (event.getPacket() instanceof ClientboundBlockUpdatePacket packet) {
          var state = packet.getBlockState();
          Block block = state.getBlock();
-         if (!state.isAir() && (hwMode ? !state.liquid() : LazyBlocks.TRACKED_BLOCKS.contains(block))) {
+         if (state.isAir()) {
+            if (hwMode) {
+               BlockPos immutablePos = packet.getPos().immutable();
+               mc.execute(() -> {
+                  if (this.isEnabled() && mc.level != null) {
+                     if (this.pendingBlocks.isEmpty() && this.pendingAirBlocks.isEmpty()) {
+                        this.pendingStartMs = System.currentTimeMillis();
+                     }
+                     this.pendingAirBlocks.add(immutablePos);
+                  }
+               });
+            }
+         } else if (hwMode ? !state.liquid() : LazyBlocks.TRACKED_BLOCKS.contains(block)) {
             BlockPos immutablePos = packet.getPos().immutable();
             mc.execute(() -> {
                if (this.isEnabled() && mc.level != null) {
-                  if (this.pendingBlocks.isEmpty()) {
+                  if (this.pendingBlocks.isEmpty() && this.pendingAirBlocks.isEmpty()) {
                      this.pendingStartMs = System.currentTimeMillis();
                   }
                   this.pendingBlocks.put(immutablePos, block);
@@ -219,9 +241,10 @@ public class StructureInfo extends Module {
                      return;
                   }
                }
+               // Exact 30x30x30 Stun cube
                AABB stunBox = new AABB(
                   pos.getX() - 15.0, pos.getY() - 15.0, pos.getZ() - 15.0,
-                  pos.getX() + 16.0, pos.getY() + 16.0, pos.getZ() + 16.0
+                  pos.getX() + 15.0, pos.getY() + 15.0, pos.getZ() + 15.0
                );
                this.activeStructures.put(pos, new ActiveStructure(pos, "Стан", LazyIcons.ICON_STAN, 15000L, stunBox, true));
             });
@@ -245,11 +268,12 @@ public class StructureInfo extends Module {
 
       this.syncBossBars(now);
 
-      if (!this.pendingBlocks.isEmpty()) {
+      if (!this.pendingBlocks.isEmpty() || !this.pendingAirBlocks.isEmpty()) {
          // Wait a short 2-tick window (90ms) so multi-packet traps merge cleanly
-         if (this.pendingStartMs > 0L && now - this.pendingStartMs < 90L && this.pendingBlocks.size() < 40) {
+         if (this.pendingStartMs > 0L && now - this.pendingStartMs < 90L && this.pendingBlocks.size() + this.pendingAirBlocks.size() < 40) {
             return;
          }
+         boolean hwMode = this.isHolyWorldMode();
          if (this.pendingBlocks.size() >= 2) {
             Set<Block> blockSet = new HashSet<>(this.pendingBlocks.values());
             int minX = Integer.MAX_VALUE;
@@ -270,7 +294,6 @@ public class StructureInfo extends Module {
 
             AABB box = new AABB(minX, minY, minZ, maxX, maxY, maxZ);
             BlockPos center = BlockPos.containing(box.getCenter());
-            boolean hwMode = this.isHolyWorldMode();
             boolean isSpooky = mc.getCurrentServer() != null
                && mc.getCurrentServer().ip != null
                && mc.getCurrentServer().ip.toLowerCase(Locale.ROOT).contains("spooky");
@@ -281,7 +304,10 @@ public class StructureInfo extends Module {
                double sy = box.getYsize();
                double sz = box.getZsize();
                boolean compactBurst = this.pendingBlocks.size() >= 10 && sx >= 3.0 && sx <= 9.0 && sz >= 3.0 && sz <= 9.0 && sy >= 2.0 && sy <= 9.0;
-               if (matchedHw != null && (this.pendingBlocks.size() >= 6 || compactBurst)) {
+               boolean explosiveBurst = (sx >= 6.5 || sz >= 6.5) && sy >= 2.0 && sy <= 9.0 && this.pendingBlocks.size() >= 8;
+               if (explosiveBurst) {
+                  this.activeStructures.put(center, new ActiveStructure(center, "Взрывная трапка", LazyIcons.ICON_EXP_TRAP, 15000L, box, true));
+               } else if (matchedHw != null && (this.pendingBlocks.size() >= 6 || compactBurst)) {
                   this.activeStructures.put(center, new ActiveStructure(center, matchedHw.displayName, LazyIcons.ICON_TRAP, 15000L, box, true));
                } else if (compactBurst) {
                   this.activeStructures.put(center, new ActiveStructure(center, "Трапка", LazyIcons.ICON_TRAP, 15000L, box, true));
@@ -349,7 +375,33 @@ public class StructureInfo extends Module {
             }
          }
 
+         if (hwMode && this.pendingBlocks.size() < 6 && this.pendingAirBlocks.size() >= 12) {
+            int minX = Integer.MAX_VALUE;
+            int minY = Integer.MAX_VALUE;
+            int minZ = Integer.MAX_VALUE;
+            int maxX = Integer.MIN_VALUE;
+            int maxY = Integer.MIN_VALUE;
+            int maxZ = Integer.MIN_VALUE;
+            for (BlockPos p : this.pendingAirBlocks) {
+               minX = Math.min(minX, p.getX());
+               minY = Math.min(minY, p.getY());
+               minZ = Math.min(minZ, p.getZ());
+               maxX = Math.max(maxX, p.getX() + 1);
+               maxY = Math.max(maxY, p.getY() + 1);
+               maxZ = Math.max(maxZ, p.getZ() + 1);
+            }
+            AABB airBox = new AABB(minX, minY, minZ, maxX, maxY, maxZ);
+            double ax = airBox.getXsize();
+            double ay = airBox.getYsize();
+            double az = airBox.getZsize();
+            if (ax >= 3.0 && ax <= 9.0 && az >= 3.0 && az <= 9.0 && ay >= 2.0 && ay <= 9.0) {
+               BlockPos center = BlockPos.containing(airBox.getCenter());
+               this.activeStructures.put(center, new ActiveStructure(center, "Взрывная трапка", LazyIcons.ICON_EXP_TRAP, 15000L, airBox, true));
+            }
+         }
+
          this.pendingBlocks.clear();
+         this.pendingAirBlocks.clear();
          this.pendingStartMs = 0L;
       }
    }
@@ -399,7 +451,8 @@ public class StructureInfo extends Module {
          if (structure.box != null && isPlayerInside(structure.box)) {
             long remaining = Math.max(0L, structure.durationMs - (now - structure.startMs));
             String timer = formatTime(remaining);
-            Component label = Component.literal(structure.name + " · ")
+            String dim = formatDimensions(structure.box);
+            Component label = Component.literal(structure.name + " " + dim + " · ")
                .withStyle(ChatFormatting.WHITE)
                .append(Component.literal(timer).withStyle(ChatFormatting.LIGHT_PURPLE));
             float progress = Mth.clamp((float)remaining / (float)structure.durationMs, 0.0F, 1.0F);
@@ -464,7 +517,7 @@ public class StructureInfo extends Module {
          } else if (s.holyWorld) {
             targetBox = new AABB(
                s.centerPos.getX() - 15.0, s.centerPos.getY() - 15.0, s.centerPos.getZ() - 15.0,
-               s.centerPos.getX() + 16.0, s.centerPos.getY() + 16.0, s.centerPos.getZ() + 16.0
+               s.centerPos.getX() + 15.0, s.centerPos.getY() + 15.0, s.centerPos.getZ() + 15.0
             );
          } else {
             continue;
@@ -589,7 +642,9 @@ public class StructureInfo extends Module {
 
          long remaining = Math.max(0L, s.durationMs - (now - s.startMs));
          String timer = formatTime(remaining);
-         float nameW = font.getStringWidth(s.name);
+         String dim = s.box != null ? " " + formatDimensions(s.box) : (s.holyWorld ? " 30×30×30" : "");
+         String tagName = s.name + dim;
+         float nameW = font.getStringWidth(tagName);
          float timerW = font.getStringWidth(timer);
          float height = 16.0F;
          float width = 20.0F + nameW + 5.0F + timerW + 6.0F;
@@ -605,8 +660,8 @@ public class StructureInfo extends Module {
 
          int textCol = ColorUtil.multAlpha(0xFFFFFFFF, alpha);
          int timeCol = ColorUtil.multAlpha(accent, alpha);
-         float textY = y + (height - font.getStringHeight(s.name)) * 0.5F;
-         font.drawString(matrix, s.name, x + 18.0F, textY, textCol);
+         float textY = y + (height - font.getStringHeight(tagName)) * 0.5F;
+         font.drawString(matrix, tagName, x + 18.0F, textY, textCol);
          font.drawString(matrix, timer, x + 22.0F + nameW, textY, timeCol);
       }
    }
@@ -634,6 +689,16 @@ public class StructureInfo extends Module {
    private static String formatTime(long remainingMs) {
       long sec = (remainingMs + 999L) / 1000L;
       return sec + "s";
+   }
+
+   private static String formatDimensions(AABB box) {
+      if (box == null) {
+         return "";
+      }
+      int dx = Math.max(1, (int)Math.round(box.getXsize()));
+      int dy = Math.max(1, (int)Math.round(box.getYsize()));
+      int dz = Math.max(1, (int)Math.round(box.getZsize()));
+      return dx + "×" + dy + "×" + dz;
    }
 
    private record BoxRenderEntry(AABB box, float fillAlpha, float lineAlpha) {

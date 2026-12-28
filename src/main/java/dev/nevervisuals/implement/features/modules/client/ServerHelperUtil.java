@@ -92,6 +92,79 @@ public final class ServerHelperUtil implements QuickImports {
       Render3DUtil.drawBox(entry, box, color, 1.8F, true, true, true);
    }
 
+   public static void drawFloorGridOutline(Pose entry, AABB box, double floorY, int color) {
+      int bright = ColorUtil.multAlpha(color, 0.95F);
+      Vec3 c0 = new Vec3(box.minX, floorY, box.minZ);
+      Vec3 c1 = new Vec3(box.maxX, floorY, box.minZ);
+      Vec3 c2 = new Vec3(box.maxX, floorY, box.maxZ);
+      Vec3 c3 = new Vec3(box.minX, floorY, box.maxZ);
+      Render3DUtil.drawLine(entry, c0, c1, bright, bright, 2.4F, true);
+      Render3DUtil.drawLine(entry, c1, c2, bright, bright, 2.4F, true);
+      Render3DUtil.drawLine(entry, c2, c3, bright, bright, 2.4F, true);
+      Render3DUtil.drawLine(entry, c3, c0, bright, bright, 2.4F, true);
+      double tickH = Math.min(1.2, Math.max(0.4, (box.maxY - floorY) * 0.25));
+      Render3DUtil.drawLine(entry, c0, c0.add(0.0, tickH, 0.0), bright, bright, 2.2F, true);
+      Render3DUtil.drawLine(entry, c1, c1.add(0.0, tickH, 0.0), bright, bright, 2.2F, true);
+      Render3DUtil.drawLine(entry, c2, c2.add(0.0, tickH, 0.0), bright, bright, 2.2F, true);
+      Render3DUtil.drawLine(entry, c3, c3.add(0.0, tickH, 0.0), bright, bright, 2.2F, true);
+   }
+
+   public record SnowballImpact(Vec3 landing, double distance, String hitPlayerName) {
+   }
+
+   public static SnowballImpact computeSnowballImpact(LocalPlayer player, ClientLevel level) {
+      if (player == null || level == null) {
+         return null;
+      }
+      Vec3 start = player.getEyePosition(1.0F).add(0.0, -0.1, 0.0);
+      Vec3 pos = start;
+      Vec3 look = player.getViewVector(1.0F).normalize();
+      Vec3 vel = look.scale(1.5);
+      Vec3 landing = pos;
+      String hitName = null;
+
+      for (int i = 0; i < 100; i++) {
+         Vec3 next = pos.add(vel);
+         HitResult blockHit = level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+         Vec3 segEnd = blockHit.getType() != HitResult.Type.MISS ? blockHit.getLocation() : next;
+
+         AABB searchBox = new AABB(pos, segEnd).inflate(0.5);
+         double bestDist = pos.distanceToSqr(segEnd);
+         Vec3 entityHitPos = null;
+         Entity hitEntity = null;
+         for (Entity e : level.getEntities(player, searchBox, ent -> ent.isPickable() && ent.isAlive())) {
+            AABB ebb = e.getBoundingBox().inflate(0.3);
+            var opt = ebb.clip(pos, segEnd);
+            if (opt.isPresent()) {
+               double d = pos.distanceToSqr(opt.get());
+               if (d < bestDist) {
+                  bestDist = d;
+                  entityHitPos = opt.get();
+                  hitEntity = e;
+               }
+            }
+         }
+         if (entityHitPos != null) {
+            landing = entityHitPos;
+            if (hitEntity instanceof net.minecraft.world.entity.player.Player p) {
+               hitName = p.getName().getString();
+            }
+            break;
+         }
+         if (blockHit.getType() != HitResult.Type.MISS) {
+            landing = segEnd;
+            break;
+         }
+         pos = next;
+         landing = next;
+         vel = vel.scale(0.99).add(0.0, -0.03, 0.0);
+         if (pos.y < level.getMinY() - 16) {
+            break;
+         }
+      }
+      return new SnowballImpact(landing, start.distanceTo(landing), hitName);
+   }
+
    public static void drawBlockAlignedBox(Pose entry, Vec3 center, int radiusX, int downY, int upY, int radiusZ, int color) {
       int cx = (int)Math.floor(center.x);
       int cy = (int)Math.floor(center.y);
@@ -183,6 +256,20 @@ public final class ServerHelperUtil implements QuickImports {
 
    public static boolean isCustomNamed(ItemStack stack) {
       return stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME) != null;
+   }
+
+   public static boolean nameContains(ItemStack stack, String... keywords) {
+      Component name = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+      if (name == null) {
+         return false;
+      }
+      String clean = name.getString().replaceAll("[§&][0-9a-fA-Fk-oK-OrR]", "").toLowerCase(java.util.Locale.ROOT);
+      for (String kw : keywords) {
+         if (clean.contains(kw)) {
+            return true;
+         }
+      }
+      return false;
    }
 
    public static boolean matchesItem(ItemStack stack, Item item, boolean onlyNamed) {
