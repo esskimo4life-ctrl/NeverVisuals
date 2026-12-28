@@ -25,7 +25,7 @@ public class HolyWorldEvents extends Module {
       .selected("All");
 
    public final SelectSetting anarchyFilter = new SelectSetting("setting.holyworldevents.anarchy.name", "setting.holyworldevents.anarchy.desc")
-      .value("All", "Solo", "Duo", "Trio")
+      .value("All", "1.21", "Solo", "Duo", "Trio", "Clan")
       .selected("All");
 
    public final BooleanSetting showVotings = new BooleanSetting("setting.holyworldevents.votings.name", "setting.holyworldevents.votings.desc")

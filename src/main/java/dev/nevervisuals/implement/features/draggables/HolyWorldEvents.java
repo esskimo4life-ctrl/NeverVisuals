@@ -62,7 +62,7 @@ public final class HolyWorldEvents extends AbstractDraggable {
             if (this.rows.size() >= limit) {
                break;
             }
-            if (!HolyWorldApiManager.matchesAnarchy(ev.anarchyMode(), anarchy)) {
+            if (!HolyWorldApiManager.matchesAnarchy(ev.anarchyMode(), ev.is121(), anarchy)) {
                continue;
             }
             if (!HolyWorldApiManager.matchesEventFilter(ev, filter)) {
@@ -82,7 +82,7 @@ public final class HolyWorldEvents extends AbstractDraggable {
             if (this.rows.size() >= limit) {
                break;
             }
-            if (!HolyWorldApiManager.matchesAnarchy(v.anarchyMode(), anarchy) || v.candidates().isEmpty()) {
+            if (!HolyWorldApiManager.matchesAnarchy(v.anarchyMode(), v.is121(), anarchy) || v.candidates().isEmpty()) {
                continue;
             }
             var top = v.candidates().getFirst();

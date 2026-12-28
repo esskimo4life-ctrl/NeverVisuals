@@ -73,7 +73,6 @@ public abstract class InGameHudMixin implements QuickImports {
       Render2DUtil.onRender(context);
       if (this.minecraft.options.hideGui) {
          blur.resetRegion();
-         blur.setup();
       } else {
          HudProfiler.frameStart();
          HudProfiler.begin(HudProfiler.Section.FRAME_TOTAL);
@@ -97,7 +96,6 @@ public abstract class InGameHudMixin implements QuickImports {
 
          HudProfiler.end(HudProfiler.Section.PHASE1_COLLECT_REGIONS);
          HudProfiler.begin(HudProfiler.Section.PHASE2_BLUR_SETUP);
-         blur.setup();
          HudProfiler.end(HudProfiler.Section.PHASE2_BLUR_SETUP);
          HudProfiler.begin(HudProfiler.Section.PHASE3B_DRAGGABLES);
          HudRenderPipeline pipeline = HudRenderPipeline.getInstance();

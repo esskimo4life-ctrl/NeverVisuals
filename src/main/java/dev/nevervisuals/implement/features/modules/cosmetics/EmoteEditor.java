@@ -50,7 +50,7 @@ public class EmoteEditor extends Module {
    @EventHandler
    public void onTick(TickEvent event) {
       if (!EmotionManager.isPlaying() || mc.player == null) return;
-      if (this.stopOnMove.isValue()) {
+      if (this.stopOnMove.isValue() && EmotionManager.getElapsedMs() > 350L) {
          double dx = mc.player.getX() - mc.player.xo;
          double dz = mc.player.getZ() - mc.player.zo;
          if (dx * dx + dz * dz > 0.0025) {

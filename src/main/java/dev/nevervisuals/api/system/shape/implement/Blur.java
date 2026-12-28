@@ -155,7 +155,7 @@ public class Blur implements Shape, QuickImports {
    }
 
    public void setup() {
-      GlobalBlurProcessor.INSTANCE.prepareIfNeeded();
+      // Lazy: blur is prepared only when Blur.renderDirect() or LiquidGlass actually draws.
    }
 
    public void setupMenu() {

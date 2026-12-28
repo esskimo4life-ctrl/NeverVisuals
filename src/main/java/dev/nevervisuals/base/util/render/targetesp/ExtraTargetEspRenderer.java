@@ -23,6 +23,9 @@ public final class ExtraTargetEspRenderer implements QuickImports {
    private static final Identifier SKULL_0 = Identifier.fromNamespaceAndPath("nevervisuals", "textures/targetesp/extra_skull_0.png");
    private static final Identifier SKULL_1 = Identifier.fromNamespaceAndPath("nevervisuals", "textures/targetesp/extra_skull_1.png");
    private static final Identifier SKULL_2 = Identifier.fromNamespaceAndPath("nevervisuals", "textures/targetesp/extra_skull_2.png");
+   private static final PoseStack SCRATCH_STACK = new PoseStack();
+   private static final Quaternionf SCRATCH_QUAT = new Quaternionf();
+   private static final Quaternionf SCRATCH_ROT = new Quaternionf();
 
    private ExtraTargetEspRenderer() {
    }
@@ -98,14 +101,20 @@ public final class ExtraTargetEspRenderer implements QuickImports {
    }
 
    private static void emitBillboard(Vec3 worldPos, Vec3 camPos, float size, float rotDeg, Identifier tex, int color) {
-      PoseStack ps = new PoseStack();
-      ps.translate(worldPos.x - camPos.x, worldPos.y - camPos.y, worldPos.z - camPos.z);
-      Quaternionf q = new Quaternionf(mc.gameRenderer.getMainCamera().rotation());
-      ps.mulPose(q);
-      if (Math.abs(rotDeg) > 0.01F) {
-         ps.mulPose(new Quaternionf().rotationZ((float)Math.toRadians(rotDeg)));
+      SCRATCH_STACK.pushPose();
+      try {
+         SCRATCH_STACK.setIdentity();
+         SCRATCH_STACK.translate(worldPos.x - camPos.x, worldPos.y - camPos.y, worldPos.z - camPos.z);
+         SCRATCH_QUAT.set(mc.gameRenderer.getMainCamera().rotation());
+         SCRATCH_STACK.mulPose(SCRATCH_QUAT);
+         if (Math.abs(rotDeg) > 0.01F) {
+            SCRATCH_ROT.rotationZ((float)Math.toRadians(rotDeg));
+            SCRATCH_STACK.mulPose(SCRATCH_ROT);
+         }
+         float a = ((color >> 24) & 0xFF) / 255.0F;
+         ParticleBatchRenderer.queueTexturedParticle(SCRATCH_STACK, tex, size, a, color, false, null, null);
+      } finally {
+         SCRATCH_STACK.popPose();
       }
-      float a = ((color >> 24) & 0xFF) / 255.0F;
-      ParticleBatchRenderer.queueTexturedParticle(ps, tex, size, a, color, false, null, null);
    }
 }

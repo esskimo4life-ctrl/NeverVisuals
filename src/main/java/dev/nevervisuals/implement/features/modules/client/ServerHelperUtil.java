@@ -254,16 +254,41 @@ public final class ServerHelperUtil implements QuickImports {
       }
    }
 
+   public static boolean hasLoreOrCustomName(ItemStack stack) {
+      if (stack == null || stack.isEmpty()) {
+         return false;
+      }
+      if (stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME) != null) {
+         return true;
+      }
+      var lore = stack.get(net.minecraft.core.component.DataComponents.LORE);
+      return lore != null && !lore.lines().isEmpty();
+   }
+
    public static boolean isCustomNamed(ItemStack stack) {
-      return stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME) != null;
+      return hasLoreOrCustomName(stack);
    }
 
    public static boolean nameContains(ItemStack stack, String... keywords) {
-      Component name = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
-      if (name == null) {
+      if (stack == null || stack.isEmpty()) {
          return false;
       }
-      String clean = name.getString().replaceAll("[§&][0-9a-fA-Fk-oK-OrR]", "").toLowerCase(java.util.Locale.ROOT);
+      StringBuilder sb = new StringBuilder();
+      Component custom = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+      if (custom != null) {
+         sb.append(custom.getString()).append(' ');
+      }
+      Component hover = stack.getHoverName();
+      if (hover != null) {
+         sb.append(hover.getString()).append(' ');
+      }
+      var lore = stack.get(net.minecraft.core.component.DataComponents.LORE);
+      if (lore != null) {
+         for (Component line : lore.lines()) {
+            sb.append(line.getString()).append(' ');
+         }
+      }
+      String clean = sb.toString().replaceAll("[§&][0-9a-fA-Fk-oK-OrR]", "").toLowerCase(java.util.Locale.ROOT);
       for (String kw : keywords) {
          if (clean.contains(kw)) {
             return true;
@@ -276,7 +301,7 @@ public final class ServerHelperUtil implements QuickImports {
       if (!stack.is(item)) {
          return false;
       }
-      return !onlyNamed || isCustomNamed(stack);
+      return !onlyNamed || hasLoreOrCustomName(stack);
    }
 
    public static final class QuickUseState {

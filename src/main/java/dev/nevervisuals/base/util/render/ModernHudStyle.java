@@ -167,17 +167,26 @@ public final class ModernHudStyle implements QuickImports {
    }
 
    public static void drawRing(Object m, float cx, float cy, float radius, float ratio, int color) {
-      int steps = radius > 7.0F ? 36 : 24;
       float clamped = Math.max(0.0F, Math.min(1.0F, ratio));
+      float size = radius * 2.0F;
+      float x = cx - radius;
+      float y = cy - radius;
       int track = isDark() ? 0x38FFFFFF : 0x30000000;
-      for (int i = 0; i < steps; i++) {
-         double t = i * Math.PI * 2.0 / steps;
-         float px = cx + (float)Math.sin(t) * radius - 0.85F;
-         float py = cy - (float)Math.cos(t) * radius - 0.85F;
-         rectangle.render(
-            ShapeProperties.create(m, px, py, 1.7F, 1.7F)
-               .round(0.85F)
-               .color(i < steps * clamped ? color : track)
+      arc.render(
+         ShapeProperties.create(m, x, y, size, size)
+            .round(0.22F)
+            .thickness(0.24F)
+            .end(360.0F)
+            .color(track)
+            .build()
+      );
+      if (clamped > 0.005F) {
+         arc.render(
+            ShapeProperties.create(m, x, y, size, size)
+               .round(0.22F)
+               .thickness(0.24F)
+               .end(360.0F * clamped)
+               .color(color)
                .build()
          );
       }

@@ -1,142 +1,141 @@
 package dev.nevervisuals.implement.features.modules.client.party;
 
+import dev.nevervisuals.api.system.font.FontRenderer;
+import dev.nevervisuals.api.system.font.Fonts;
+import dev.nevervisuals.api.system.shape.ShapeProperties;
 import dev.nevervisuals.implement.features.modules.client.Party;
+import dev.nevervisuals.implement.menu.styled.NeverStyledScreen;
+import dev.nevervisuals.implement.menu.styled.UiIcons;
+import dev.nevervisuals.implement.menu.styled.UiPalette;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Local Party management screen (create/disband, add/remove members, quick-add nearby players, waypoints & pings).
+ * Theme-synced local Party Manager screen.
  */
-public class PartyScreen extends Screen {
-   private final Screen parent;
+public class PartyScreen extends NeverStyledScreen {
    private final Party party;
-   private EditBox nickInput;
-   private EditBox nameInput;
-   private int scrollOffset = 0;
+   private final TextField nameField;
+   private final TextField nickField = new TextField("", "Ник игрока...", 24);
+   private float scroll = 0.0F;
+   private float maxScroll = 0.0F;
 
    public PartyScreen(Screen parent, Party party) {
-      super(Component.literal("Party System (Local)"));
-      this.parent = parent;
+      super(parent, "Party System");
       this.party = party;
+      this.nameField = new TextField(party.getPartyName(), "Название пати...", 24);
    }
 
    @Override
-   protected void init() {
-      int cx = this.width / 2;
-      int top = 36;
+   protected void renderStyled(GuiGraphics g, UiPalette p, int mouseX, int mouseY, float partialTick) {
+      this.computeWindow(430.0F, 310.0F);
+      Object m = g.pose();
+      List<String> members = new ArrayList<>(this.party.getMembers());
+      this.drawWindowShell(m, p, "Party System", "Локальная группа · Участников: " + members.size(), UiIcons.HUD_USER);
 
-      this.nameInput = new EditBox(this.font, cx - 150, top, 180, 20, Component.literal("Party Name"));
-      this.nameInput.setValue(this.party.getPartyName());
-      this.addRenderableWidget(this.nameInput);
+      float pad = 10.0F;
+      float ix = this.winX + pad;
+      float innerW = this.winW - pad * 2.0F;
+      float y = this.winY + 46.0F;
 
-      this.addRenderableWidget(Button.builder(Component.literal("Создать/Имя"), b -> {
-         this.party.createParty(this.nameInput.getValue());
+      // Party name row
+      float btnW = 104.0F;
+      this.drawTextField(m, p, this.nameField, ix, y, innerW - btnW - 6.0F, 20.0F);
+      this.drawPillButton(m, p, ix + innerW - btnW, y, btnW, 20.0F, "Создать / Имя", true, false, () -> {
+         this.party.createParty(this.nameField.value);
          this.party.saveConfig();
-      }).bounds(cx + 36, top, 114, 20).build());
+      });
+      y += 26.0F;
 
-      this.nickInput = new EditBox(this.font, cx - 150, top + 28, 180, 20, Component.literal("Ник игрока"));
-      this.addRenderableWidget(this.nickInput);
-
-      this.addRenderableWidget(Button.builder(Component.literal("Добавить"), b -> {
-         if (this.party.addMember(this.nickInput.getValue())) {
-            this.nickInput.setValue("");
+      // Add member row
+      this.drawTextField(m, p, this.nickField, ix, y, innerW - btnW - 6.0F, 20.0F);
+      this.drawPillButton(m, p, ix + innerW - btnW, y, btnW, 20.0F, "Добавить", false, false, () -> {
+         if (this.party.addMember(this.nickField.value)) {
+            this.nickField.value = "";
             this.party.saveConfig();
-            this.rebuildWidgets();
          }
-      }).bounds(cx + 36, top + 28, 114, 20).build());
+      });
+      y += 26.0F;
 
       // Action bar
-      int actY = top + 56;
-      this.addRenderableWidget(Button.builder(Component.literal("Пинг тут"), b -> {
+      float gap = 5.0F;
+      float aw = (innerW - gap * 3.0F) / 4.0F;
+      this.drawPillButton(m, p, ix, y, aw, 20.0F, "Пинг тут", false, false, () -> {
          PartyWaypointManager.addPingAtLook("Ping", this.party.getMarkerColor(), this.party.getWaypointDuration());
          this.onClose();
-      }).bounds(cx - 150, actY, 72, 20).build());
-      this.addRenderableWidget(Button.builder(Component.literal("HELP!"), b -> {
+      });
+      this.drawPillButton(m, p, ix + (aw + gap), y, aw, 20.0F, "HELP!", false, true, () -> {
          PartyWaypointManager.addHelpCallout("HELP", this.party.getWaypointDuration());
          this.onClose();
-      }).bounds(cx - 74, actY, 56, 20).build());
-      this.addRenderableWidget(Button.builder(Component.literal("Сброс меток"), b -> PartyWaypointManager.clearAll())
-         .bounds(cx - 14, actY, 84, 20).build());
-      this.addRenderableWidget(Button.builder(Component.literal("Распустить"), b -> {
+      });
+      this.drawPillButton(m, p, ix + (aw + gap) * 2.0F, y, aw, 20.0F, "Сброс меток", false, false, PartyWaypointManager::clearAll);
+      this.drawPillButton(m, p, ix + (aw + gap) * 3.0F, y, aw, 20.0F, "Распустить", false, true, () -> {
          this.party.disbandParty();
          this.party.saveConfig();
-         this.rebuildWidgets();
-      }).bounds(cx + 74, actY, 76, 20).build());
+      });
+      y += 28.0F;
 
-      // Member list remove buttons
-      int listY = actY + 34;
-      List<String> members = new ArrayList<>(this.party.getMembers());
-      for (int i = 0; i < Math.min(8, members.size() - this.scrollOffset); i++) {
-         String m = members.get(i + this.scrollOffset);
-         int ry = listY + i * 22;
-         this.addRenderableWidget(Button.builder(Component.literal("✕"), b -> {
-            this.party.removeMember(m);
-            this.party.saveConfig();
-            this.rebuildWidgets();
-         }).bounds(cx + 126, ry, 24, 18).build());
+      // Member list card
+      float nearH = 44.0F;
+      float listH = (this.winY + this.winH - nearH - 12.0F) - y;
+      p.drawCard(m, ix, y, innerW, listH, false, false);
+      FontRenderer rowF = Fonts.getSize(11, Fonts.Type.INTER_BOLD);
+      FontRenderer mutedF = Fonts.getSize(10, Fonts.Type.INTER_DEFAULT);
+
+      if (members.isEmpty()) {
+         mutedF.drawCenteredInRow(m, "Список участников пуст — добавьте друзей выше или снизу", ix, y, innerW, listH, p.textMuted);
+      } else {
+         float rowH = 22.0F;
+         this.maxScroll = Math.max(0.0F, members.size() * (rowH + 3.0F) - (listH - 10.0F));
+         this.scroll = Mth.clamp(this.scroll, 0.0F, this.maxScroll);
+         this.pushScissor(m, ix + 4.0F, y + 4.0F, innerW - 8.0F, listH - 8.0F);
+         for (int i = 0; i < members.size(); i++) {
+            String mem = members.get(i);
+            float ry = y + 6.0F + i * (rowH + 3.0F) - this.scroll;
+            rectangle.render(ShapeProperties.create(m, ix + 6.0F, ry, innerW - 12.0F, rowH).round(5.5F).color(p.ctrlBg).build());
+            rectangle.render(ShapeProperties.create(m, ix + 13.0F, ry + 8.5F, 5.0F, 5.0F).round(2.5F).color(p.accent).build());
+            rowF.drawLeftInRow(m, mem, ix + 24.0F, ry, rowH, p.textPrimary);
+            this.drawPillButton(m, p, ix + innerW - 30.0F, ry + 2.5F, 20.0F, 17.0F, "×", false, true, () -> {
+               this.party.removeMember(mem);
+               this.party.saveConfig();
+            });
+         }
+         this.popScissor();
       }
 
-      // Quick-add nearby players row
+      // Quick-add nearby players strip
+      float qy = this.winY + this.winH - nearH - 6.0F;
+      mutedF.drawString(m, "Быстро добавить рядом:", ix, qy, p.textMuted);
+      float qx = ix;
+      int added = 0;
       if (this.minecraft != null && this.minecraft.level != null && this.minecraft.player != null) {
-         int qx = cx - 150;
-         int qy = this.height - 54;
-         int added = 0;
-         for (Player p : this.minecraft.level.players()) {
-            if (p == this.minecraft.player || added >= 4) {
-               continue;
-            }
-            String nm = p.getName().getString();
-            if (this.party.isPartyMember(nm)) {
-               continue;
-            }
-            this.addRenderableWidget(Button.builder(Component.literal("+ " + nm), b -> {
+         for (Player pl : this.minecraft.level.players()) {
+            if (pl == this.minecraft.player || added >= 4) continue;
+            String nm = pl.getName().getString();
+            if (this.party.isPartyMember(nm)) continue;
+            float cw = Math.min(96.0F, Fonts.getSize(10, Fonts.Type.INTER_BOLD).getStringWidth("+ " + nm) + 14.0F);
+            if (qx + cw > ix + innerW) break;
+            this.drawPillButton(m, p, qx, qy + 13.0F, cw, 19.0F, "+ " + nm, false, false, () -> {
                this.party.addMember(nm);
                this.party.saveConfig();
-               this.rebuildWidgets();
-            }).bounds(qx, qy, 72, 18).build());
-            qx += 76;
+            });
+            qx += cw + 5.0F;
             added++;
          }
       }
-
-      this.addRenderableWidget(Button.builder(Component.literal("Закрыть"), b -> this.onClose())
-         .bounds(cx - 50, this.height - 28, 100, 20).build());
+      if (added == 0) {
+         mutedF.drawLeftInRow(m, "Нет игроков рядом", ix, qy + 13.0F, 19.0F, p.textMuted);
+      }
    }
 
    @Override
-   public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-      g.fill(0, 0, this.width, this.height, 0xBB0A0B10);
-      int cx = this.width / 2;
-      g.drawCenteredString(this.font, "§bParty System §7(локальный режим — без внешнего сервера)", cx, 14, 0xFFF4F4F7);
-
-      int listY = 126;
-      List<String> members = this.party.getMembers();
-      g.drawString(this.font, "Участники (" + members.size() + "):", cx - 150, listY - 11, 0xFFC0C8DC);
-      if (members.isEmpty()) {
-         g.drawString(this.font, "§7Список пуст. Добавьте друзей выше или кнопками снизу.", cx - 150, listY + 4, 0xFF9098B0);
-      } else {
-         for (int i = 0; i < Math.min(8, members.size() - this.scrollOffset); i++) {
-            String m = members.get(i + this.scrollOffset);
-            int ry = listY + i * 22;
-            g.fill(cx - 150, ry, cx + 122, ry + 18, 0xAA161924);
-            g.drawString(this.font, m, cx - 144, ry + 5, 0xFFF4F4F7);
-         }
-      }
-
-      g.drawString(this.font, "§7Быстро добавить рядом:", cx - 150, this.height - 66, 0xFFA0A8C0);
-      super.render(g, mouseX, mouseY, partialTick);
-   }
-
-   @Override
-   public void onClose() {
-      if (this.minecraft != null) {
-         this.minecraft.setScreen(this.parent);
-      }
+   public boolean mouseScrolled(double mx, double my, double hx, double vy) {
+      this.scroll = Mth.clamp(this.scroll - (float)vy * 22.0F, 0.0F, this.maxScroll);
+      return true;
    }
 }

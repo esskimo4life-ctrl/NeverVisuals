@@ -28,8 +28,8 @@ public class Halo extends Module {
    public final ValueSetting rotateSpeed = new ValueSetting("setting.halo.speed.name", "setting.halo.speed.desc")
       .setValue(1.0F)
       .range(-3.0F, 3.0F);
-   public final BooleanSetting glow = new BooleanSetting("Glow", "Enable halo glow layer").setValue(true);
-   public final BooleanSetting rainbow = new BooleanSetting("Rainbow", "Cycle halo color").setValue(false);
+   public final BooleanSetting glow = new BooleanSetting("setting.halo.glow.name", "setting.halo.glow.desc").setValue(true);
+   public final BooleanSetting rainbow = new BooleanSetting("setting.halo.rainbow.name", "setting.halo.rainbow.desc").setValue(false);
    public final BooleanSetting showOnFriends = new BooleanSetting("setting.halo.friends.name", "setting.halo.friends.desc").setValue(true);
    public final ColorSetting color = new ColorSetting("setting.halo.color.name", "setting.halo.color.desc").value(0xFFFDE047);
 

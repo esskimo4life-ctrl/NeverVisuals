@@ -132,23 +132,10 @@ public final class HudStyleRenderer implements QuickImports {
    ) {
       float p = Math.max(0.0F, Math.min(1.0F, progress));
       float gp = Math.max(p, Math.min(1.0F, ghostProgress));
-      if (width >= 40 && height >= 2) {
-         float step = (width + 1) / 10;
-         int color = getAccentColor();
-         for (int i = 0; i < 10; ++i) {
-            float left = x + step * i;
-            float cell = step - 1;
-            float fill = Math.min(1, p * 10 - i);
-            int track = gp * 10 > i ? ColorUtil.multAlpha(color, 0.35F) : 0x38FFFFFF;
-            rectangle.render(ShapeProperties.create(matrix, left, y, cell, height).round(0.8F).color(track).build());
-            if (fill > 0) rectangle.render(ShapeProperties.create(matrix, left, y, cell * fill, height)
-               .round(Math.min(0.8F, cell * fill * 0.5F)).color(color).build());
-         }
-         return;
-      }
+      float r = Math.min(round, height * 0.5F);
       rectangle.render(
          ShapeProperties.create(matrix, x, y, width, height)
-            .round(round)
+            .round(r)
             .thickness(0.5F)
             .outlineColor(0x18FFFFFF)
             .color(0x38070A12)
@@ -161,7 +148,7 @@ public final class HudStyleRenderer implements QuickImports {
          float gw = Math.max(height, width * gp);
          rectangle.render(
             ShapeProperties.create(matrix, x, y, gw, height)
-               .round(round)
+               .round(r)
                .color(ColorUtil.multAlpha(c1, 0.36F))
                .build()
          );
@@ -171,18 +158,10 @@ public final class HudStyleRenderer implements QuickImports {
          float pw = Math.max(height, width * p);
          rectangle.render(
             ShapeProperties.create(matrix, x, y, pw, height)
-               .round(round)
+               .round(r)
                .color(c1, c1, c2, c2)
                .build()
          );
-         if (height >= 2.8F && pw > 4.0F) {
-            rectangle.render(
-               ShapeProperties.create(matrix, x + 1.0F, y + 0.5F, Math.max(1.0F, pw - 2.0F), 0.9F)
-                  .round(0.45F)
-                  .color(0x26FFFFFF)
-                  .build()
-            );
-         }
       }
    }
 

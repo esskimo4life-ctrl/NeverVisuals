@@ -47,6 +47,7 @@ import dev.nevervisuals.implement.features.modules.visuals.LootBeams;
 import dev.nevervisuals.implement.features.modules.visuals.Trajectories;
 import dev.nevervisuals.implement.features.modules.visuals.stylehub.StyleHubSkyRenderer;
 import dev.nevervisuals.implement.features.modules.world.StructureInfo;
+import dev.nevervisuals.implement.features.modules.client.HolyWorldHelper;
 
 @Mixin(LevelRenderer.class)
 public abstract class WorldRendererMixin {
@@ -163,6 +164,10 @@ public abstract class WorldRendererMixin {
       StructureInfo structureInfo = StructureInfo.getInstance();
       if (structureInfo != null && structureInfo.isEnabled()) {
          structureInfo.submitWorld(poseStack, collector, camPos);
+      }
+      HolyWorldHelper hwHelper = HolyWorldHelper.getInstance();
+      if (hwHelper != null && hwHelper.isEnabled()) {
+         hwHelper.submitWorld(poseStack, collector, camPos);
       }
       ElytraTrails elytraTrails = ElytraTrails.getInstance();
       if (elytraTrails != null && elytraTrails.isEnabled()) {

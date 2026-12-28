@@ -4,6 +4,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.util.HashMap;
+import java.util.Map;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL20;
@@ -12,6 +14,11 @@ public class Shader {
    private final int programId;
    private final String vertexPath;
    private final String fragmentPath;
+   private final Map<String, Integer> uniformCache = new HashMap<>();
+
+   private int uniformLocation(String name) {
+      return this.uniformCache.computeIfAbsent(name, n -> GL20.glGetUniformLocation(this.programId, n));
+   }
 
    public Shader(String folder, String name) {
       this.vertexPath = "/assets/nevervisuals/shaders/" + folder + "/" + name + ".vsh";
@@ -73,21 +80,21 @@ public class Shader {
    }
 
    public void setUniform1i(String name, int value) {
-      int location = GL20.glGetUniformLocation(this.programId, name);
+      int location = this.uniformLocation(name);
       if (location != -1) {
          GL20.glUniform1i(location, value);
       }
    }
 
    public void setUniform1f(String name, float value) {
-      int location = GL20.glGetUniformLocation(this.programId, name);
+      int location = this.uniformLocation(name);
       if (location != -1) {
          GL20.glUniform1f(location, value);
       }
    }
 
    public void setUniform2f(String name, float x, float y) {
-      int location = GL20.glGetUniformLocation(this.programId, name);
+      int location = this.uniformLocation(name);
       if (location != -1) {
          GL20.glUniform2f(location, x, y);
       }
@@ -98,7 +105,7 @@ public class Shader {
    }
 
    public void setUniform3f(String name, float x, float y, float z) {
-      int location = GL20.glGetUniformLocation(this.programId, name);
+      int location = this.uniformLocation(name);
       if (location != -1) {
          GL20.glUniform3f(location, x, y, z);
       }

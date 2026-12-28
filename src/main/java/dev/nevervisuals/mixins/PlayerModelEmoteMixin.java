@@ -1,9 +1,8 @@
 package dev.nevervisuals.mixins;
 
-import dev.nevervisuals.implement.features.modules.cosmetics.emotion.EmotionManager;
 import dev.nevervisuals.implement.features.modules.cosmetics.emotion.EmoteAnimation;
+import dev.nevervisuals.implement.features.modules.cosmetics.emotion.EmotionManager;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,28 +25,12 @@ public abstract class PlayerModelEmoteMixin {
       if (anim == null) {
          return;
       }
-      float tick = EmotionManager.getCurrentTick();
+      float sec = EmotionManager.getCurrentSeconds();
+      if (!EmotionManager.isPlaying()) {
+         return;
+      }
+      float weight = EmotionManager.getCurrentWeight(sec);
       PlayerModel model = (PlayerModel)(Object)this;
-      apply(model.head, anim.sample("head", tick));
-      apply(model.body, anim.sample("body", tick));
-      apply(model.leftArm, anim.sample("leftArm", tick));
-      apply(model.rightArm, anim.sample("rightArm", tick));
-      apply(model.leftLeg, anim.sample("leftLeg", tick));
-      apply(model.rightLeg, anim.sample("rightLeg", tick));
-      // Outer skin layers (hat, jacket, sleeves, pants) are child ModelParts in 1.21.11 and follow automatically.
-   }
-
-   private static void apply(ModelPart part, EmoteAnimation.Pose pose) {
-      if (part == null || pose == null) return;
-      if (pose.hasRot()) {
-         part.xRot = pose.pitch();
-         part.yRot = pose.yaw();
-         part.zRot = pose.roll();
-      }
-      if (pose.hasPos()) {
-         part.x += pose.x();
-         part.y += pose.y();
-         part.z += pose.z();
-      }
+      anim.apply(model, sec, weight);
    }
 }

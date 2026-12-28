@@ -22,8 +22,8 @@ import java.util.List;
 public final class HolyWorldTabRenderer implements QuickImports {
    private static final String[] FILTERS = new String[]{"All", "Mines", "Rare+", "Votings"};
    private static final String[] FILTER_LABELS = new String[]{"Все", "Шахты", "Редкие+", "Голоса"};
-   private static final String[] ANARCHIES = new String[]{"All", "Solo", "Duo", "Trio"};
-   private static final String[] ANARCHY_LABELS = new String[]{"Все", "Соло", "Дуо", "Трио"};
+   private static final String[] ANARCHIES = new String[]{"All", "1.21", "Solo", "Duo", "Trio", "Clan"};
+   private static final String[] ANARCHY_LABELS = new String[]{"Все", "1.21", "Соло", "Дуо", "Трио", "Клан"};
 
    private static final int HIT_FILTER = 1;
    private static final int HIT_ANARCHY = 2;
@@ -161,7 +161,7 @@ public final class HolyWorldTabRenderer implements QuickImports {
       if ("Votings".equals(this.filter)) {
          List<LiteVoting> votings = new ArrayList<>();
          for (LiteVoting v : snap.votings()) {
-            if (HolyWorldApiManager.matchesAnarchy(v.anarchyMode(), this.anarchy)) {
+            if (HolyWorldApiManager.matchesAnarchy(v.anarchyMode(), v.is121(), this.anarchy)) {
                votings.add(v);
             }
          }
@@ -203,7 +203,7 @@ public final class HolyWorldTabRenderer implements QuickImports {
 
       List<LiteEvent> filtered = new ArrayList<>();
       for (LiteEvent ev : snap.events()) {
-         if (HolyWorldApiManager.matchesAnarchy(ev.anarchyMode(), this.anarchy)
+         if (HolyWorldApiManager.matchesAnarchy(ev.anarchyMode(), ev.is121(), this.anarchy)
             && HolyWorldApiManager.matchesEventFilter(ev, this.filter)) {
             filtered.add(ev);
          }
@@ -243,7 +243,7 @@ public final class HolyWorldTabRenderer implements QuickImports {
          );
          smallFont.drawCenteredInRow(matrix, badge, cx + 10.0F, cy + 21.0F, bw, 11.5F, stripCol);
 
-         String hint = "копировать";
+         String hint = HolyWorldApiManager.formatElapsed(ev.firstSeenMs()) + " · копир.";
          smallFont.drawLeftInRow(matrix, hint, cx + cardW - 9.0F - smallFont.getStringWidth(hint), cy + 21.0F, 11.5F, hov ? p.textSecondary : p.textMuted);
          this.hits.add(new Hit(cx, cy, cardW, cardH, HIT_COPY, ev.serverName()));
       }

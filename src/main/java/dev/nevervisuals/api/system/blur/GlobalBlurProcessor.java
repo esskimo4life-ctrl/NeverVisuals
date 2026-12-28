@@ -64,9 +64,9 @@ public class GlobalBlurProcessor implements QuickImports {
 
          TextureTarget out = this.kawase.runToTarget(
             this.sceneTarget.getColorTextureView(),
-            mcBuffer.width,
-            mcBuffer.height,
-            4,
+            Math.max(1, mcBuffer.width / 2),
+            Math.max(1, mcBuffer.height / 2),
+            2,
             2.4F,
             2.4F,
             1.0F,
@@ -74,15 +74,7 @@ public class GlobalBlurProcessor implements QuickImports {
             WorldPostFx.linearSampler()
          );
          if (out != null && out.getColorTexture() != null) {
-            if (this.resultTarget == null || this.resultTarget.width != out.width || this.resultTarget.height != out.height) {
-               if (this.resultTarget != null) {
-                  this.resultTarget.destroyBuffers();
-               }
-               this.resultTarget = new TextureTarget("never_global_blur", out.width, out.height, false);
-            }
-            RenderSystem.getDevice()
-               .createCommandEncoder()
-               .copyTextureToTexture(out.getColorTexture(), this.resultTarget.getColorTexture(), 0, 0, 0, 0, 0, out.width, out.height);
+            this.resultTarget = out;
          }
       } catch (Throwable t) {
          if (!this.loggedFailure) {

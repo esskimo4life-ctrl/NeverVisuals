@@ -36,6 +36,8 @@ public final class HolyWorldApiManager {
    private static final long SERVERS_TTL_MS = 300_000L;
    private static final long MANUAL_COOLDOWN_MS = 3_000L;
    private static final Pattern NUMBER_PATTERN = Pattern.compile("(\\d+)");
+   private static final Pattern HASH_NUMBER_PATTERN = Pattern.compile("#\\s*(\\d+)");
+   private static final Pattern TRAILING_NUMBER_PATTERN = Pattern.compile("_(\\d+)$");
    private static final Pattern DURATION_MIN = Pattern.compile("(\\d{1,3})\\s*(?:мин|min|м)\\p{L}*");
    private static final Pattern DURATION_SEC = Pattern.compile("(\\d{1,4})\\s*(?:сек|sec|с)\\p{L}*");
 
@@ -68,12 +70,14 @@ public final class HolyWorldApiManager {
       String serverName,
       String shortServer,
       String anarchyMode,
+      boolean is121,
       int serverNum,
       String id,
       String displayName,
       String rareLabel,
       Rarity rarity,
-      boolean isMine
+      boolean isMine,
+      long firstSeenMs
    ) {
    }
 
@@ -86,6 +90,7 @@ public final class HolyWorldApiManager {
       String serverName,
       String shortServer,
       String anarchyMode,
+      boolean is121,
       int serverNum,
       List<VoteCandidate> candidates
    ) {
@@ -124,6 +129,7 @@ public final class HolyWorldApiManager {
    private volatile boolean schedulerStarted = false;
    private volatile boolean seenInitialized = false;
    private final Set<String> seenEventIds = new HashSet<>();
+   private final Map<String, Long> eventFirstSeenMs = new HashMap<>();
 
    private HolyWorldApiManager() {
    }
@@ -203,7 +209,7 @@ public final class HolyWorldApiManager {
          String eventsJson = getJson(API_BASE + "/v1/events");
          String votingsJson = getJson(API_BASE + "/v1/votings");
 
-         List<LiteEvent> events = parseEvents(eventsJson, this.serverNames);
+         List<LiteEvent> events = parseEvents(eventsJson, this.serverNames, this.eventFirstSeenMs);
          List<LiteVoting> votings = parseVotings(votingsJson, this.serverNames);
 
          this.handleAlerts(events);
@@ -223,7 +229,7 @@ public final class HolyWorldApiManager {
       HttpRequest req = HttpRequest.newBuilder()
          .uri(URI.create(url))
          .timeout(Duration.ofSeconds(6))
-         .header("User-Agent", "NeverVisuals/1.1.31")
+         .header("User-Agent", "NeverVisuals/1.1.32")
          .header("Accept", "application/json")
          .GET()
          .build();
@@ -257,7 +263,7 @@ public final class HolyWorldApiManager {
          }
          currentIds.add(e.instanceId());
          if (!this.seenEventIds.contains(e.instanceId()) && shouldNotify && notified < 2) {
-            boolean matchesMode = "All".equalsIgnoreCase(anarchyFilter) || anarchyFilter.equalsIgnoreCase(e.anarchyMode());
+            boolean matchesMode = matchesAnarchy(e.anarchyMode(), e.is121(), anarchyFilter);
             boolean important = e.isMine() || e.rarity() == Rarity.LEGENDARY || e.rarity() == Rarity.EPIC;
             if (matchesMode && important) {
                String label = e.isMine() ? "Шахта" : e.displayName();
@@ -269,6 +275,7 @@ public final class HolyWorldApiManager {
       }
       this.seenEventIds.clear();
       this.seenEventIds.addAll(currentIds);
+      this.eventFirstSeenMs.keySet().retainAll(currentIds);
    }
 
    public void onChatMessage(String raw) {
@@ -332,12 +339,13 @@ public final class HolyWorldApiManager {
       return map;
    }
 
-   private static List<LiteEvent> parseEvents(String json, Map<String, String> servers) {
+   private static List<LiteEvent> parseEvents(String json, Map<String, String> servers, Map<String, Long> firstSeenMap) {
       List<LiteEvent> list = new ArrayList<>();
       JsonElement root = JsonParser.parseString(json);
       if (!root.isJsonObject()) {
          return list;
       }
+      long now = System.currentTimeMillis();
       for (Map.Entry<String, JsonElement> e : root.getAsJsonObject().entrySet()) {
          String serverId = e.getKey();
          if (!e.getValue().isJsonArray()) {
@@ -345,8 +353,9 @@ public final class HolyWorldApiManager {
          }
          String serverName = resolveServerName(serverId, servers);
          String anarchyMode = detectAnarchyMode(serverName, serverId);
+         boolean is121 = isNew121Server(serverName, serverId);
          int num = extractServerNumber(serverName, serverId);
-         String shortSrv = makeShortServer(anarchyMode, num, serverName);
+         String shortSrv = makeShortServer(anarchyMode, is121, num, serverName);
 
          for (JsonElement item : e.getValue().getAsJsonArray()) {
             if (!item.isJsonObject()) {
@@ -361,7 +370,8 @@ public final class HolyWorldApiManager {
             Rarity rarity = classifyRarity(rareRaw);
             String rareLabel = formatRareLabel(rareRaw, rarity);
             boolean isMine = "MINE".equalsIgnoreCase(evId) || displayName.toLowerCase(Locale.ROOT).contains("шахт");
-            list.add(new LiteEvent(instId, serverId, serverName, shortSrv, anarchyMode, num, evId, displayName, rareLabel, rarity, isMine));
+            long seenMs = instId.isEmpty() ? now : firstSeenMap.computeIfAbsent(instId, k -> now);
+            list.add(new LiteEvent(instId, serverId, serverName, shortSrv, anarchyMode, is121, num, evId, displayName, rareLabel, rarity, isMine, seenMs));
          }
       }
       list.sort(
@@ -386,8 +396,9 @@ public final class HolyWorldApiManager {
          }
          String serverName = resolveServerName(serverId, servers);
          String anarchyMode = detectAnarchyMode(serverName, serverId);
+         boolean is121 = isNew121Server(serverName, serverId);
          int num = extractServerNumber(serverName, serverId);
-         String shortSrv = makeShortServer(anarchyMode, num, serverName);
+         String shortSrv = makeShortServer(anarchyMode, is121, num, serverName);
 
          for (JsonElement item : e.getValue().getAsJsonArray()) {
             if (!item.isJsonObject()) {
@@ -413,7 +424,7 @@ public final class HolyWorldApiManager {
             }
             cands.sort(Comparator.comparingInt(VoteCandidate::votes).reversed());
             if (!cands.isEmpty()) {
-               list.add(new LiteVoting(instId, serverId, serverName, shortSrv, anarchyMode, num, List.copyOf(cands)));
+               list.add(new LiteVoting(instId, serverId, serverName, shortSrv, anarchyMode, is121, num, List.copyOf(cands)));
             }
          }
       }
@@ -433,8 +444,16 @@ public final class HolyWorldApiManager {
       return serverId;
    }
 
+   private static boolean isNew121Server(String displayName, String serverId) {
+      return (serverId != null && serverId.toUpperCase(Locale.ROOT).contains("NEW"))
+         || (displayName != null && displayName.contains("1.21"));
+   }
+
    private static String detectAnarchyMode(String displayName, String serverId) {
       String low = displayName.toLowerCase(Locale.ROOT);
+      if (low.contains("клан")) {
+         return "Clan";
+      }
       if (low.contains("соло")) {
          return "Solo";
       }
@@ -445,6 +464,9 @@ public final class HolyWorldApiManager {
          return "Trio";
       }
       String idLow = serverId.toLowerCase(Locale.ROOT);
+      if (idLow.contains("clan")) {
+         return "Clan";
+      }
       if (idLow.contains("solo")) {
          return "Solo";
       }
@@ -458,33 +480,49 @@ public final class HolyWorldApiManager {
    }
 
    private static int extractServerNumber(String displayName, String serverId) {
-      Matcher m = NUMBER_PATTERN.matcher(displayName);
-      if (m.find()) {
-         try {
-            return Integer.parseInt(m.group(1));
-         } catch (NumberFormatException ignored) {
+      // Match "#6" first so "ДуоЛайт 1.21 #6" extracts 6 instead of 1 from "1.21"
+      if (displayName != null) {
+         Matcher mh = HASH_NUMBER_PATTERN.matcher(displayName);
+         if (mh.find()) {
+            try {
+               return Integer.parseInt(mh.group(1));
+            } catch (NumberFormatException ignored) {
+            }
          }
       }
-      Matcher m2 = NUMBER_PATTERN.matcher(serverId);
-      if (m2.find()) {
-         try {
-            return Integer.parseInt(m2.group(1));
-         } catch (NumberFormatException ignored) {
+      if (serverId != null) {
+         Matcher mt = TRAILING_NUMBER_PATTERN.matcher(serverId);
+         if (mt.find()) {
+            try {
+               return Integer.parseInt(mt.group(1));
+            } catch (NumberFormatException ignored) {
+            }
+         }
+      }
+      if (displayName != null) {
+         Matcher m = NUMBER_PATTERN.matcher(displayName);
+         if (m.find()) {
+            try {
+               return Integer.parseInt(m.group(1));
+            } catch (NumberFormatException ignored) {
+            }
          }
       }
       return 999;
    }
 
-   private static String makeShortServer(String mode, int num, String full) {
+   private static String makeShortServer(String mode, boolean is121, int num, String full) {
       if (num > 0 && num < 999) {
+         String ver = is121 ? " 1.21" : "";
          return switch (mode) {
-            case "Solo" -> "Соло #" + num;
-            case "Duo" -> "Дуо #" + num;
-            case "Trio" -> "Трио #" + num;
-            default -> "Лайт #" + num;
+            case "Solo" -> "Соло" + ver + " #" + num;
+            case "Duo" -> "Дуо" + ver + " #" + num;
+            case "Trio" -> "Трио" + ver + " #" + num;
+            case "Clan" -> "Клан" + ver + " #" + num;
+            default -> "Лайт" + ver + " #" + num;
          };
       }
-      return full.length() > 14 ? full.substring(0, 14) : full;
+      return full.length() > 16 ? full.substring(0, 16) : full;
    }
 
    public static Rarity classifyRarity(String raw) {
@@ -548,7 +586,27 @@ public final class HolyWorldApiManager {
    }
 
    public static boolean matchesAnarchy(String mode, String filter) {
-      return filter == null || "All".equalsIgnoreCase(filter) || filter.equalsIgnoreCase(mode);
+      return matchesAnarchy(mode, false, filter);
+   }
+
+   public static boolean matchesAnarchy(String mode, boolean is121, String filter) {
+      if (filter == null || "All".equalsIgnoreCase(filter)) {
+         return true;
+      }
+      if ("1.21".equalsIgnoreCase(filter)) {
+         return is121;
+      }
+      return filter.equalsIgnoreCase(mode);
+   }
+
+   public static String formatElapsed(long firstSeenMs) {
+      long sec = Math.max(0L, (System.currentTimeMillis() - firstSeenMs) / 1000L);
+      long mins = sec / 60L;
+      long rem = sec % 60L;
+      if (mins > 0L) {
+         return mins + "м " + rem + "с";
+      }
+      return rem + "с";
    }
 
    public static boolean matchesEventFilter(LiteEvent ev, String filter) {

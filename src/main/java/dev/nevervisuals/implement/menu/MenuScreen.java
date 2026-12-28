@@ -56,10 +56,8 @@ public class MenuScreen extends Screen implements QuickImports {
    @Override
    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
       ((GuiRenderFlusher)mc.gameRenderer).never$flushExtractedGui();
-      blur.setupMenu();
       this.clickGui.render(context, mouseX, mouseY, delta, this);
       super.render(context, mouseX, mouseY, delta);
-      blur.endMenu();
    }
 
    public void resetClickGuiPosition() {

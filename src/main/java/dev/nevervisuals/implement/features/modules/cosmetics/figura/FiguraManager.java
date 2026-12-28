@@ -1,9 +1,9 @@
 package dev.nevervisuals.implement.features.modules.cosmetics.figura;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.platform.NativeImage;
 import java.io.File;
 import java.io.InputStream;
 import java.lang.reflect.Method;
@@ -18,19 +18,24 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 /**
- * FiguraManager (bundles & extracts 17 avatars into figura/avatars/).
- * Uses reflection against external Figura mod API when installed.
+ * FiguraManager — bundles & extracts 17 Blockbench avatars into figura/avatars/,
+ * loads & renders them natively via BbModelLoader + FiguraAvatarLayer (no external mod required),
+ * and also notifies external Figura mod API if installed.
  */
 public final class FiguraManager {
-   public record AvatarEntry(String id, String name, String author, Path folderPath) {
+   public record AvatarEntry(String id, String name, String author, Path folderPath, boolean hasBbModel) {
    }
 
    private static final FiguraManager INSTANCE = new FiguraManager();
@@ -42,7 +47,11 @@ public final class FiguraManager {
    };
 
    private final List<AvatarEntry> avatars = new ArrayList<>();
-   private String equippedAvatarId = "";
+   private final Map<String, Identifier> thumbnailCache = new ConcurrentHashMap<>();
+   private final Map<String, Boolean> thumbnailAttempted = new ConcurrentHashMap<>();
+   private volatile String equippedAvatarId = "";
+   private volatile BbModelAvatar activeBbModel = null;
+   private volatile String loadingAvatarId = "";
    private boolean initialized = false;
 
    private FiguraManager() {
@@ -56,13 +65,22 @@ public final class FiguraManager {
       if (this.initialized) return;
       this.initialized = true;
       this.loadConfig();
-      CompletableFuture.runAsync(this::scanAvatars);
+      CompletableFuture.runAsync(() -> {
+         this.scanAvatars();
+         if (this.equippedAvatarId != null && !this.equippedAvatarId.isEmpty() && !"None".equalsIgnoreCase(this.equippedAvatarId)) {
+            this.loadNativeAvatarOnRenderThread(this.equippedAvatarId);
+         }
+      });
    }
 
    public void onJoin() {
-      if (this.equippedAvatarId != null && !this.equippedAvatarId.isEmpty() && this.isFiguraApiAvailable()) {
+      if (this.equippedAvatarId != null && !this.equippedAvatarId.isEmpty() && !"None".equalsIgnoreCase(this.equippedAvatarId)) {
          Minecraft.getInstance().execute(() -> this.equipAvatar(this.equippedAvatarId));
       }
+   }
+
+   public BbModelAvatar getActiveBbModel() {
+      return this.activeBbModel;
    }
 
    public boolean isModLoaded() {
@@ -145,7 +163,8 @@ public final class FiguraManager {
                } catch (Throwable ignored) {
                }
             }
-            list.add(new AvatarEntry(folderName, dispName, author, p));
+            boolean hasBb = BbModelLoader.findPrimaryBbModel(p) != null;
+            list.add(new AvatarEntry(folderName, dispName, author, p, hasBb));
          }
       } catch (Throwable ignored) {
       }
@@ -161,6 +180,30 @@ public final class FiguraManager {
       return Collections.unmodifiableList(this.avatars);
    }
 
+   public Identifier getThumbnail(AvatarEntry entry) {
+      if (entry == null) return null;
+      Identifier cached = this.thumbnailCache.get(entry.id);
+      if (cached != null) return cached;
+      if (this.thumbnailAttempted.putIfAbsent(entry.id, Boolean.TRUE) != null) {
+         return null;
+      }
+      Minecraft mc = Minecraft.getInstance();
+      if (mc == null || mc.getTextureManager() == null) return null;
+      Path png = entry.folderPath.resolve("avatar.png");
+      if (!Files.isRegularFile(png)) return null;
+      try (InputStream is = Files.newInputStream(png)) {
+         NativeImage img = NativeImage.read(is);
+         String safe = entry.id.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
+         DynamicTexture dyn = new DynamicTexture(() -> "nevervisuals_figthumb_" + safe, img);
+         Identifier id = Identifier.fromNamespaceAndPath("nevervisuals", "figura_thumb/" + safe);
+         mc.getTextureManager().register(id, dyn);
+         this.thumbnailCache.put(entry.id, id);
+         return id;
+      } catch (Throwable ignored) {
+         return null;
+      }
+   }
+
    public String getEquippedAvatarId() {
       return this.equippedAvatarId;
    }
@@ -171,16 +214,15 @@ public final class FiguraManager {
          return true;
       }
       this.init();
-      AvatarEntry found = null;
-      for (AvatarEntry e : this.getAvatars()) {
-         if (e.id.equalsIgnoreCase(id) || e.name.equalsIgnoreCase(id)) {
-            found = e;
-            break;
-         }
+      AvatarEntry found = findEntry(id);
+      if (found == null) {
+         this.scanAvatars();
+         found = findEntry(id);
       }
       if (found == null) return false;
       this.equippedAvatarId = found.id;
       this.saveConfig();
+      this.loadNativeAvatarOnRenderThread(found.id);
       if (this.isFiguraApiAvailable()) {
          try {
             Class<?> cls = Class.forName("org.figuramc.figura.avatar.AvatarManager");
@@ -192,9 +234,55 @@ public final class FiguraManager {
       return true;
    }
 
+   private AvatarEntry findEntry(String id) {
+      for (AvatarEntry e : this.getAvatars()) {
+         if (e.id.equalsIgnoreCase(id) || e.name.equalsIgnoreCase(id)) {
+            return e;
+         }
+      }
+      return null;
+   }
+
+   private void loadNativeAvatarOnRenderThread(String id) {
+      AvatarEntry found = findEntry(id);
+      if (found == null) return;
+      this.loadingAvatarId = found.id;
+      Minecraft mc = Minecraft.getInstance();
+      if (mc == null) return;
+      Runnable task = () -> {
+         if (!found.id.equalsIgnoreCase(this.loadingAvatarId)) {
+            return;
+         }
+         BbModelAvatar prev = this.activeBbModel;
+         BbModelAvatar loaded = BbModelLoader.load(found.id, found.folderPath);
+         if (loaded != null) {
+            this.activeBbModel = loaded;
+            if (prev != null && prev != loaded) {
+               prev.release();
+            }
+         }
+      };
+      if (mc.isSameThread()) {
+         task.run();
+      } else {
+         mc.execute(task);
+      }
+   }
+
    public void clearAvatar() {
       this.equippedAvatarId = "";
+      this.loadingAvatarId = "";
       this.saveConfig();
+      BbModelAvatar prev = this.activeBbModel;
+      this.activeBbModel = null;
+      if (prev != null) {
+         Minecraft mc = Minecraft.getInstance();
+         if (mc != null && !mc.isSameThread()) {
+            mc.execute(prev::release);
+         } else {
+            prev.release();
+         }
+      }
       if (this.isFiguraApiAvailable()) {
          try {
             Minecraft mc = Minecraft.getInstance();

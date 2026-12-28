@@ -1,71 +1,114 @@
 package dev.nevervisuals.implement.features.modules.cosmetics.emotion;
 
+import com.mojang.blaze3d.textures.FilterMode;
+import dev.nevervisuals.api.system.font.FontRenderer;
+import dev.nevervisuals.api.system.font.Fonts;
+import dev.nevervisuals.api.system.shape.ShapeProperties;
+import dev.nevervisuals.base.util.render.compat.GuiTextureRenderer;
+import dev.nevervisuals.implement.features.modules.cosmetics.EmoteEditor;
+import dev.nevervisuals.implement.menu.styled.NeverStyledScreen;
+import dev.nevervisuals.implement.menu.styled.UiIcons;
+import dev.nevervisuals.implement.menu.styled.UiPalette;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 /**
- * 8-slot quick radial emote wheel.
+ * Theme-synced 8-slot radial emote wheel with PNG icons and center STOP disc.
  */
-public class RadialMenuScreen extends Screen {
-   private final Screen parent;
-
+public class RadialMenuScreen extends NeverStyledScreen {
    public RadialMenuScreen(Screen parent) {
-      super(Component.literal("Emote Wheel"));
-      this.parent = parent;
+      super(parent, "Emote Wheel");
    }
 
    @Override
-   public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-      g.fill(0, 0, this.width, this.height, 0x880A0B10);
-      int cx = this.width / 2;
-      int cy = this.height / 2;
-      int r = Math.min(92, Math.min(this.width, this.height) / 3);
+   protected void renderStyled(GuiGraphics g, UiPalette p, int mouseX, int mouseY, float partialTick) {
+      Object m = g.pose();
+      float cx = this.width * 0.5F;
+      float cy = this.height * 0.5F;
+      float r = Math.min(106.0F, Math.min(this.width, this.height) * 0.34F);
+
+      // Subtle outer ring backdrop
+      rectangle.render(
+         ShapeProperties.create(m, cx - (r + 36.0F), cy - (r + 36.0F), (r + 36.0F) * 2.0F, (r + 36.0F) * 2.0F)
+            .round(r + 36.0F)
+            .thickness(0.85F)
+            .outlineColor(UiPalette.withAlpha(p.accent, 0.25F))
+            .color(UiPalette.withAlpha(0xFF0C0D12, 0.48F))
+            .build()
+      );
+
+      FontRenderer titleF = Fonts.getSize(13, Fonts.Type.INTER_BOLD);
+      String title = "Колесо эмоций";
+      titleF.drawCenteredInRow(m, title, cx - 100.0F, cy - r - 64.0F, 200.0F, 18.0F, p.textPrimary);
+
       List<String> slots = EmotionManager.getWheelSlots();
+      EmoteEditor mod = EmoteEditor.getInstance();
+      boolean tp = mod == null || mod.thirdPersonOnEmote.isValue();
+      FontRenderer slotF = Fonts.getSize(10, Fonts.Type.INTER_BOLD);
 
-      g.drawCenteredString(this.font, "Выберите эмоцию (центр — стоп)", cx, cy - r - 28, 0xFFF4F4F7);
       for (int i = 0; i < Math.min(8, slots.size()); i++) {
+         String id = slots.get(i);
          double ang = (i * Math.PI * 2.0) / 8.0 - Math.PI * 0.5;
-         int bx = cx + (int)Math.round(Math.cos(ang) * r) - 42;
-         int by = cy + (int)Math.round(Math.sin(ang) * r) - 10;
-         boolean hov = mouseX >= bx && mouseX <= bx + 84 && mouseY >= by && mouseY <= by + 20;
-         g.fill(bx, by, bx + 84, by + 20, hov ? 0xDD2A3550 : 0xCC12141E);
-         g.drawCenteredString(this.font, slots.get(i), bx + 42, by + 6, hov ? 0xFF38BDF8 : 0xFFE2E6F0);
-      }
-      boolean stopHov = Math.hypot(mouseX - cx, mouseY - cy) < 26;
-      g.fill(cx - 24, cy - 10, cx + 24, cy + 10, stopHov ? 0xDD7A2028 : 0xCC1A1C28);
-      g.drawCenteredString(this.font, "STOP", cx, cy - 4, 0xFFFFFFFF);
-      super.render(g, mouseX, mouseY, partialTick);
-   }
+         float bx = cx + (float)Math.cos(ang) * r - 44.0F;
+         float by = cy + (float)Math.sin(ang) * r - 18.0F;
+         float bw = 88.0F;
+         float bh = 36.0F;
+         boolean hov = this.isHovered(bx, by, bw, bh);
+         boolean active = EmotionManager.isPlaying() && EmotionManager.getActive() != null && EmotionManager.getActive().id.equals(id);
 
-   @Override
-   public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-      int cx = this.width / 2;
-      int cy = this.height / 2;
-      int r = Math.min(92, Math.min(this.width, this.height) / 3);
-      if (Math.hypot(event.x() - cx, event.y() - cy) < 26) {
+         p.drawCard(m, bx, by, bw, bh, active, hov);
+         if (id != null && !id.isEmpty()) {
+            Identifier icon = Identifier.fromNamespaceAndPath("nevervisuals", "textures/emotes/" + id + ".png");
+            GuiTextureRenderer.draw(m, icon, bx + 6.0F, by + 6.0F, 24.0F, 24.0F, 0, 0, 1, 1, 0xFFFFFFFF, 5.0F, FilterMode.LINEAR);
+            String label = findName(id);
+            slotF.drawStringWithScroll(m, label, bx + 34.0F, by + 13.0F, bw - 40.0F, hov || active ? p.accent : p.textPrimary);
+         } else {
+            slotF.drawCenteredInRow(m, "Пусто", bx, by, bw, bh, p.textMuted);
+         }
+
+         final String playId = id;
+         this.registerHit(bx, by, bw, bh, () -> {
+            if (playId != null && !playId.isEmpty()) {
+               EmotionManager.play(playId, tp);
+            }
+            this.onClose();
+         });
+      }
+
+      // Center STOP circle
+      float stopD = 54.0F;
+      float sx = cx - stopD * 0.5F;
+      float sy = cy - stopD * 0.5F;
+      boolean stopHov = Math.hypot(mouseX - cx, mouseY - cy) <= stopD * 0.5F;
+      rectangle.render(
+         ShapeProperties.create(m, sx, sy, stopD, stopD)
+            .round(stopD * 0.5F)
+            .thickness(1.0F)
+            .outlineColor(stopHov ? 0xDDFF5A65 : UiPalette.withAlpha(p.accent, 0.45F))
+            .color(stopHov ? 0x48FF4E5A : p.cardBg)
+            .build()
+      );
+      UiPalette.drawIcon(m, UiIcons.OUTLINE_CLOSE, cx - 5.5F, cy - 11.0F, 11.0F, 11.0F, stopHov ? 0xFFFF8888 : p.textSecondary);
+      Fonts.getSize(9, Fonts.Type.INTER_BOLD).drawCenteredInRow(m, "СТОП", sx, cy + 4.0F, stopD, 12.0F, stopHov ? 0xFFFFB2B8 : p.textSecondary);
+      this.registerHit(sx, sy, stopD, stopD, () -> {
          EmotionManager.stop();
          this.onClose();
-         return true;
-      }
-      List<String> slots = EmotionManager.getWheelSlots();
-      for (int i = 0; i < Math.min(8, slots.size()); i++) {
-         double ang = (i * Math.PI * 2.0) / 8.0 - Math.PI * 0.5;
-         int bx = cx + (int)Math.round(Math.cos(ang) * r) - 42;
-         int by = cy + (int)Math.round(Math.sin(ang) * r) - 10;
-         if (event.x() >= bx && event.x() <= bx + 84 && event.y() >= by && event.y() <= by + 20) {
-            EmotionManager.play(slots.get(i), true);
-            this.onClose();
-            return true;
-         }
-      }
-      return super.mouseClicked(event, doubleClick);
+      });
+
+      // Footer button to open full editor
+      this.drawPillButton(m, p, cx - 56.0F, cy + r + 44.0F, 112.0F, 20.0F, "Открыть редактор", false, false, () -> {
+         if (this.minecraft != null) this.minecraft.setScreen(new EmoteEditorScreen(this.parent));
+      });
    }
 
-   @Override
-   public void onClose() {
-      if (this.minecraft != null) this.minecraft.setScreen(this.parent);
+   private static String findName(String id) {
+      for (EmoteRegistry.EmoteEntry e : EmoteRegistry.getAll()) {
+         if (e.id().equals(id)) {
+            return e.name();
+         }
+      }
+      return id;
    }
 }

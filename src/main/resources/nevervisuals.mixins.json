@@ -75,6 +75,7 @@
     "accessor.MotionBlurLevelTargetBundleAccessor",
     "accessor.MotionBlurPostChainAccessor",
     "accessor.MotionBlurPostPassAccessor",
-    "accessor.MotionBlurShaderManagerAccessor"
+    "accessor.MotionBlurShaderManagerAccessor",
+    "accessor.ServerboundInteractPacketAccessor"
   ]
 }

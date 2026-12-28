@@ -1,5 +1,7 @@
 package dev.nevervisuals.implement.features.modules.visuals;
 
+import dev.nevervisuals.api.event.EventHandler;
+import dev.nevervisuals.api.event.events.item.SwingDurationEvent;
 import dev.nevervisuals.api.feature.module.Module;
 import dev.nevervisuals.api.feature.module.ModuleCategory;
 import dev.nevervisuals.api.feature.module.setting.implement.BooleanSetting;
@@ -36,5 +38,14 @@ public class SwingEditor extends Module {
    public SwingEditor() {
       super("module.swingeditor.name", ModuleCategory.VISUALS);
       this.setup(this.openEditor, this.preset, this.speed, this.swingBack);
+   }
+
+   @EventHandler
+   public void onSwingDuration(SwingDurationEvent event) {
+      if (this.isEnabled()) {
+         float spd = Math.max(0.5F, this.speed.getValue());
+         event.setAnimation(Math.max(1.0F, 6.0F * (2.0F / spd)));
+         event.cancel();
+      }
    }
 }

@@ -13,53 +13,68 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.concurrent.ConcurrentHashMap;
 import dev.nevervisuals.base.util.logger.LoggerUtil;
 
 public final class SafeFileUtil {
+   private static final ConcurrentHashMap<String, Object> FILE_LOCKS = new ConcurrentHashMap<>();
+
    private SafeFileUtil() {
    }
 
-   public static void atomicWrite(File file, SafeFileUtil.FileWriteAction writeAction) throws IOException {
-      File parentDir = file.getParentFile();
-      if (parentDir != null && !parentDir.exists()) {
-         parentDir.mkdirs();
-      }
-
-      File tempFile = new File(file.getParent(), file.getName() + ".tmp");
-
-      try (Writer writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(tempFile), StandardCharsets.UTF_8))) {
-         writeAction.write(writer);
-         writer.flush();
+   private static Object lockFor(File file) {
+      String key;
+      try {
+         key = file.getCanonicalPath();
       } catch (IOException e) {
-         tempFile.delete();
-         throw e;
+         key = file.getAbsolutePath();
       }
+      return FILE_LOCKS.computeIfAbsent(key, k -> new Object());
+   }
 
-      if (tempFile.exists() && tempFile.length() != 0L) {
-         if (file.exists() && file.length() > 0L) {
-            File backupFile = new File(file.getParent(), file.getName() + ".bak");
+   public static void atomicWrite(File file, SafeFileUtil.FileWriteAction writeAction) throws IOException {
+      synchronized (lockFor(file)) {
+         File parentDir = file.getParentFile();
+         if (parentDir != null && !parentDir.exists()) {
+            parentDir.mkdirs();
+         }
 
-            try {
-               Files.copy(file.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException e) {
-               LoggerUtil.warn("Failed to create backup for {}: {}", file.getName(), e.getMessage());
+         File tempFile = new File(file.getParent(), file.getName() + "." + Thread.currentThread().threadId() + ".tmp");
+
+         try (Writer writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(tempFile), StandardCharsets.UTF_8))) {
+            writeAction.write(writer);
+            writer.flush();
+         } catch (IOException e) {
+            tempFile.delete();
+            throw e;
+         }
+
+         if (tempFile.exists() && tempFile.length() != 0L) {
+            if (file.exists() && file.length() > 0L) {
+               File backupFile = new File(file.getParent(), file.getName() + ".bak");
+
+               try {
+                  Files.copy(file.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+               } catch (IOException e) {
+                  LoggerUtil.warn("Failed to create backup for {}: {}", file.getName(), e.getMessage());
+               }
             }
-         }
 
-         if (file.exists()) {
-            file.delete();
-         }
-
-         if (!tempFile.renameTo(file)) {
             try {
                Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
-               throw new IOException("Failed to rename temp file to " + file.getName(), e);
+               if (file.exists()) {
+                  file.delete();
+               }
+               if (!tempFile.renameTo(file)) {
+                  tempFile.delete();
+                  throw new IOException("Failed to rename temp file to " + file.getName(), e);
+               }
             }
+         } else {
+            tempFile.delete();
+            throw new IOException("Atomic write failed: temp file is empty or missing for " + file.getName());
          }
-      } else {
-         tempFile.delete();
-         throw new IOException("Atomic write failed: temp file is empty or missing for " + file.getName());
       }
    }
 

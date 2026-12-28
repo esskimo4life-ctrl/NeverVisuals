@@ -3,85 +3,321 @@ package dev.nevervisuals.implement.features.modules.cosmetics.emotion;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.player.PlayerModel;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /**
- * Emote animation data & keyframe interpolator (SPEmotes JSON format).
+ * Full keyframe emote animation player (supports Emotecraft & Bedrock formats)
+ * with waist-pivot quaternion hierarchy, smooth blending, easing curves,
+ * shortest-arc angle interpolation, and floor-penetration clamping.
  */
 public final class EmoteAnimation {
-   public record Pose(float pitch, float yaw, float roll, float x, float y, float z, boolean hasRot, boolean hasPos) {
-      public static final Pose ZERO = new Pose(0, 0, 0, 0, 0, 0, false, false);
+   private static final float WAIST_Y = 12.0F;
+
+   public static final class Keyframe {
+      public final float time;
+      public final float x;
+      public final float y;
+      public final float z;
+      public final String easing;
+
+      public Keyframe(float time, float x, float y, float z, String easing) {
+         this.time = time;
+         this.x = x;
+         this.y = y;
+         this.z = z;
+         this.easing = easing != null ? easing : "LINEAR";
+      }
    }
 
-   public record Move(int tick, String bone, float pitch, float yaw, float roll, float x, float y, float z, boolean hasRot, boolean hasPos) {
+   public static final class BoneAnimation {
+      public List<Keyframe> rotationKeyframes = new ArrayList<>();
+      public List<Keyframe> positionKeyframes = new ArrayList<>();
+      public List<Keyframe> bendKeyframes = new ArrayList<>();
+   }
+
+   private static final class BoneTransform {
+      float rotX, rotY, rotZ;
+      float posX, posY, posZ;
+      float bend;
    }
 
    public final String id;
-   public final boolean loop;
-   public final int beginTick;
-   public final int endTick;
-   public final int returnTick;
-   public final boolean degrees;
-   public final Map<String, List<Move>> boneTracks = new HashMap<>();
+   public float length;
+   public boolean isLoop;
+   public boolean isEmotecraft;
+   public boolean isMovement;
+   public boolean isDance;
+   public float returnTime;
+   public final Map<String, BoneAnimation> bones = new HashMap<>();
 
-   public EmoteAnimation(String id, boolean loop, int beginTick, int endTick, int returnTick, boolean degrees) {
+   public EmoteAnimation(String id) {
       this.id = id;
-      this.loop = loop;
-      this.beginTick = beginTick;
-      this.endTick = Math.max(beginTick + 1, endTick);
-      this.returnTick = returnTick;
-      this.degrees = degrees;
    }
 
-   public void addMove(Move m) {
-      this.boneTracks.computeIfAbsent(m.bone(), k -> new ArrayList<>()).add(m);
-   }
-
-   public Pose sample(String bone, float tick) {
-      List<Move> track = this.boneTracks.get(bone);
-      if (track == null || track.isEmpty()) {
-         return null;
+   public void apply(PlayerModel model, float timeInSeconds, float weight) {
+      if (model == null || weight <= 0.001F) {
+         return;
       }
-      Move prev = null;
-      Move next = null;
-      for (Move m : track) {
-         if (m.tick() <= tick) {
-            prev = m;
-         } else {
-            next = m;
+      if (this.isLoop && this.length > 0.0F) {
+         if (timeInSeconds >= this.length) {
+            float duration = this.length - this.returnTime;
+            if (duration > 0.0F) {
+               timeInSeconds = this.returnTime + (timeInSeconds - this.returnTime) % duration;
+            } else {
+               timeInSeconds %= this.length;
+            }
+         }
+      } else if (!this.isLoop && this.length > 0.0F && timeInSeconds > this.length) {
+         timeInSeconds = this.length;
+      }
+
+      float w = Math.max(0.0F, Math.min(1.0F, weight));
+
+      BoneTransform bodyT = this.getTransform(this.bones.get("body"), timeInSeconds);
+      BoneTransform headT = this.getTransform(this.bones.get("head"), timeInSeconds);
+      BoneTransform rArmT = this.getTransform(this.bones.get("right_arm"), timeInSeconds);
+      BoneTransform lArmT = this.getTransform(this.bones.get("left_arm"), timeInSeconds);
+      BoneTransform rLegT = this.getTransform(this.bones.get("right_leg"), timeInSeconds);
+      BoneTransform lLegT = this.getTransform(this.bones.get("left_leg"), timeInSeconds);
+
+      Quaternionf bodyRot = new Quaternionf().rotateZ(bodyT.rotZ).rotateY(bodyT.rotY).rotateX(bodyT.rotX);
+      Vector3f waistOffset = new Vector3f(0.0F, -WAIST_Y, 0.0F);
+      bodyRot.transform(waistOffset);
+      float targetBodyX = bodyT.posX + waistOffset.x;
+      float targetBodyY = WAIST_Y + bodyT.posY + waistOffset.y;
+      float targetBodyZ = bodyT.posZ + waistOffset.z;
+
+      blendPart(model.body, bodyT.rotX, bodyT.rotY, bodyT.rotZ, targetBodyX, targetBodyY, targetBodyZ, w);
+      applyChild(model.head, bodyRot, bodyT, headT, new Vector3f(0.0F, -WAIST_Y, 0.0F), w);
+      applyChild(model.rightArm, bodyRot, bodyT, rArmT, new Vector3f(-5.0F, -10.0F, 0.0F), w);
+      applyChild(model.leftArm, bodyRot, bodyT, lArmT, new Vector3f(5.0F, -10.0F, 0.0F), w);
+
+      if (this.isEmotecraft) {
+         applyChild(model.rightLeg, bodyRot, bodyT, rLegT, new Vector3f(-1.9F, 0.0F, 0.0F), w);
+         applyChild(model.leftLeg, bodyRot, bodyT, lLegT, new Vector3f(1.9F, 0.0F, 0.0F), w);
+      } else {
+         blendPart(
+            model.rightLeg, rLegT.rotX, rLegT.rotY, rLegT.rotZ,
+            -1.9F + bodyT.posX + rLegT.posX, WAIST_Y + bodyT.posY + rLegT.posY, bodyT.posZ + rLegT.posZ, w
+         );
+         blendPart(
+            model.leftLeg, lLegT.rotX, lLegT.rotY, lLegT.rotZ,
+            1.9F + bodyT.posX + lLegT.posX, WAIST_Y + bodyT.posY + lLegT.posY, bodyT.posZ + lLegT.posZ, w
+         );
+      }
+
+      // Clamp floor penetration so legs/body never clip into the ground
+      float maxFloorY = 24.0F;
+      float rBend = rLegT.bend * w;
+      float lBend = lLegT.bend * w;
+      maxFloorY = Math.max(maxFloorY, legFootY(model.rightLeg, 0.0F, 0.0F, rBend));
+      maxFloorY = Math.max(maxFloorY, legFootY(model.rightLeg, 0.0F, 2.0F, rBend));
+      maxFloorY = Math.max(maxFloorY, legFootY(model.rightLeg, 0.0F, -2.0F, rBend));
+      maxFloorY = Math.max(maxFloorY, partPointY(model.rightLeg, 0.0F, 6.0F, 0.0F));
+      maxFloorY = Math.max(maxFloorY, model.rightLeg.y);
+      maxFloorY = Math.max(maxFloorY, legFootY(model.leftLeg, 0.0F, 0.0F, lBend));
+      maxFloorY = Math.max(maxFloorY, legFootY(model.leftLeg, 0.0F, 2.0F, lBend));
+      maxFloorY = Math.max(maxFloorY, legFootY(model.leftLeg, 0.0F, -2.0F, lBend));
+      maxFloorY = Math.max(maxFloorY, partPointY(model.leftLeg, 0.0F, 6.0F, 0.0F));
+      maxFloorY = Math.max(maxFloorY, model.leftLeg.y);
+      maxFloorY = Math.max(maxFloorY, partPointY(model.body, 0.0F, 12.0F, 0.0F));
+      maxFloorY = Math.max(maxFloorY, partPointY(model.body, 0.0F, 12.0F, 2.0F));
+      maxFloorY = Math.max(maxFloorY, partPointY(model.body, 0.0F, 12.0F, -2.0F));
+      maxFloorY = Math.max(maxFloorY, partPointY(model.body, 0.0F, 0.0F, 2.0F));
+      maxFloorY = Math.max(maxFloorY, partPointY(model.body, 0.0F, 0.0F, -2.0F));
+      maxFloorY = Math.max(maxFloorY, model.body.y);
+      maxFloorY = Math.max(maxFloorY, partPointY(model.head, 0.0F, -8.0F, 0.0F));
+      maxFloorY = Math.max(maxFloorY, partPointY(model.head, 0.0F, -4.0F, 4.0F));
+      maxFloorY = Math.max(maxFloorY, partPointY(model.head, 0.0F, -4.0F, -4.0F));
+      maxFloorY = Math.max(maxFloorY, partPointY(model.rightArm, 0.0F, 10.0F, 0.0F));
+      maxFloorY = Math.max(maxFloorY, partPointY(model.leftArm, 0.0F, 10.0F, 0.0F));
+
+      float penetration = maxFloorY - 24.0F;
+      if (penetration > 0.05F) {
+         model.body.y -= penetration;
+         model.head.y -= penetration;
+         model.rightArm.y -= penetration;
+         model.leftArm.y -= penetration;
+         model.rightLeg.y -= penetration;
+         model.leftLeg.y -= penetration;
+      }
+   }
+
+   private static float legFootY(ModelPart leg, float localX, float localZ, float bend) {
+      float lowerY = 6.0F * (float)Math.cos(bend) - localZ * (float)Math.sin(bend);
+      float lowerZ = 6.0F * (float)Math.sin(bend) + localZ * (float)Math.cos(bend);
+      float totalY = 6.0F + lowerY;
+      Quaternionf rot = new Quaternionf().rotateZ(leg.zRot).rotateY(leg.yRot).rotateX(leg.xRot);
+      Vector3f p = new Vector3f(localX, totalY, lowerZ);
+      rot.transform(p);
+      return leg.y + p.y;
+   }
+
+   private static float partPointY(ModelPart part, float localX, float localY, float localZ) {
+      Quaternionf rot = new Quaternionf().rotateZ(part.zRot).rotateY(part.yRot).rotateX(part.xRot);
+      Vector3f p = new Vector3f(localX, localY, localZ);
+      rot.transform(p);
+      return part.y + p.y;
+   }
+
+   private static void applyChild(
+      ModelPart part,
+      Quaternionf bodyRot,
+      BoneTransform bodyT,
+      BoneTransform childT,
+      Vector3f offsetFromWaist,
+      float weight
+   ) {
+      Vector3f localOffset = new Vector3f(
+         offsetFromWaist.x + childT.posX,
+         offsetFromWaist.y + childT.posY,
+         offsetFromWaist.z + childT.posZ
+      );
+      bodyRot.transform(localOffset);
+      float targetX = bodyT.posX + localOffset.x;
+      float targetY = WAIST_Y + bodyT.posY + localOffset.y;
+      float targetZ = bodyT.posZ + localOffset.z;
+
+      Quaternionf childRot = new Quaternionf().rotateZ(childT.rotZ).rotateY(childT.rotY).rotateX(childT.rotX);
+      Quaternionf worldChildRot = new Quaternionf(bodyRot).mul(childRot);
+      Vector3f euler = new Vector3f();
+      worldChildRot.getEulerAnglesZYX(euler);
+      blendPart(part, euler.x, euler.y, euler.z, targetX, targetY, targetZ, weight);
+   }
+
+   private static void blendPart(ModelPart part, float pitch, float yaw, float roll, float x, float y, float z, float weight) {
+      if (part == null) return;
+      if (weight >= 0.999F) {
+         part.xRot = pitch;
+         part.yRot = yaw;
+         part.zRot = roll;
+         part.x = x;
+         part.y = y;
+         part.z = z;
+      } else {
+         part.xRot = lerpAngleRadians(part.xRot, pitch, weight);
+         part.yRot = lerpAngleRadians(part.yRot, yaw, weight);
+         part.zRot = lerpAngleRadians(part.zRot, roll, weight);
+         part.x = lerp(part.x, x, weight);
+         part.y = lerp(part.y, y, weight);
+         part.z = lerp(part.z, z, weight);
+      }
+   }
+
+   private BoneTransform getTransform(BoneAnimation anim, float time) {
+      BoneTransform t = new BoneTransform();
+      if (anim == null) return t;
+      if (!anim.rotationKeyframes.isEmpty()) {
+         float[] r = interpolate(anim.rotationKeyframes, time, true);
+         t.rotX = (float)Math.toRadians(r[0]);
+         t.rotY = (float)Math.toRadians(r[1]);
+         t.rotZ = (float)Math.toRadians(r[2]);
+      }
+      if (!anim.positionKeyframes.isEmpty()) {
+         float[] p = interpolate(anim.positionKeyframes, time, false);
+         t.posX = p[0];
+         t.posY = p[1];
+         t.posZ = p[2];
+      }
+      if (!anim.bendKeyframes.isEmpty()) {
+         float[] b = interpolate(anim.bendKeyframes, time, false);
+         t.bend = b[0];
+      }
+      return t;
+   }
+
+   private static float[] interpolate(List<Keyframe> kfs, float time, boolean angle) {
+      if (kfs.isEmpty()) return new float[]{0, 0, 0};
+      if (time <= kfs.get(0).time) {
+         Keyframe k = kfs.get(0);
+         return new float[]{k.x, k.y, k.z};
+      }
+      Keyframe last = kfs.get(kfs.size() - 1);
+      if (time >= last.time) {
+         return new float[]{last.x, last.y, last.z};
+      }
+      Keyframe prev = kfs.get(0);
+      Keyframe next = last;
+      for (int i = 0; i < kfs.size() - 1; i++) {
+         if (time >= kfs.get(i).time && time < kfs.get(i + 1).time) {
+            prev = kfs.get(i);
+            next = kfs.get(i + 1);
             break;
          }
       }
-      if (prev == null && next == null) {
-         return null;
+      float d = next.time > prev.time ? (time - prev.time) / (next.time - prev.time) : 0.0F;
+      float ed = applyEasing(prev.easing, d);
+      if (angle) {
+         return new float[]{
+            lerpAngleDegrees(prev.x, next.x, ed),
+            lerpAngleDegrees(prev.y, next.y, ed),
+            lerpAngleDegrees(prev.z, next.z, ed)
+         };
       }
-      if (prev == null) {
-         return toPose(next);
-      }
-      if (next == null || next.tick() <= prev.tick()) {
-         return toPose(prev);
-      }
-      float alpha = (tick - prev.tick()) / (float)(next.tick() - prev.tick());
-      alpha = Math.max(0.0F, Math.min(1.0F, alpha));
-      float p = lerp(prev.pitch(), next.pitch(), alpha);
-      float y = lerp(prev.yaw(), next.yaw(), alpha);
-      float r = lerp(prev.roll(), next.roll(), alpha);
-      float px = lerp(prev.x(), next.x(), alpha);
-      float py = lerp(prev.y(), next.y(), alpha);
-      float pz = lerp(prev.z(), next.z(), alpha);
-      if (this.degrees) {
-         p = (float)Math.toRadians(p);
-         y = (float)Math.toRadians(y);
-         r = (float)Math.toRadians(r);
-      }
-      return new Pose(p, y, r, px, py, pz, prev.hasRot() || next.hasRot(), prev.hasPos() || next.hasPos());
+      return new float[]{
+         lerp(prev.x, next.x, ed),
+         lerp(prev.y, next.y, ed),
+         lerp(prev.z, next.z, ed)
+      };
    }
 
-   private Pose toPose(Move m) {
-      float p = this.degrees ? (float)Math.toRadians(m.pitch()) : m.pitch();
-      float y = this.degrees ? (float)Math.toRadians(m.yaw()) : m.yaw();
-      float r = this.degrees ? (float)Math.toRadians(m.roll()) : m.roll();
-      return new Pose(p, y, r, m.x(), m.y(), m.z(), m.hasRot(), m.hasPos());
+   public static float applyEasing(String easing, float t) {
+      if (easing == null || easing.isEmpty()) return t;
+      String e = easing.toUpperCase(Locale.ROOT);
+      if (e.contains("CONSTANT")) return 0.0F;
+      if (e.contains("EASEINOUTQUAD")) {
+         return t < 0.5F ? 2.0F * t * t : 1.0F - (float)Math.pow(-2.0F * t + 2.0F, 2.0) * 0.5F;
+      }
+      if (e.contains("EASEINQUAD")) return t * t;
+      if (e.contains("EASEOUTQUAD")) return 1.0F - (1.0F - t) * (1.0F - t);
+      if (e.contains("EASEINOUTSINE") || e.contains("EASEINOUTSINT")) {
+         return -((float)(Math.cos(Math.PI * t) - 1.0)) * 0.5F;
+      }
+      if (e.contains("EASEINSINE")) return 1.0F - (float)Math.cos((t * Math.PI) * 0.5);
+      if (e.contains("EASEOUTSINE")) return (float)Math.sin((t * Math.PI) * 0.5);
+      if (e.contains("EASEINOUTCUBIC")) {
+         return t < 0.5F ? 4.0F * t * t * t : 1.0F - (float)Math.pow(-2.0F * t + 2.0F, 3.0) * 0.5F;
+      }
+      if (e.contains("EASEINCUBIC")) return t * t * t;
+      if (e.contains("EASEOUTCUBIC")) return 1.0F - (float)Math.pow(1.0F - t, 3.0);
+      if (e.contains("EASEINOUTQUART")) {
+         return t < 0.5F ? 8.0F * t * t * t * t : 1.0F - (float)Math.pow(-2.0F * t + 2.0F, 4.0) * 0.5F;
+      }
+      if (e.contains("EASEINQUART")) return t * t * t * t;
+      if (e.contains("EASEOUTQUART")) return 1.0F - (float)Math.pow(1.0F - t, 4.0);
+      if (e.contains("EASEINOUTBACK")) {
+         float c1 = 1.70158F;
+         float c2 = c1 * 1.525F;
+         return t < 0.5F
+            ? ((float)Math.pow(2.0F * t, 2.0) * ((c2 + 1.0F) * 2.0F * t - c2)) * 0.5F
+            : ((float)Math.pow(2.0F * t - 2.0F, 2.0) * ((c2 + 1.0F) * (t * 2.0F - 2.0F) + c2) + 2.0F) * 0.5F;
+      }
+      if (e.contains("EASEINBACK")) {
+         float c1 = 1.70158F;
+         return (c1 + 1.0F) * t * t * t - c1 * t * t;
+      }
+      if (e.contains("EASEOUTBACK")) {
+         float c1 = 1.70158F;
+         float u = t - 1.0F;
+         return 1.0F + (c1 + 1.0F) * u * u * u + c1 * u * u;
+      }
+      return t;
+   }
+
+   public static float lerpAngleDegrees(float start, float end, float delta) {
+      float diff = ((end - start) % 360.0F + 540.0F) % 360.0F - 180.0F;
+      return start + diff * delta;
+   }
+
+   public static float lerpAngleRadians(float start, float end, float delta) {
+      float twoPi = (float)(Math.PI * 2.0);
+      float diff = ((end - start) % twoPi + (float)(Math.PI * 3.0)) % twoPi - (float)Math.PI;
+      return start + diff * delta;
    }
 
    private static float lerp(float a, float b, float t) {

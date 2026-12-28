@@ -14,6 +14,9 @@ import org.lwjgl.opengl.GL33;
 
 public final class RawGlState implements AutoCloseable {
    private static final int TRACKED_TEXTURE_UNITS = 4;
+   private static final IntBuffer INT_BUF = BufferUtils.createIntBuffer(4);
+   private static final ByteBuffer BYTE_BUF = BufferUtils.createByteBuffer(4);
+   private static final FloatBuffer FLOAT_BUF = BufferUtils.createFloatBuffer(4);
    private final int drawFramebuffer;
    private final int readFramebuffer;
    private final int viewportX;
@@ -61,18 +64,18 @@ public final class RawGlState implements AutoCloseable {
       this.program = GL11.glGetInteger(35725);
       this.vertexArray = GL11.glGetInteger(34229);
       this.arrayBuffer = GL11.glGetInteger(34964);
-      IntBuffer integers = BufferUtils.createIntBuffer(4);
-      GL11.glGetIntegerv(2978, integers);
-      this.viewportX = integers.get(0);
-      this.viewportY = integers.get(1);
-      this.viewportWidth = integers.get(2);
-      this.viewportHeight = integers.get(3);
-      integers.clear();
-      GL11.glGetIntegerv(3088, integers);
-      this.scissorX = integers.get(0);
-      this.scissorY = integers.get(1);
-      this.scissorWidth = integers.get(2);
-      this.scissorHeight = integers.get(3);
+      INT_BUF.clear();
+      GL11.glGetIntegerv(2978, INT_BUF);
+      this.viewportX = INT_BUF.get(0);
+      this.viewportY = INT_BUF.get(1);
+      this.viewportWidth = INT_BUF.get(2);
+      this.viewportHeight = INT_BUF.get(3);
+      INT_BUF.clear();
+      GL11.glGetIntegerv(3088, INT_BUF);
+      this.scissorX = INT_BUF.get(0);
+      this.scissorY = INT_BUF.get(1);
+      this.scissorWidth = INT_BUF.get(2);
+      this.scissorHeight = INT_BUF.get(3);
       this.activeTexture = GL11.glGetInteger(34016);
 
       for (int unit = 0; unit < 4; unit++) {
@@ -87,12 +90,12 @@ public final class RawGlState implements AutoCloseable {
       this.cull = GL11.glIsEnabled(2884);
       this.scissor = GL11.glIsEnabled(3089);
       this.depthMask = GL11.glGetBoolean(2930);
-      ByteBuffer colorMask = BufferUtils.createByteBuffer(4);
-      GL11.glGetBooleanv(3107, colorMask);
-      this.colorMaskRed = colorMask.get(0) != 0;
-      this.colorMaskGreen = colorMask.get(1) != 0;
-      this.colorMaskBlue = colorMask.get(2) != 0;
-      this.colorMaskAlpha = colorMask.get(3) != 0;
+      BYTE_BUF.clear();
+      GL11.glGetBooleanv(3107, BYTE_BUF);
+      this.colorMaskRed = BYTE_BUF.get(0) != 0;
+      this.colorMaskGreen = BYTE_BUF.get(1) != 0;
+      this.colorMaskBlue = BYTE_BUF.get(2) != 0;
+      this.colorMaskAlpha = BYTE_BUF.get(3) != 0;
       this.blendSrcRgb = GL11.glGetInteger(32969);
       this.blendDstRgb = GL11.glGetInteger(32968);
       this.blendSrcAlpha = GL11.glGetInteger(32971);
@@ -102,12 +105,12 @@ public final class RawGlState implements AutoCloseable {
       this.depthFunction = GL11.glGetInteger(2932);
       this.cullFace = GL11.glGetInteger(2885);
       this.frontFace = GL11.glGetInteger(2886);
-      FloatBuffer clearColor = BufferUtils.createFloatBuffer(4);
-      GL11.glGetFloatv(3106, clearColor);
-      this.clearRed = clearColor.get(0);
-      this.clearGreen = clearColor.get(1);
-      this.clearBlue = clearColor.get(2);
-      this.clearAlpha = clearColor.get(3);
+      FLOAT_BUF.clear();
+      GL11.glGetFloatv(3106, FLOAT_BUF);
+      this.clearRed = FLOAT_BUF.get(0);
+      this.clearGreen = FLOAT_BUF.get(1);
+      this.clearBlue = FLOAT_BUF.get(2);
+      this.clearAlpha = FLOAT_BUF.get(3);
    }
 
    public static RawGlState capture() {

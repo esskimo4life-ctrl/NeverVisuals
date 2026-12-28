@@ -14,7 +14,7 @@ import dev.nevervisuals.base.util.other.Instance;
 
 public class Watermark extends Module {
    private static Watermark current;
-   public final SelectSetting layout = new SelectSetting("Режим HUD", "Стиль и оформление HUD виджетов")
+   public final SelectSetting layout = new SelectSetting("setting.watermark.hudmode.name", "setting.watermark.hudmode.desc")
       .value("Never", "Modern")
       .selected("Modern");
    public final SelectSetting modernHudStyle = new SelectSetting("setting.watermark.modernstyle.name", "setting.watermark.modernstyle.desc")

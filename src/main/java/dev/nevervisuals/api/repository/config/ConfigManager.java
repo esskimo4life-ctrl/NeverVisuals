@@ -91,7 +91,7 @@ public class ConfigManager {
       this.autoSaveScheduler.scheduleWithFixedDelay(() -> {
          if (!this.isLoadingConfig && this.lastChangeTime > 0L) {
             long timeSinceLastChange = System.currentTimeMillis() - this.lastChangeTime;
-            long saveDelay = this.isInMenuScreen() ? 1000L : 10000L;
+            long saveDelay = this.isInMenuScreen() ? 2500L : 10000L;
             if (timeSinceLastChange >= saveDelay) {
                try {
                   this.saveCurrentActiveConfig();
@@ -203,7 +203,7 @@ public class ConfigManager {
       }
    }
 
-   private void saveCurrentActiveConfig() {
+   private synchronized void saveCurrentActiveConfig() {
       if (this.currentConfig != null && this.currentConfig.exists()) {
          this.save(this.currentConfig);
          LoggerUtil.info("Auto-saved config: " + this.currentConfig.getName());
@@ -307,7 +307,7 @@ public class ConfigManager {
       this.save(file);
    }
 
-   public void save(@NotNull File config) {
+   public synchronized void save(@NotNull File config) {
       try {
          JsonObject rootObject = new JsonObject();
          if (!pendingDefaultLayout) rootObject.addProperty("neverLayout", 1);

@@ -1,87 +1,117 @@
 package dev.nevervisuals.implement.features.modules.visuals.crosshair;
 
+import dev.nevervisuals.api.system.font.Fonts;
+import dev.nevervisuals.api.system.shape.ShapeProperties;
+import dev.nevervisuals.implement.menu.styled.NeverStyledScreen;
+import dev.nevervisuals.implement.menu.styled.UiIcons;
+import dev.nevervisuals.implement.menu.styled.UiPalette;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 
 /**
- * Interactive 21x21 custom pixel crosshair editor.
+ * Theme-synced interactive 21x21 custom pixel crosshair editor.
  */
-public class CustomCrosshairEditorScreen extends Screen {
-   private final Screen parent;
-   private int gridX;
-   private int gridY;
-   private int cellSize = 10;
+public class CustomCrosshairEditorScreen extends NeverStyledScreen {
+   private float gridX;
+   private float gridY;
+   private float cellSize = 10.0F;
    private boolean painting = false;
    private boolean paintValue = true;
 
    public CustomCrosshairEditorScreen(Screen parent) {
-      super(Component.literal("Custom Crosshair Editor"));
-      this.parent = parent;
+      super(parent, "Custom Crosshair Editor");
       CustomCrosshairData.load();
    }
 
    @Override
-   protected void init() {
+   protected void renderStyled(GuiGraphics g, UiPalette p, int mouseX, int mouseY, float partialTick) {
+      this.computeWindow(380.0F, 314.0F);
+      Object m = g.pose();
+      this.drawWindowShell(m, p, "Редактор прицела", "Сетка 21×21 · ЛКМ — рисовать, ПКМ — стереть", UiIcons.OUTLINE_LAYERS);
+
       int n = CustomCrosshairData.GRID_SIZE;
-      this.cellSize = Math.max(7, Math.min(13, (this.height - 110) / n));
-      int total = n * this.cellSize;
-      this.gridX = (this.width - total) / 2;
-      this.gridY = (this.height - total) / 2 - 10;
+      this.cellSize = 10.0F;
+      float total = n * this.cellSize;
+      this.gridX = this.winX + 20.0F;
+      this.gridY = this.winY + 50.0F;
 
-      int btnY = this.gridY + total + 12;
-      int bx = this.width / 2 - 155;
-      this.addRenderableWidget(Button.builder(Component.literal("Classic"), b -> CustomCrosshairData.loadDefault()).bounds(bx, btnY, 58, 20).build());
-      this.addRenderableWidget(Button.builder(Component.literal("Dot"), b -> CustomCrosshairData.loadDot()).bounds(bx + 62, btnY, 48, 20).build());
-      this.addRenderableWidget(Button.builder(Component.literal("Corners"), b -> CustomCrosshairData.loadCorners()).bounds(bx + 114, btnY, 58, 20).build());
-      this.addRenderableWidget(Button.builder(Component.literal("Clear"), b -> CustomCrosshairData.clear()).bounds(bx + 176, btnY, 50, 20).build());
-      this.addRenderableWidget(Button.builder(Component.literal("Save"), b -> {
-         CustomCrosshairData.save();
-         this.onClose();
-      }).bounds(bx + 230, btnY, 80, 20).build());
-   }
-
-   @Override
-   public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-      g.fill(0, 0, this.width, this.height, 0xBB0A0B10);
-      int n = CustomCrosshairData.GRID_SIZE;
-      int total = n * this.cellSize;
-      g.drawCenteredString(this.font, "Редактор прицела 21×21 (ЛКМ — рисовать, ПКМ — стереть)", this.width / 2, this.gridY - 20, 0xFFF4F4F7);
-      g.fill(this.gridX - 3, this.gridY - 3, this.gridX + total + 3, this.gridY + total + 3, 0xEE141620);
-
+      // Grid container card
+      p.drawCard(m, this.gridX - 6.0F, this.gridY - 6.0F, total + 12.0F, total + 12.0F, false, false);
       for (int y = 0; y < n; y++) {
          for (int x = 0; x < n; x++) {
-            int cx = this.gridX + x * this.cellSize;
-            int cy = this.gridY + y * this.cellSize;
+            float cx = this.gridX + x * this.cellSize;
+            float cy = this.gridY + y * this.cellSize;
             boolean center = (x == n / 2 && y == n / 2);
-            int bg = center ? 0xFF283048 : (((x + y) & 1) == 0 ? 0xFF1A1D28 : 0xFF151822);
-            g.fill(cx, cy, cx + this.cellSize - 1, cy + this.cellSize - 1, bg);
+            boolean crossGuide = (x == n / 2 || y == n / 2);
+            int bg = center
+               ? UiPalette.withAlpha(p.accent, 0.30F)
+               : (crossGuide ? 0x26FFFFFF : (((x + y) & 1) == 0 ? 0x16FFFFFF : 0x0CFFFFFF));
+            rectangle.render(ShapeProperties.create(m, cx, cy, this.cellSize - 1.0F, this.cellSize - 1.0F).round(1.0F).color(bg).build());
             if (CustomCrosshairData.MATRIX[y][x]) {
-               g.fill(cx + 1, cy + 1, cx + this.cellSize - 2, cy + this.cellSize - 2, 0xFF38BDF8);
+               rectangle.render(
+                  ShapeProperties.create(m, cx + 0.5F, cy + 0.5F, this.cellSize - 2.0F, this.cellSize - 2.0F)
+                     .round(1.5F)
+                     .color(p.accent)
+                     .build()
+               );
             }
          }
       }
 
-      // Live 1:1 preview box to the right
-      int px = this.gridX + total + 18;
-      int py = this.gridY + total / 2 - 22;
-      if (px + 44 < this.width) {
-         g.fill(px, py, px + 44, py + 44, 0xCC11131A);
-         g.drawCenteredString(this.font, "Preview", px + 22, py - 12, 0xFFA0A8C0);
-         int ox = px + 11;
-         int oy = py + 11;
-         for (int y = 0; y < n; y++) {
-            for (int x = 0; x < n; x++) {
-               if (CustomCrosshairData.MATRIX[y][x]) {
-                  g.fill(ox + x, oy + y, ox + x + 1, oy + y + 1, 0xFFFFFFFF);
-               }
+      // Live 1:1 & 2:1 preview card on right
+      float pvX = this.gridX + total + 20.0F;
+      float pvW = (this.winX + this.winW - 14.0F) - pvX;
+      float pvY = this.gridY - 6.0F;
+      p.drawCard(m, pvX, pvY, pvW, total + 12.0F, false, false);
+      Fonts.getSize(10, Fonts.Type.INTER_BOLD).drawCenteredInRow(m, "Предпросмотр", pvX, pvY + 6.0F, pvW, 14.0F, p.textSecondary);
+
+      // 1x box
+      float b1S = 44.0F;
+      float b1X = pvX + (pvW - b1S) * 0.5F;
+      float b1Y = pvY + 34.0F;
+      rectangle.render(ShapeProperties.create(m, b1X, b1Y, b1S, b1S).round(7.0F).thickness(0.6F).outlineColor(p.ctrlBorder).color(0x88080A0F).build());
+      float ox1 = b1X + (b1S - n) * 0.5F;
+      float oy1 = b1Y + (b1S - n) * 0.5F;
+      for (int y = 0; y < n; y++) {
+         for (int x = 0; x < n; x++) {
+            if (CustomCrosshairData.MATRIX[y][x]) {
+               rectangle.render(ShapeProperties.create(m, ox1 + x, oy1 + y, 1.0F, 1.0F).color(0xFFFFFFFF).build());
             }
          }
       }
+      Fonts.getSize(9, Fonts.Type.INTER_DEFAULT).drawCenteredInRow(m, "1× масштаб", pvX, b1Y + b1S + 4.0F, pvW, 12.0F, p.textMuted);
 
-      super.render(g, mouseX, mouseY, partialTick);
+      // 2x box
+      float b2S = 62.0F;
+      float b2X = pvX + (pvW - b2S) * 0.5F;
+      float b2Y = b1Y + b1S + 26.0F;
+      rectangle.render(ShapeProperties.create(m, b2X, b2Y, b2S, b2S).round(7.0F).thickness(0.6F).outlineColor(p.ctrlBorder).color(0x88080A0F).build());
+      float ox2 = b2X + (b2S - n * 2.0F) * 0.5F;
+      float oy2 = b2Y + (b2S - n * 2.0F) * 0.5F;
+      for (int y = 0; y < n; y++) {
+         for (int x = 0; x < n; x++) {
+            if (CustomCrosshairData.MATRIX[y][x]) {
+               rectangle.render(ShapeProperties.create(m, ox2 + x * 2.0F, oy2 + y * 2.0F, 2.0F, 2.0F).color(p.accent).build());
+            }
+         }
+      }
+      Fonts.getSize(9, Fonts.Type.INTER_DEFAULT).drawCenteredInRow(m, "2× масштаб", pvX, b2Y + b2S + 4.0F, pvW, 12.0F, p.textMuted);
+
+      // Bottom buttons row
+      float btnY = this.winY + this.winH - 30.0F;
+      float bx = this.winX + 14.0F;
+      float gap = 5.0F;
+      float innerW = this.winW - 28.0F;
+      float bw = (innerW - gap * 4.0F) / 5.0F;
+      this.drawPillButton(m, p, bx, btnY, bw, 20.0F, "Classic", false, false, CustomCrosshairData::loadDefault);
+      this.drawPillButton(m, p, bx + (bw + gap), btnY, bw, 20.0F, "Dot", false, false, CustomCrosshairData::loadDot);
+      this.drawPillButton(m, p, bx + (bw + gap) * 2.0F, btnY, bw, 20.0F, "Corners", false, false, CustomCrosshairData::loadCorners);
+      this.drawPillButton(m, p, bx + (bw + gap) * 3.0F, btnY, bw, 20.0F, "Очистить", false, true, CustomCrosshairData::clear);
+      this.drawPillButton(m, p, bx + (bw + gap) * 4.0F, btnY, bw, 20.0F, "Сохранить", true, false, () -> {
+         CustomCrosshairData.save();
+         this.onClose();
+      });
    }
 
    private boolean applyPaint(double mx, double my, boolean value) {
@@ -125,8 +155,6 @@ public class CustomCrosshairEditorScreen extends Screen {
    @Override
    public void onClose() {
       CustomCrosshairData.save();
-      if (this.minecraft != null) {
-         this.minecraft.setScreen(this.parent);
-      }
+      super.onClose();
    }
 }

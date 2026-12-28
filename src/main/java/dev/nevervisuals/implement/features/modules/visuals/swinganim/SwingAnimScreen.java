@@ -1,89 +1,43 @@
 package dev.nevervisuals.implement.features.modules.visuals.swinganim;
 
+import dev.nevervisuals.api.system.font.FontRenderer;
+import dev.nevervisuals.api.system.font.Fonts;
+import dev.nevervisuals.api.system.shape.ShapeProperties;
+import dev.nevervisuals.implement.menu.styled.NeverStyledScreen;
+import dev.nevervisuals.implement.menu.styled.UiIcons;
+import dev.nevervisuals.implement.menu.styled.UiPalette;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
 /**
- * Interactive Swing Animation Editor (Bezier curve + dual phase transforms + presets + save/load).
+ * Theme-synced interactive Swing Animation Editor (Bezier curve + dual phases + presets).
  */
-public class SwingAnimScreen extends Screen {
-   private final Screen parent;
+public class SwingAnimScreen extends NeverStyledScreen {
    private final SwingManager mgr = SwingManager.getInstance();
+   private final TextField presetNameField = new TextField("custom1", "Имя пресета...", 24);
    private boolean editingEnd = true;
    private int dragBezier = 0; // 1 = start, 2 = end
    private int dragSlider = -1;
-   private EditBox presetNameBox;
 
-   private int curveX, curveY, curveSize = 110;
-   private int panelX, panelY;
+   private float curveX, curveY, curveSize = 128.0F;
+   private float sliderX, sliderW, sliderBaseY;
 
    private static final String[] SLIDER_LABELS = {"Move X", "Move Y", "Move Z", "Rot X", "Rot Y", "Rot Z", "Anchor Y", "Anchor Z"};
    private static final float[] SLIDER_MIN = {-1.5F, -1.5F, -2.0F, -360F, -360F, -180F, -1.5F, -2.0F};
    private static final float[] SLIDER_MAX = {1.5F, 1.5F, 2.0F, 360F, 360F, 180F, 1.5F, 2.0F};
 
    public SwingAnimScreen(Screen parent) {
-      super(Component.literal("Swing Editor"));
-      this.parent = parent;
-   }
-
-   @Override
-   protected void init() {
-      this.panelX = Math.max(12, this.width / 2 - 210);
-      this.panelY = Math.max(24, this.height / 2 - 115);
-      this.curveX = this.panelX + 12;
-      this.curveY = this.panelY + 34;
-
-      // Phase toggle
-      this.addRenderableWidget(Button.builder(Component.literal(this.editingEnd ? "Фаза: КОНЕЦ" : "Фаза: НАЧАЛО"), b -> {
-         this.editingEnd = !this.editingEnd;
-         b.setMessage(Component.literal(this.editingEnd ? "Фаза: КОНЕЦ" : "Фаза: НАЧАЛО"));
-      }).bounds(this.curveX, this.curveY + this.curveSize + 10, this.curveSize, 18).build());
-
-      this.addRenderableWidget(Button.builder(Component.literal("SwingBack: " + (mgr.isSwingBack() ? "ON" : "OFF")), b -> {
-         mgr.setSwingBack(!mgr.isSwingBack());
-         b.setMessage(Component.literal("SwingBack: " + (mgr.isSwingBack() ? "ON" : "OFF")));
-      }).bounds(this.curveX, this.curveY + this.curveSize + 32, this.curveSize, 18).build());
-
-      // Presets row at bottom
-      int px = this.panelX + 12;
-      int py = this.panelY + 206;
-      for (SwingPreset p : mgr.getBuiltInPresets()) {
-         this.addRenderableWidget(Button.builder(Component.literal(p.displayName()), b -> {
-            mgr.applyBuiltInPreset(p);
-            new SwingPresetFile("autosave").save(mgr);
-         }).bounds(px, py, 74, 18).build());
-         px += 78;
-      }
-
-      this.presetNameBox = new EditBox(this.font, this.panelX + 12, this.panelY + 230, 120, 18, Component.literal("Name"));
-      this.presetNameBox.setValue("custom1");
-      this.addRenderableWidget(this.presetNameBox);
-      this.addRenderableWidget(Button.builder(Component.literal("Сохранить"), b -> {
-         String n = this.presetNameBox.getValue().trim();
-         if (!n.isEmpty()) {
-            mgr.getPresetManager().createPreset(n, mgr);
-            new SwingPresetFile("autosave").save(mgr);
-         }
-      }).bounds(this.panelX + 136, this.panelY + 230, 70, 18).build());
-      this.addRenderableWidget(Button.builder(Component.literal("Рандом"), b -> mgr.generateRandomAnimation())
-         .bounds(this.panelX + 210, this.panelY + 230, 62, 18).build());
-      this.addRenderableWidget(Button.builder(Component.literal("Сброс"), b -> mgr.applyBuiltInPreset(mgr.getBuiltInPresets().get(0)))
-         .bounds(this.panelX + 276, this.panelY + 230, 56, 18).build());
-      this.addRenderableWidget(Button.builder(Component.literal("Готово"), b -> this.onClose())
-         .bounds(this.panelX + 336, this.panelY + 230, 72, 18).build());
+      super(parent, "Swing Editor");
    }
 
    private SwingPhase activePhase() {
-      return this.editingEnd ? mgr.getEndPhase() : mgr.getStartPhase();
+      return this.editingEnd ? this.mgr.getEndPhase() : this.mgr.getStartPhase();
    }
 
    private float getSliderVal(int i) {
-      SwingPhase p = activePhase();
+      SwingPhase p = this.activePhase();
       return switch (i) {
          case 0 -> p.moveX; case 1 -> p.moveY; case 2 -> p.moveZ;
          case 3 -> p.rotateX; case 4 -> p.rotateY; case 5 -> p.rotateZ;
@@ -92,7 +46,7 @@ public class SwingAnimScreen extends Screen {
    }
 
    private void setSliderVal(int i, float v) {
-      SwingPhase p = activePhase();
+      SwingPhase p = this.activePhase();
       switch (i) {
          case 0 -> p.moveX = v; case 1 -> p.moveY = v; case 2 -> p.moveZ = v;
          case 3 -> p.rotateX = v; case 4 -> p.rotateY = v; case 5 -> p.rotateZ = v;
@@ -101,66 +55,128 @@ public class SwingAnimScreen extends Screen {
    }
 
    @Override
-   public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-      g.fill(0, 0, this.width, this.height, 0xB80A0B10);
-      g.fill(this.panelX, this.panelY, this.panelX + 420, this.panelY + 258, 0xE612141E);
-      g.drawCenteredString(this.font, "§bSwing Editor §7— " + mgr.getCurrentPresetName(), this.panelX + 210, this.panelY + 10, 0xFFF4F4F7);
+   protected void renderStyled(GuiGraphics g, UiPalette p, int mouseX, int mouseY, float partialTick) {
+      this.computeWindow(520.0F, 316.0F);
+      Object m = g.pose();
+      this.drawWindowShell(m, p, "Swing Editor", "Пресет: " + this.mgr.getCurrentPresetName(), UiIcons.OUTLINE_LAYERS);
 
-      // Draw Bezier box
-      g.fill(curveX, curveY, curveX + curveSize, curveY + curveSize, 0xFF1A1D2A);
-      for (int i = 0; i <= 4; i++) {
-         int gx = curveX + (curveSize * i) / 4;
-         int gy = curveY + (curveSize * i) / 4;
-         g.fill(gx, curveY, gx + 1, curveY + curveSize, 0x22FFFFFF);
-         g.fill(curveX, gy, curveX + curveSize, gy + 1, 0x22FFFFFF);
-      }
-      // Draw curve polyline
-      for (int i = 0; i < 40; i++) {
-         float t = i / 39.0F;
-         float y = SwingManager.easeBezier(t, mgr.bezierStartX, 1.0F - mgr.bezierStartY, mgr.bezierEndX, 1.0F - mgr.bezierEndY);
-         int px = curveX + Math.round(t * curveSize);
-         int py = curveY + Math.round((1.0F - Mth.clamp(y, -0.3F, 1.3F)) * curveSize);
-         g.fill(px - 1, py - 1, px + 1, py + 1, 0xFF38BDF8);
-      }
-      int s1x = curveX + Math.round(mgr.bezierStartX * curveSize);
-      int s1y = curveY + Math.round(mgr.bezierStartY * curveSize);
-      int s2x = curveX + Math.round(mgr.bezierEndX * curveSize);
-      int s2y = curveY + Math.round(mgr.bezierEndY * curveSize);
-      g.fill(s1x - 4, s1y - 4, s1x + 4, s1y + 4, 0xFFFF6B6B);
-      g.fill(s2x - 4, s2y - 4, s2x + 4, s2y + 4, 0xFF4ADE80);
+      float pad = 10.0F;
+      float ix = this.winX + pad;
+      float innerW = this.winW - pad * 2.0F;
+      float topY = this.winY + 46.0F;
 
-      // Draw Sliders
-      int sx = this.panelX + 140;
-      int sw = 264;
+      // Left column: Bezier curve card + Phase & SwingBack controls
+      float leftW = 152.0F;
+      p.drawCard(m, ix, topY, leftW, 204.0F, false, false);
+      Fonts.getSize(10, Fonts.Type.INTER_BOLD).drawCenteredInRow(m, "Кривая Безье", ix, topY + 4.0F, leftW, 14.0F, p.textSecondary);
+
+      this.curveX = ix + 12.0F;
+      this.curveY = topY + 22.0F;
+      this.curveSize = leftW - 24.0F;
+      rectangle.render(
+         ShapeProperties.create(m, this.curveX, this.curveY, this.curveSize, this.curveSize)
+            .round(6.0F)
+            .thickness(0.65F)
+            .outlineColor(p.ctrlBorder)
+            .color(0x5508090D)
+            .build()
+      );
+      for (int i = 1; i < 4; i++) {
+         float gx = this.curveX + (this.curveSize * i) / 4.0F;
+         float gy = this.curveY + (this.curveSize * i) / 4.0F;
+         rectangle.render(ShapeProperties.create(m, gx, this.curveY, 0.5F, this.curveSize).color(0x1EFFFFFF).build());
+         rectangle.render(ShapeProperties.create(m, this.curveX, gy, this.curveSize, 0.5F).color(0x1EFFFFFF).build());
+      }
+      // Curve points
+      for (int i = 0; i <= 40; i++) {
+         float t = i / 40.0F;
+         float y = SwingManager.easeBezier(t, this.mgr.bezierStartX, 1.0F - this.mgr.bezierStartY, this.mgr.bezierEndX, 1.0F - this.mgr.bezierEndY);
+         float px = this.curveX + t * this.curveSize - 1.25F;
+         float py = this.curveY + (1.0F - Mth.clamp(y, -0.25F, 1.25F)) * this.curveSize - 1.25F;
+         rectangle.render(ShapeProperties.create(m, px, py, 2.5F, 2.5F).round(1.25F).color(p.accent).build());
+      }
+      float s1x = this.curveX + this.mgr.bezierStartX * this.curveSize;
+      float s1y = this.curveY + this.mgr.bezierStartY * this.curveSize;
+      float s2x = this.curveX + this.mgr.bezierEndX * this.curveSize;
+      float s2y = this.curveY + this.mgr.bezierEndY * this.curveSize;
+      rectangle.render(ShapeProperties.create(m, s1x - 4.5F, s1y - 4.5F, 9.0F, 9.0F).round(4.5F).thickness(1.0F).outlineColor(0xFFFFFFFF).color(0xFFFF5E6C).build());
+      rectangle.render(ShapeProperties.create(m, s2x - 4.5F, s2y - 4.5F, 9.0F, 9.0F).round(4.5F).thickness(1.0F).outlineColor(0xFFFFFFFF).color(0xFF4ADE80).build());
+
+      // Phase pills
+      float phY = this.curveY + this.curveSize + 8.0F;
+      float halfW = (this.curveSize - 4.0F) * 0.5F;
+      this.drawPillButton(m, p, this.curveX, phY, halfW, 18.0F, "Начало", !this.editingEnd, false, () -> this.editingEnd = false);
+      this.drawPillButton(m, p, this.curveX + halfW + 4.0F, phY, halfW, 18.0F, "Конец", this.editingEnd, false, () -> this.editingEnd = true);
+
+      float sbY = phY + 23.0F;
+      Fonts.getSize(10, Fonts.Type.INTER_BOLD).drawLeftInRow(m, "SwingBack", this.curveX, sbY, 16.0F, p.textSecondary);
+      p.drawSwitch(m, this.curveX + this.curveSize - 24.0F, sbY + 1.25F, this.mgr.isSwingBack());
+      this.registerHit(this.curveX, sbY, this.curveSize, 16.0F, () -> {
+         this.mgr.setSwingBack(!this.mgr.isSwingBack());
+         new SwingPresetFile("autosave").save(this.mgr);
+      });
+
+      // Right column: 8 sleek sliders card
+      float rightX = ix + leftW + 8.0F;
+      float rightW = innerW - leftW - 8.0F;
+      p.drawCard(m, rightX, topY, rightW, 204.0F, false, false);
+      this.sliderX = rightX + 12.0F;
+      this.sliderW = rightW - 24.0F;
+      this.sliderBaseY = topY + 10.0F;
       for (int i = 0; i < SLIDER_LABELS.length; i++) {
-         int sy = this.panelY + 34 + i * 21;
-         float val = getSliderVal(i);
-         float norm = Mth.clamp((val - SLIDER_MIN[i]) / (SLIDER_MAX[i] - SLIDER_MIN[i]), 0.0F, 1.0F);
-         g.fill(sx, sy + 9, sx + sw, sy + 14, 0xFF232738);
-         g.fill(sx, sy + 9, sx + Math.round(sw * norm), sy + 14, 0xFF38BDF8);
-         g.drawString(this.font, SLIDER_LABELS[i] + ": " + String.format(java.util.Locale.ROOT, "%.2f", val), sx, sy - 1, 0xFFE2E6F0);
+         float sy = this.sliderBaseY + i * 23.5F;
+         this.drawSliderRow(m, p, this.sliderX, sy, this.sliderW, SLIDER_LABELS[i], this.getSliderVal(i), SLIDER_MIN[i], SLIDER_MAX[i], "%.2f");
       }
 
-      super.render(g, mouseX, mouseY, partialTick);
+      // Built-in presets row
+      float prY = topY + 212.0F;
+      float pGap = 5.0F;
+      var presets = this.mgr.getBuiltInPresets();
+      float pw = (innerW - pGap * (presets.size() - 1)) / Math.max(1, presets.size());
+      for (int i = 0; i < presets.size(); i++) {
+         SwingPreset pr = presets.get(i);
+         boolean active = pr.displayName().equalsIgnoreCase(this.mgr.getCurrentPresetName());
+         this.drawPillButton(m, p, ix + i * (pw + pGap), prY, pw, 20.0F, pr.displayName(), active, false, () -> {
+            this.mgr.applyBuiltInPreset(pr);
+            new SwingPresetFile("autosave").save(this.mgr);
+         });
+      }
+
+      // Bottom save/actions bar
+      float botY = prY + 26.0F;
+      float inputW = innerW - 270.0F;
+      this.drawTextField(m, p, this.presetNameField, ix, botY, inputW, 20.0F);
+      float ax = ix + inputW + 6.0F;
+      ax += this.drawPillButton(m, p, ax, botY, 72.0F, 20.0F, "Сохранить", false, false, () -> {
+         String n = this.presetNameField.value.trim();
+         if (!n.isEmpty()) {
+            this.mgr.getPresetManager().createPreset(n, this.mgr);
+            new SwingPresetFile("autosave").save(this.mgr);
+         }
+      }) + 5.0F;
+      ax += this.drawPillButton(m, p, ax, botY, 62.0F, 20.0F, "Рандом", false, false, this.mgr::generateRandomAnimation) + 5.0F;
+      ax += this.drawPillButton(m, p, ax, botY, 54.0F, 20.0F, "Сброс", false, false,
+         () -> this.mgr.applyBuiltInPreset(this.mgr.getBuiltInPresets().get(0))) + 5.0F;
+      this.drawPillButton(m, p, ax, botY, 66.0F, 20.0F, "Готово", true, false, this::onClose);
    }
 
    @Override
    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-      double mx = event.x(), my = event.y();
-      int s1x = curveX + Math.round(mgr.bezierStartX * curveSize);
-      int s1y = curveY + Math.round(mgr.bezierStartY * curveSize);
-      int s2x = curveX + Math.round(mgr.bezierEndX * curveSize);
-      int s2y = curveY + Math.round(mgr.bezierEndY * curveSize);
-      if (Math.hypot(mx - s1x, my - s1y) < 9) { dragBezier = 1; return true; }
-      if (Math.hypot(mx - s2x, my - s2y) < 9) { dragBezier = 2; return true; }
-      int sx = this.panelX + 140;
-      int sw = 264;
-      for (int i = 0; i < SLIDER_LABELS.length; i++) {
-         int sy = this.panelY + 34 + i * 21;
-         if (mx >= sx && mx <= sx + sw && my >= sy && my <= sy + 18) {
-            dragSlider = i;
-            updateSlider(mx, sx, sw);
-            return true;
+      if (event.button() == 0) {
+         double mx = event.x(), my = event.y();
+         float s1x = this.curveX + this.mgr.bezierStartX * this.curveSize;
+         float s1y = this.curveY + this.mgr.bezierStartY * this.curveSize;
+         float s2x = this.curveX + this.mgr.bezierEndX * this.curveSize;
+         float s2y = this.curveY + this.mgr.bezierEndY * this.curveSize;
+         if (Math.hypot(mx - s1x, my - s1y) < 10.0) { this.dragBezier = 1; return true; }
+         if (Math.hypot(mx - s2x, my - s2y) < 10.0) { this.dragBezier = 2; return true; }
+         for (int i = 0; i < SLIDER_LABELS.length; i++) {
+            float sy = this.sliderBaseY + i * 23.5F;
+            if (mx >= this.sliderX && mx <= this.sliderX + this.sliderW && my >= sy && my <= sy + 20.0F) {
+               this.dragSlider = i;
+               this.updateSlider(mx);
+               return true;
+            }
          }
       }
       return super.mouseClicked(event, doubleClick);
@@ -168,44 +184,42 @@ public class SwingAnimScreen extends Screen {
 
    @Override
    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-      if (dragBezier == 1) {
-         mgr.bezierStartX = Mth.clamp((float)(event.x() - curveX) / curveSize, 0.0F, 1.0F);
-         mgr.bezierStartY = Mth.clamp((float)(event.y() - curveY) / curveSize, -0.3F, 1.3F);
+      if (this.dragBezier == 1) {
+         this.mgr.bezierStartX = Mth.clamp((float)(event.x() - this.curveX) / this.curveSize, 0.0F, 1.0F);
+         this.mgr.bezierStartY = Mth.clamp((float)(event.y() - this.curveY) / this.curveSize, -0.25F, 1.25F);
          return true;
       }
-      if (dragBezier == 2) {
-         mgr.bezierEndX = Mth.clamp((float)(event.x() - curveX) / curveSize, 0.0F, 1.0F);
-         mgr.bezierEndY = Mth.clamp((float)(event.y() - curveY) / curveSize, -0.3F, 1.3F);
+      if (this.dragBezier == 2) {
+         this.mgr.bezierEndX = Mth.clamp((float)(event.x() - this.curveX) / this.curveSize, 0.0F, 1.0F);
+         this.mgr.bezierEndY = Mth.clamp((float)(event.y() - this.curveY) / this.curveSize, -0.25F, 1.25F);
          return true;
       }
-      if (dragSlider >= 0) {
-         updateSlider(event.x(), this.panelX + 140, 264);
+      if (this.dragSlider >= 0) {
+         this.updateSlider(event.x());
          return true;
       }
       return super.mouseDragged(event, dx, dy);
    }
 
-   private void updateSlider(double mx, int sx, int sw) {
-      float t = Mth.clamp((float)(mx - sx) / sw, 0.0F, 1.0F);
-      float v = SLIDER_MIN[dragSlider] + t * (SLIDER_MAX[dragSlider] - SLIDER_MIN[dragSlider]);
-      setSliderVal(dragSlider, v);
+   private void updateSlider(double mx) {
+      float t = Mth.clamp((float)(mx - this.sliderX) / Math.max(1.0F, this.sliderW), 0.0F, 1.0F);
+      float v = SLIDER_MIN[this.dragSlider] + t * (SLIDER_MAX[this.dragSlider] - SLIDER_MIN[this.dragSlider]);
+      this.setSliderVal(this.dragSlider, v);
    }
 
    @Override
    public boolean mouseReleased(MouseButtonEvent event) {
-      if (dragBezier != 0 || dragSlider >= 0) {
-         new SwingPresetFile("autosave").save(mgr);
+      if (this.dragBezier != 0 || this.dragSlider >= 0) {
+         new SwingPresetFile("autosave").save(this.mgr);
       }
-      dragBezier = 0;
-      dragSlider = -1;
+      this.dragBezier = 0;
+      this.dragSlider = -1;
       return super.mouseReleased(event);
    }
 
    @Override
    public void onClose() {
-      new SwingPresetFile("autosave").save(mgr);
-      if (this.minecraft != null) {
-         this.minecraft.setScreen(this.parent);
-      }
+      new SwingPresetFile("autosave").save(this.mgr);
+      super.onClose();
    }
 }

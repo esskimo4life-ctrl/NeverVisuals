@@ -24,6 +24,8 @@ public class Watermark extends AbstractDraggable {
 
    private final List<Segment> segments = new ArrayList<>();
    private final List<Segment> details = new ArrayList<>();
+   private int cpuTickCounter = 0;
+   private long cachedCpuLoad = 0L;
 
    public Watermark() {
       super("Watermark", 10, 10, 140, 23, true);
@@ -36,8 +38,14 @@ public class Watermark extends AbstractDraggable {
       details.clear();
       var flags = mod.watermarkComponents;
       boolean icon = flags.isSelected("Icon");
-      if (icon || flags.isSelected("Client Name"))
+      boolean modern = ModernHudStyle.active();
+      if (modern) {
+         if (icon || flags.isSelected("Client Name")) {
+            segments.add(new Segment(UiIcons.NEVER_LOGO, "", ""));
+         }
+      } else if (icon || flags.isSelected("Client Name")) {
          segments.add(new Segment(icon ? UiIcons.NEVER_LOGO : null, flags.isSelected("Client Name") ? UiIcons.BRAND : "", ""));
+      }
       if (!ModernHudStyle.active() && flags.isSelected("Time"))
          details.add(new Segment(UiIcons.HUD_TIME, LocalTime.now().format(TIME_FMT), ""));
       if (flags.isSelected("Coords") && mc.player != null) {
@@ -71,15 +79,17 @@ public class Watermark extends AbstractDraggable {
          this.segments.add(new Segment(UiIcons.HUD_RAM, String.valueOf(usedMb), " MB"));
       }
       if (mod.watermarkComponents.isSelected("CPU")) {
-         double load = 0.0;
-         try {
-            var bean = ManagementFactory.getOperatingSystemMXBean();
-            if (bean instanceof com.sun.management.OperatingSystemMXBean sun) {
-               load = Math.max(0.0, sun.getProcessCpuLoad() * 100.0);
+         if (this.cpuTickCounter % 20 == 0) {
+            try {
+               var bean = ManagementFactory.getOperatingSystemMXBean();
+               if (bean instanceof com.sun.management.OperatingSystemMXBean sun) {
+                  this.cachedCpuLoad = Math.round(Math.max(0.0, sun.getProcessCpuLoad() * 100.0));
+               }
+            } catch (Throwable ignored) {
             }
-         } catch (Throwable ignored) {
          }
-         this.segments.add(new Segment(UiIcons.HUD_CPU, Math.round(load) + "%", ""));
+         this.cpuTickCounter++;
+         this.segments.add(new Segment(UiIcons.HUD_CPU, this.cachedCpuLoad + "%", ""));
       }
    }
 
@@ -104,6 +114,9 @@ public class Watermark extends AbstractDraggable {
    }
 
    private static float width(Segment item, FontRenderer font) {
+      if (ModernHudStyle.active() && item.icon == UiIcons.NEVER_LOGO && item.value.isEmpty() && item.unit.isEmpty()) {
+         return 19.0F;
+      }
       return 13 + (item.icon == null ? 0 : item.icon == UiIcons.NEVER_LOGO ? 17 : 12) + font.getStringWidth(item.value + item.unit);
    }
 
@@ -114,17 +127,36 @@ public class Watermark extends AbstractDraggable {
    }
 
    private void drawRow(Object matrix, List<Segment> row, FontRenderer font, float size, float y, boolean bg) {
-      float x = ModernHudStyle.active() ? getX() : getX() + (getWidth() - size) / 2;
-      boolean logo = ModernHudStyle.active() && !row.isEmpty() && row.getFirst().icon == UiIcons.NEVER_LOGO;
-      if (ModernHudStyle.active() && bg && size > 0) {
-         if (logo) HudStyleRenderer.drawPanel(matrix, x, y, 19, 19);
-         HudStyleRenderer.drawPanel(matrix, x + (logo ? 22 : 0), y, size - (logo ? 22 : 0), 19);
+      boolean modern = ModernHudStyle.active();
+      float x = modern ? getX() : getX() + (getWidth() - size) / 2;
+      boolean logoOnly = modern && !row.isEmpty() && row.getFirst().icon == UiIcons.NEVER_LOGO && row.getFirst().value.isEmpty();
+      if (modern && bg && size > 0) {
+         if (logoOnly) {
+            HudStyleRenderer.drawPanel(matrix, x, y, 19.0F, 19.0F);
+            float infoW = size - 23.0F;
+            if (infoW > 1.0F) {
+               HudStyleRenderer.drawPanel(matrix, x + 23.0F, y, infoW, 19.0F);
+            }
+         } else {
+            HudStyleRenderer.drawPanel(matrix, x, y, size, 19.0F);
+         }
       }
       int accent = HudStyleRenderer.getAccentColor();
       for (var item : row) {
          float w = width(item, font);
-         if (bg && !ModernHudStyle.active()) HudStyleRenderer.drawPanel(matrix, x, y, w, 19);
-         float tx = x + (logo && item.icon==UiIcons.NEVER_LOGO?3.5F:6.5F);
+         if (bg && !modern) HudStyleRenderer.drawPanel(matrix, x, y, w, 19);
+         if (logoOnly && item.icon == UiIcons.NEVER_LOGO && item.value.isEmpty()) {
+            float side = 12.0F;
+            float iconX = x + (19.0F - side) * 0.5F;
+            float iconY = y + (19.0F - side) * 0.5F;
+            HudStyleRenderer.drawIcon(matrix, item.icon, iconX, iconY, side, side, accent);
+            if (dev.nevervisuals.implement.features.modules.hud.ClickGuiEditor.isSantaHatEnabled()) {
+               dev.nevervisuals.implement.menu.styled.ClickGuiDecorRenderer.renderSantaHat(matrix, iconX, iconY, side);
+            }
+            x += w + 4.0F;
+            continue;
+         }
+         float tx = x + 6.5F;
          if (item.icon != null) {
             float side = item.icon == UiIcons.NEVER_LOGO ? 12 : 7;
             float iconY = y + (19 - side) / 2;
@@ -132,7 +164,7 @@ public class Watermark extends AbstractDraggable {
             if (item.icon == UiIcons.NEVER_LOGO && dev.nevervisuals.implement.features.modules.hud.ClickGuiEditor.isSantaHatEnabled()) {
                dev.nevervisuals.implement.menu.styled.ClickGuiDecorRenderer.renderSantaHat(matrix, tx, iconY, side);
             }
-            tx += side + (logo && item.icon==UiIcons.NEVER_LOGO?11:5);
+            tx += side + 5;
          }
          font.drawLeftInRow(matrix, item.value, tx, y, 19, item.value.equals(UiIcons.BRAND) ? accent : HudStyleRenderer.getTextColor());
          font.drawLeftInRow(matrix, item.unit, tx + font.getStringWidth(item.value), y, 19, HudStyleRenderer.getSubTextColor());

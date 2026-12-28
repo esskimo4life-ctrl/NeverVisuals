@@ -42,24 +42,24 @@ public final class UiPalette implements QuickImports {
       this.accent = ColorUtil.getClientColor();
       this.accent2 = this.accent;
 
-      this.windowBgTop = lerp(0xF20D0E12, this.accent, 0.05F);
+      this.windowBgTop = lerp(0xF0111218, this.accent, 0.045F);
       this.windowBgBot = this.windowBgTop;
-      this.windowOutline = lerp(0x20FFFFFF, withAlpha(this.accent, 0.42F), 0.55F);
+      this.windowOutline = lerp(0x22FFFFFF, withAlpha(this.accent, 0.44F), 0.50F);
       this.windowOutlineThickness = 0.9F;
       this.windowRound = 14.0F;
 
-      this.sidebarBg = lerp(0xF50A0B0F, this.accent, 0.04F);
-      this.divider = lerp(0x16FFFFFF, withAlpha(this.accent, 0.24F), 0.35F);
-      this.cardBg = lerp(0xE014151B, this.accent, 0.035F);
-      this.cardActiveBg = lerp(0xEC1A1B23, this.accent, 0.14F);
-      this.cardBorder = lerp(0x14FFFFFF, withAlpha(this.accent, 0.24F), 0.35F);
-      this.cardRound = 8.0F;
+      this.sidebarBg = lerp(0xF40C0D12, this.accent, 0.035F);
+      this.divider = lerp(0x1CFFFFFF, withAlpha(this.accent, 0.24F), 0.30F);
+      this.cardBg = lerp(0xD8181A22, this.accent, 0.03F);
+      this.cardActiveBg = lerp(0xE81F212B, this.accent, 0.13F);
+      this.cardBorder = lerp(0x1CFFFFFF, withAlpha(this.accent, 0.26F), 0.35F);
+      this.cardRound = 8.5F;
 
-      this.ctrlBg = lerp(0xE01B1C24, this.accent, 0.05F);
-      this.ctrlBorder = lerp(0x1FFFFFFF, withAlpha(this.accent, 0.35F), 0.45F);
+      this.ctrlBg = lerp(0xE01B1D26, this.accent, 0.045F);
+      this.ctrlBorder = lerp(0x22FFFFFF, withAlpha(this.accent, 0.36F), 0.42F);
       this.textPrimary = 0xFFF5F6FA;
-      this.textSecondary = 0xFFC5C7D2;
-      this.textMuted = 0xFF7D8090;
+      this.textSecondary = 0xFFC8CAD5;
+      this.textMuted = 0xFF818496;
    }
 
    public static int contrastText(int bgArgb) {

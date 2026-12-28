@@ -301,7 +301,7 @@ public final class BentoDockClickGui implements QuickImports {
       }
 
       FontRenderer verFont = Fonts.getSize(9, Fonts.Type.INTER_DEFAULT);
-      String ver = "1.1.31";
+      String ver = "1.1.32";
       verFont.drawLeftInRow(matrix, ver, sx + SIDEBAR_W - 10.0F - verFont.getStringWidth(ver), sy + 0.5F, BRAND_H, p.textMuted);
 
       rectangle.render(ShapeProperties.create(matrix, sx + 10.0F, sy + BRAND_H, SIDEBAR_W - 20.0F, 0.65F).color(p.divider).build());
@@ -595,7 +595,7 @@ public final class BentoDockClickGui implements QuickImports {
       int cols = 2;
       float gap = 6.0F;
       float cardW = (w - gap) / cols;
-      float headerH = 34.0F;
+      float headerH = 36.0F;
       float[] colY = new float[]{startY, startY};
 
       FontRenderer nameFont = Fonts.getSize(12, Fonts.Type.INTER_BOLD);

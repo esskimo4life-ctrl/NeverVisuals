@@ -1,8 +1,9 @@
 package dev.nevervisuals.base.util.render.world;
 
 import com.mojang.blaze3d.opengl.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import dev.nevervisuals.base.util.logger.LoggerUtil;
+import dev.nevervisuals.base.util.render.compat.RawFramebuffer;
 import dev.nevervisuals.base.util.render.compat.RawGlState;
 import dev.nevervisuals.base.util.render.shader.Shader;
 import dev.nevervisuals.implement.features.modules.world.WorldTheme;
@@ -47,11 +48,15 @@ public final class CustomSkyRenderer {
       WorldTheme mod = WorldTheme.getInstance();
       String type = mod.skyType.getSelected().toLowerCase(java.util.Locale.ROOT);
       try {
+         RenderTarget target = mc.getMainRenderTarget();
+         if (!RawFramebuffer.isUsable(target)) {
+            return false;
+         }
          Shader shader = SHADERS.computeIfAbsent(type, k -> new Shader("sky", "custom_sky_" + k));
          ensureQuad();
-         try (RawGlState ignored = RawGlState.capture()) {
-            float sw = mc.getWindow().getWidth();
-            float sh = mc.getWindow().getHeight();
+         try (RawGlState ignored = RawGlState.capture(); RawFramebuffer.Binding ignoredFb = RawFramebuffer.bind(target)) {
+            float sw = target.width;
+            float sh = target.height;
             Camera cam = mc.gameRenderer.getMainCamera();
             float yawRad = (float)Math.toRadians(-cam.yRot());
             float pitchRad = (float)Math.toRadians(cam.xRot());
