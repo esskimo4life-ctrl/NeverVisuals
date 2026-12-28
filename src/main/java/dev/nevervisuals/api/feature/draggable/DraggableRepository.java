@@ -45,7 +45,8 @@ public class DraggableRepository {
          new NowPlaying(),
          new CombatInfo(),
          new dev.nevervisuals.implement.features.draggables.CombatTimer(),
-         new dev.nevervisuals.implement.features.draggables.DynamicIsland()
+         new dev.nevervisuals.implement.features.draggables.DynamicIsland(),
+         new dev.nevervisuals.implement.features.draggables.HolyWorldEvents()
       );
    }
 

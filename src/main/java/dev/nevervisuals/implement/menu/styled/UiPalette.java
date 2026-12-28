@@ -42,24 +42,32 @@ public final class UiPalette implements QuickImports {
       this.accent = ColorUtil.getClientColor();
       this.accent2 = this.accent;
 
-      this.windowBgTop = 0xE9161217;
+      this.windowBgTop = lerp(0xF20D0E12, this.accent, 0.05F);
       this.windowBgBot = this.windowBgTop;
-      this.windowOutline = 0x0AFFFFFF;
-      this.windowOutlineThickness = 1.0F;
-      this.windowRound = 16.0F;
+      this.windowOutline = lerp(0x20FFFFFF, withAlpha(this.accent, 0.42F), 0.55F);
+      this.windowOutlineThickness = 0.9F;
+      this.windowRound = 14.0F;
 
-      this.sidebarBg = 0xC1161217;
-      this.divider = 0x16FFFFFF;
-      this.cardBg = 0x99100E12;
-      this.cardActiveBg = lerp(0xE51B161C, accent, 0.14F);
-      this.cardBorder = 0x08FFFFFF;
-      this.cardRound = 7.0F;
+      this.sidebarBg = lerp(0xF50A0B0F, this.accent, 0.04F);
+      this.divider = lerp(0x16FFFFFF, withAlpha(this.accent, 0.24F), 0.35F);
+      this.cardBg = lerp(0xE014151B, this.accent, 0.035F);
+      this.cardActiveBg = lerp(0xEC1A1B23, this.accent, 0.14F);
+      this.cardBorder = lerp(0x14FFFFFF, withAlpha(this.accent, 0.24F), 0.35F);
+      this.cardRound = 8.0F;
 
-      this.ctrlBg = 0xB42A232A;
-      this.ctrlBorder = 0x1FFFFFFF;
-      this.textPrimary = 0xFFFFFFFF;
-      this.textSecondary = 0xFFD5CDD2;
-      this.textMuted = 0xFFA79BA4;
+      this.ctrlBg = lerp(0xE01B1C24, this.accent, 0.05F);
+      this.ctrlBorder = lerp(0x1FFFFFFF, withAlpha(this.accent, 0.35F), 0.45F);
+      this.textPrimary = 0xFFF5F6FA;
+      this.textSecondary = 0xFFC5C7D2;
+      this.textMuted = 0xFF7D8090;
+   }
+
+   public static int contrastText(int bgArgb) {
+      int r = (bgArgb >> 16) & 0xFF;
+      int g = (bgArgb >> 8) & 0xFF;
+      int b = bgArgb & 0xFF;
+      double lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      return lum > 168.0 ? 0xFF101116 : 0xFFFFFFFF;
    }
 
    public static UiPalette current() {
@@ -85,13 +93,13 @@ public final class UiPalette implements QuickImports {
    }
 
    public void drawControl(Object matrix, float x, float y, float w, float h, float round, boolean highlighted) {
-      int fill = highlighted ? ColorUtil.overCol(this.ctrlBg, this.accent, 0.30F) : this.ctrlBg;
-      int border = highlighted ? ColorUtil.overCol(this.ctrlBorder, this.accent, 0.80F) : this.ctrlBorder;
+      int fill = highlighted ? lerp(this.ctrlBg, this.accent, 0.28F) : this.ctrlBg;
+      int border = highlighted ? lerp(this.ctrlBorder, withAlpha(this.accent, 0.85F), 0.78F) : this.ctrlBorder;
       rectangle.render(
          ShapeProperties.create(matrix, x, y, w, h)
             .round(round)
-            .thickness(0.75F)
-            .softness(0.4F)
+            .thickness(0.7F)
+            .softness(0.35F)
             .outlineColor(border)
             .color(fill)
             .build()
@@ -104,25 +112,28 @@ public final class UiPalette implements QuickImports {
 
    public void drawSwitchAnimated(Object matrix, float x, float y, float progress) {
       float p = Mth.clamp(progress, 0.0F, 1.0F);
-      float w = 28.0F;
-      float h = 16.0F;
-      float r = 8.0F;
-      int offTrack = 0x30FFFFFF;
+      float w = 24.0F;
+      float h = 13.5F;
+      float r = h * 0.5F;
+      int offTrack = 0x32FFFFFF;
       int track = lerp(offTrack, this.accent, p);
-      int offBorder = 0x44FFFFFF;
-      int onBorder = ColorUtil.overCol(this.accent, 0xFFFFFFFF, 0.30F);
+      int offBorder = 0x2EFFFFFF;
+      int onBorder = ColorUtil.overCol(this.accent, 0xFFFFFFFF, 0.25F);
       int border = lerp(offBorder, onBorder, p);
       rectangle.render(
-         ShapeProperties.create(matrix, x - 4.0F, y - 2.0F, w, h)
+         ShapeProperties.create(matrix, x, y, w, h)
             .round(r)
-            .thickness(0.75F)
+            .thickness(0.65F)
             .outlineColor(border)
             .color(track)
             .build()
       );
-      float knob = 12.0F;
-      float kx = (x - 4.0F + 2.0F) + (w - 4.0F - knob) * p;
-      rectangle.render(ShapeProperties.create(matrix, kx, y - 2.0F + 2.0F, knob, knob).round(knob * 0.5F).color(0xFFFFFFFF).build());
+      float knob = 9.5F;
+      float kx = x + 2.0F + (w - 4.0F - knob) * p;
+      float ky = y + (h - knob) * 0.5F;
+      int knobCol = p > 0.5F ? contrastText(this.accent) : 0xFFE5E7EE;
+      rectangle.render(ShapeProperties.create(matrix, kx, ky + 0.5F, knob, knob).round(knob * 0.5F).color(0x30000000).build());
+      rectangle.render(ShapeProperties.create(matrix, kx, ky, knob, knob).round(knob * 0.5F).color(knobCol).build());
    }
 
    public static void drawIcon(Object matrix, Identifier tex, float x, float y, float w, float h, int color) {

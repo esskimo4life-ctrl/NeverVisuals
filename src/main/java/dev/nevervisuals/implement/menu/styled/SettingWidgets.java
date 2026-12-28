@@ -109,19 +109,43 @@ public final class SettingWidgets implements QuickImports {
       this.hitAreas.clear();
    }
 
-   public float measureSettingsHeight(List<Setting> settings) {
+   public float measureSettingsHeight(List<Setting> settings, float w) {
       float total = 0.0F;
+      int vis = 0;
       for (Setting s : settings) {
          if (s != null && s.isVisible()) {
-            total += this.measureSettingHeight(s);
+            total += this.measureSettingHeight(s, w);
+            vis++;
          }
+      }
+      if (vis > 1) {
+         total += (vis - 1) * 1.0F;
       }
       return total;
    }
 
-   private float measureSettingHeight(Setting s) {
+   public float measureSettingsHeight(List<Setting> settings) {
+      return this.measureSettingsHeight(settings, 190.0F);
+   }
+
+   private boolean canInlineSelect(SelectSetting sel, float w) {
+      List<String> raw = sel.getList();
+      if (raw == null || raw.size() < 2 || raw.size() > 3) {
+         return false;
+      }
+      List<String> loc = sel.getListLocalized();
+      FontRenderer sf = Fonts.getSize(10, Fonts.Type.INTER_BOLD);
+      float total = 4.0F;
+      for (int i = 0; i < raw.size(); i++) {
+         String label = loc != null && i < loc.size() ? loc.get(i) : raw.get(i);
+         total += sf.getStringWidth(label) + 12.0F;
+      }
+      return total <= Math.max(76.0F, w * 0.62F);
+   }
+
+   private float measureSettingHeight(Setting s, float w) {
       if (s instanceof BooleanSetting || s instanceof BindSetting || s instanceof ButtonSetting) {
-         return 17.0F;
+         return 18.0F;
       }
       if (s instanceof ValueSetting) {
          return 22.0F;
@@ -130,6 +154,9 @@ public final class SettingWidgets implements QuickImports {
          return 26.0F;
       }
       if (s instanceof SelectSetting sel) {
+         if (this.canInlineSelect(sel, w)) {
+            return 18.0F;
+         }
          float h = 18.0F;
          if (this.expandedDropdowns.contains(sel) && sel.getList() != null) {
             int count = sel.getList().size();
@@ -154,11 +181,11 @@ public final class SettingWidgets implements QuickImports {
       if (s instanceof GroupSetting gs) {
          float h = 18.0F;
          if (this.expandedGroups.contains(gs)) {
-            h += this.measureSettingsHeight(gs.getSubSettings()) + 3.0F;
+            h += this.measureSettingsHeight(gs.getSubSettings(), w - 6.0F) + 3.0F;
          }
          return h;
       }
-      return 17.0F;
+      return 18.0F;
    }
 
    public float renderSettings(
@@ -168,9 +195,15 @@ public final class SettingWidgets implements QuickImports {
       this.animDt = this.lastAnimNanos == 0L ? 0.016F : Math.clamp((now - this.lastAnimNanos) * 1.0E-9F, 0.001F, 0.05F);
       this.lastAnimNanos = now;
       float curY = y;
+      int rendered = 0;
       for (Setting s : settings) {
          if (s != null && s.isVisible()) {
+            if (rendered > 0) {
+               rectangle.render(ShapeProperties.create(matrix, x, curY, w, 0.55F).color(p.divider).build());
+               curY += 1.0F;
+            }
             curY += this.renderSetting(matrix, s, x, curY, w, p, mouseX, mouseY);
+            rendered++;
          }
       }
       return curY - y;
@@ -186,8 +219,8 @@ public final class SettingWidgets implements QuickImports {
       if (s instanceof BooleanSetting bs) {
          labelFont.drawStringWithScroll(matrix, name, x, y + 4.5F, Math.max(20.0F, w - 30.0F), p.textSecondary);
          float tProg = this.anims.get("bool:" + System.identityHashCode(bs), bs.isValue() ? 1.0F : 0.0F, 18.0F);
-         p.drawSwitchAnimated(matrix, x + w - 24.0F, y + 3.0F, tProg);
-         this.hitAreas.add(new HitArea(x, y, w, 17.0F, ACT_BOOL, bs, null));
+         p.drawSwitchAnimated(matrix, x + w - 24.0F, y + 2.25F, tProg);
+         this.hitAreas.add(new HitArea(x, y, w, 18.0F, ACT_BOOL, bs, null));
          return 18.0F;
       }
 
@@ -203,28 +236,76 @@ public final class SettingWidgets implements QuickImports {
          labelFont.drawStringWithScroll(matrix, name, x, y + 2.5F, Math.max(20.0F, w - valW - 8.0F), p.textSecondary);
          smallFont.drawString(matrix, valStr, x + w - valW, y + 3.0F, p.textPrimary);
 
-         float trackY = y + 14.0F;
-         float trackH = 4.0F;
+         float trackY = y + 14.5F;
+         float trackH = 3.0F;
          float ratio = vs.getMax() > vs.getMin() ? Math.max(0.0F, Math.min(1.0F, (vs.getValue() - vs.getMin()) / (vs.getMax() - vs.getMin()))) : 0.0F;
-         rectangle.render(ShapeProperties.create(matrix, x, trackY, w, trackH).round(trackH * 0.5F).color(p.ctrlBg).build());
+         rectangle.render(ShapeProperties.create(matrix, x, trackY, w, trackH).round(trackH * 0.5F).color(0x2EFFFFFF).build());
          float fillW = Math.max(trackH, w * ratio);
-         int fillLeft = p.accent;
-         int fillRight = p.accent2;
          rectangle.render(
             ShapeProperties.create(matrix, x, trackY, fillW, trackH)
                .round(trackH * 0.5F)
-               .color(fillLeft, fillLeft, fillRight, fillRight)
+               .color(p.accent)
                .build()
          );
          float knobS = 7.0F;
          float knobX = x + Math.max(0.0F, Math.min(w - knobS, w * ratio - knobS * 0.5F));
          float knobY = trackY + trackH * 0.5F - knobS * 0.5F;
-         rectangle.render(ShapeProperties.create(matrix, knobX, knobY, knobS, knobS).round(knobS * 0.5F).color(0xFFFFFFFF).build());
+         rectangle.render(
+            ShapeProperties.create(matrix, knobX, knobY, knobS, knobS)
+               .round(knobS * 0.5F)
+               .thickness(1.25F)
+               .outlineColor(p.accent)
+               .color(UiPalette.contrastText(p.accent))
+               .build()
+         );
          this.hitAreas.add(new HitArea(x - 2.0F, y + 8.0F, w + 4.0F, 14.0F, ACT_SLIDER, vs, new float[]{x, w}));
          return 22.0F;
       }
 
       if (s instanceof SelectSetting sel) {
+         List<String> raw = sel.getList();
+         List<String> loc = sel.getListLocalized();
+         if (this.canInlineSelect(sel, w)) {
+            FontRenderer segFont = Fonts.getSize(10, Fonts.Type.INTER_BOLD);
+            float[] segWs = new float[raw.size()];
+            float totalW = 4.0F;
+            for (int i = 0; i < raw.size(); i++) {
+               String label = loc != null && i < loc.size() ? loc.get(i) : raw.get(i);
+               segWs[i] = segFont.getStringWidth(label) + 12.0F;
+               totalW += segWs[i];
+            }
+            float boxX = x + w - totalW;
+            float boxY = y + 2.0F;
+            float boxH = 14.0F;
+            labelFont.drawStringWithScroll(matrix, name, x, y + 4.5F, Math.max(20.0F, boxX - x - 6.0F), p.textSecondary);
+            rectangle.render(
+               ShapeProperties.create(matrix, boxX, boxY, totalW, boxH)
+                  .round(7.0F)
+                  .thickness(0.6F)
+                  .outlineColor(p.ctrlBorder)
+                  .color(p.ctrlBg)
+                  .build()
+            );
+            float sx = boxX + 2.0F;
+            for (int i = 0; i < raw.size(); i++) {
+               String opt = raw.get(i);
+               String label = loc != null && i < loc.size() ? loc.get(i) : opt;
+               boolean active = opt.equals(sel.getSelected());
+               if (active) {
+                  rectangle.render(
+                     ShapeProperties.create(matrix, sx, boxY + 1.5F, segWs[i], boxH - 3.0F)
+                        .round(5.5F)
+                        .color(p.accent)
+                        .build()
+                  );
+               }
+               segFont.drawCenteredInRow(matrix, label, sx, boxY + 1.5F, segWs[i], boxH - 3.0F, active ? UiPalette.contrastText(p.accent) : p.textSecondary);
+               this.hitAreas.add(new HitArea(sx, boxY, segWs[i], boxH, ACT_SELECT_OPT, sel, opt));
+               sx += segWs[i];
+            }
+            return 18.0F;
+         }
+
          String selText = sel.getSelectedLocalized() != null ? sel.getSelectedLocalized() : "";
          float pillW = Math.min(w * 0.56F, Math.max(40.0F, smallFont.getStringWidth(selText) + 14.0F));
          float pillX = x + w - pillW;
@@ -236,9 +317,7 @@ public final class SettingWidgets implements QuickImports {
          this.hitAreas.add(new HitArea(pillX, y + 1.0F, pillW, 15.0F, ACT_SELECT_TOGGLE, sel, null));
 
          float used = 18.0F;
-         if (open && sel.getList() != null) {
-            List<String> raw = sel.getList();
-            List<String> loc = sel.getListLocalized();
+         if (open && raw != null) {
             if (!raw.isEmpty()) {
                int columns = Math.min(3, raw.size());
                float step = (w + 3.0F) / columns;
@@ -248,8 +327,12 @@ public final class SettingWidgets implements QuickImports {
                   float left = x + i % columns * step;
                   float top = y + 18.0F + i / columns * 18.0F;
                   boolean active = option.equals(sel.getSelected());
-                  p.drawControl(matrix, left, top, step - 3, 15, 4, active);
-                  smallFont.drawStringWithScroll(matrix, label, left + 5, top + 4, step - 13, active ? p.textPrimary : p.textSecondary);
+                  if (active) {
+                     rectangle.render(ShapeProperties.create(matrix, left, top, step - 3, 15).round(5).color(p.accent).build());
+                  } else {
+                     p.drawControl(matrix, left, top, step - 3, 15, 5, false);
+                  }
+                  smallFont.drawStringWithScroll(matrix, label, left + 5, top + 4, step - 13, active ? UiPalette.contrastText(p.accent) : p.textSecondary);
                   this.hitAreas.add(new HitArea(left, top, step - 3, 15, ACT_SELECT_OPT, sel, option));
                }
                return used + ((raw.size() + 2) / 3) * 18.0F + 3.0F;
@@ -262,15 +345,14 @@ public final class SettingWidgets implements QuickImports {
                boolean selected = rawOpt.equals(sel.getSelected());
                float rowY = optY + 1.0F + i * 13.0F;
                if (selected) {
-                  int selFill = ColorUtil.multAlpha(p.accent, 0.25F);
                   rectangle.render(
                      ShapeProperties.create(matrix, x + 6.0F, rowY, w - 8.0F, 12.0F)
                         .round(5.0F)
-                        .color(selFill)
+                        .color(p.accent)
                         .build()
                   );
                }
-               int rowCol = selected ? p.accent : p.textSecondary;
+               int rowCol = selected ? UiPalette.contrastText(p.accent) : p.textSecondary;
                smallFont.drawStringWithScroll(matrix, dispOpt, x + 10.0F, rowY + 3.0F, w - 16.0F, rowCol);
                this.hitAreas.add(new HitArea(x + 6.0F, rowY, w - 8.0F, 12.5F, ACT_SELECT_OPT, sel, rawOpt));
             }

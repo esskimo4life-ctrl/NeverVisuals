@@ -185,6 +185,7 @@ public class ModuleRepository {
          new dev.nevervisuals.implement.features.modules.hud.CombatTimer(),
          new CoolDowns(),
          new dev.nevervisuals.implement.features.modules.hud.DynamicIsland(),
+         new dev.nevervisuals.implement.features.modules.hud.HolyWorldEvents(),
          new HotBar(),
          new Inventory(),
          new dev.nevervisuals.implement.features.modules.hud.ItemCooldowns(),

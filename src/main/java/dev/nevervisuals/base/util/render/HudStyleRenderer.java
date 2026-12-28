@@ -13,6 +13,7 @@ import dev.nevervisuals.base.util.render.compat.GuiMatrixCompat;
 import dev.nevervisuals.base.util.render.compat.GuiTextureRenderer;
 import dev.nevervisuals.implement.features.modules.client.Theme;
 import dev.nevervisuals.implement.menu.styled.UiIcons;
+import dev.nevervisuals.implement.menu.styled.UiPalette;
 
 /**
  * Centralized renderer for NeverVisuals HUD draggables.
@@ -58,8 +59,11 @@ public final class HudStyleRenderer implements QuickImports {
          return;
       }
       float radius = Math.min(5.5F, Math.min(width, height) * 0.32F);
+      int accent = getAccentColor();
+      int bg = UiPalette.lerp(0xC4101016, accent, 0.06F);
+      int border = UiPalette.withAlpha(accent, 0.28F);
       rectangle.render(ShapeProperties.create(matrix, x, y, width, height)
-         .round(radius).softness(0.45F).color(0xBD110F13).build());
+         .round(radius).thickness(0.65F).outlineColor(border).softness(0.45F).color(bg).build());
    }
 
    /**

@@ -71,7 +71,7 @@ public class HotBar extends AbstractDraggable {
       long t0 = HudProfiler.nano();
       float panelRound = HudStyleRenderer.getDefaultRound();
       float slotRound = modern ? 5.0F : 6.0F;
-      int selAcc = modern ? ModernHudStyle.getAccentColor() : 0xFFEFD2DE;
+      int selAcc = HudStyleRenderer.getAccentColor();
       HudStyleRenderer.drawPanel(matrix, this.getX() - 0.5F, this.getY() - 0.5F, this.getWidth() + 1, 23.0F, panelRound);
       if (modern) {
          for (int i = 0; i < 9; i++) {

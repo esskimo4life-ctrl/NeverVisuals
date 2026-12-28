@@ -6,6 +6,7 @@ import dev.nevervisuals.api.system.shape.ShapeProperties;
 import dev.nevervisuals.base.QuickImports;
 import dev.nevervisuals.base.util.color.ColorUtil;
 import dev.nevervisuals.implement.features.modules.hud.Watermark;
+import dev.nevervisuals.implement.menu.styled.UiPalette;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -52,15 +53,18 @@ public final class ModernHudStyle implements QuickImports {
    }
 
    public static int getSeparatorColor() {
-      return isDark() ? 0xFF2A2A38 : 0xFF555566;
+      int base = isDark() ? 0xFF2A2A38 : 0xFF555566;
+      return UiPalette.lerp(base, getAccentColor(), 0.25F);
    }
 
    public static int getSlotBgColor() {
-      return isDark() ? 0xCC14141C : 0xCCE4E8F0;
+      int base = isDark() ? 0xCC13141C : 0xCCE6EAF2;
+      return UiPalette.lerp(base, getAccentColor(), 0.08F);
    }
 
    public static int getBarTrackColor() {
-      return isDark() ? 0x881E1E28 : 0x88D5D9E2;
+      int base = isDark() ? 0x881E1F2A : 0x88D5D9E4;
+      return UiPalette.lerp(base, getAccentColor(), 0.10F);
    }
 
    public static float getDefaultRound() {
@@ -74,16 +78,21 @@ public final class ModernHudStyle implements QuickImports {
       boolean dark = isDark();
       boolean neo = isNeoGlass();
       boolean blur = isBlurEnabled();
+      int accent = getAccentColor();
       float r = Math.min(round > 0.0F ? round : getDefaultRound(), Math.min(width, height) * 0.45F);
 
       int bg;
       int border;
       if (dark) {
-         bg = neo ? (blur ? 0xB80A0A10 : 0xDC0B0B11) : (blur ? 0xC60A0A0E : 0xE60A0A0E);
-         border = neo ? 0x40FFFFFF : 0x261E1E28;
+         int baseBg = neo ? (blur ? 0xBE0B0C12 : 0xE20C0D14) : (blur ? 0xCC0A0B10 : 0xEA0B0C11);
+         bg = UiPalette.lerp(baseBg, accent, neo ? 0.11F : 0.08F);
+         int baseBorder = neo ? 0x36FFFFFF : 0x24FFFFFF;
+         border = UiPalette.lerp(baseBorder, UiPalette.withAlpha(accent, neo ? 0.56F : 0.40F), 0.70F);
       } else {
-         bg = neo ? (blur ? 0xCCFFFFFF : 0xE6F6F7FB) : (blur ? 0xDCFFFFFF : 0xEEFFFFFF);
-         border = neo ? 0x35000000 : 0x24000000;
+         int baseBg = neo ? (blur ? 0xCCF4F5FA : 0xE8F6F7FB) : (blur ? 0xDCEFF1F6 : 0xEEF4F5FA);
+         bg = UiPalette.lerp(baseBg, accent, 0.07F);
+         int baseBorder = neo ? 0x2C000000 : 0x20000000;
+         border = UiPalette.lerp(baseBorder, UiPalette.withAlpha(accent, 0.45F), 0.45F);
       }
 
       if (neo) {
@@ -108,12 +117,13 @@ public final class ModernHudStyle implements QuickImports {
       );
 
       if (neo) {
-         // Subtle top glass specular highlight
+         // Subtle top glass specular highlight tinted with theme accent
          float hiW = Math.max(4.0F, width - r * 1.4F);
+         int hiCol = dark ? UiPalette.lerp(0x32FFFFFF, UiPalette.withAlpha(accent, 0.55F), 0.35F) : 0x66FFFFFF;
          rectangle.render(
             ShapeProperties.create(matrix, x + r * 0.7F, y + 0.8F, hiW, 0.7F)
                .round(0.35F)
-               .color(dark ? 0x24FFFFFF : 0x55FFFFFF)
+               .color(hiCol)
                .build()
          );
       }
@@ -151,7 +161,7 @@ public final class ModernHudStyle implements QuickImports {
       // Crisp separator under header
       rectangle.render(
          ShapeProperties.create(matrix, x + 6.0F, y + 18.0F, Math.max(1.0F, width - 12.0F), 0.65F)
-            .color(isDark() ? 0x28FFFFFF : 0x22000000)
+            .color(UiPalette.lerp(isDark() ? 0x24FFFFFF : 0x20000000, UiPalette.withAlpha(accent, 0.35F), 0.45F))
             .build()
       );
    }

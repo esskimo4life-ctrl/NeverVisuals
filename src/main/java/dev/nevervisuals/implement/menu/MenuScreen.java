@@ -66,6 +66,11 @@ public class MenuScreen extends Screen implements QuickImports {
       this.clickGui.resetPosition();
    }
 
+   public void openHolyWorldTab() {
+      this.clickGui.openHolyWorldTab();
+      this.openGui();
+   }
+
    public void openGui() {
       this.clickGui.onOpen();
       this.animation.setDirection(Direction.FORWARDS);
