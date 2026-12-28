@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Ported LexoraVisuals Custom Swords module (overrides sword item model via DataComponents.ITEM_MODEL).
+ * Custom Swords module (overrides sword item model via DataComponents.ITEM_MODEL).
  */
 public class CustomSwords extends Module {
    private static final Map<String, Identifier> ID_CACHE = new ConcurrentHashMap<>();
@@ -59,7 +59,7 @@ public class CustomSwords extends Module {
       if (slug == null || slug.isEmpty()) {
          return stack;
       }
-      Identifier id = ID_CACHE.computeIfAbsent(slug, s -> Identifier.fromNamespaceAndPath("lexoraswords", s));
+      Identifier id = ID_CACHE.computeIfAbsent(slug, s -> Identifier.fromNamespaceAndPath("customswords", s));
       ItemStack copy = stack.copy();
       copy.set(DataComponents.ITEM_MODEL, id);
       return copy;

@@ -30,30 +30,30 @@ public class CrossHair extends Module {
    public long lastHitTimeMs = 0L;
    public boolean lastHitCrit = false;
    private final SelectSetting styleSetting = new SelectSetting("setting.crosshair.style.name", "setting.crosshair.style.desc")
-      .value("Never 2", "Never 3", "Cross", "Blob", "Ring", "Lexora Classic", "T-Shape", "Dot", "Custom Pixel")
+      .value("Never 2", "Never 3", "Cross", "Blob", "Ring", "Classic", "T-Shape", "Dot", "Custom Pixel")
       .selected("Never 2");
-   public final BooleanSetting lexoraOutline = new BooleanSetting("setting.crosshair.lexoutline.name", "setting.crosshair.lexoutline.desc")
+   public final BooleanSetting extOutline = new BooleanSetting("setting.crosshair.extoutline.name", "setting.crosshair.extoutline.desc")
       .setValue(true)
-      .visible(() -> isLexoraStyle());
-   public final BooleanSetting lexoraDynamicGap = new BooleanSetting("setting.crosshair.lexdyngap.name", "setting.crosshair.lexdyngap.desc")
+      .visible(() -> isExtendedStyle());
+   public final BooleanSetting extDynamicGap = new BooleanSetting("setting.crosshair.extdyngap.name", "setting.crosshair.extdyngap.desc")
       .setValue(true)
-      .visible(() -> isLexoraStyle());
-   public final BooleanSetting lexoraHighlightTarget = new BooleanSetting("setting.crosshair.lextarget.name", "setting.crosshair.lextarget.desc")
+      .visible(() -> isExtendedStyle());
+   public final BooleanSetting extHighlightTarget = new BooleanSetting("setting.crosshair.exttarget.name", "setting.crosshair.exttarget.desc")
       .setValue(true)
-      .visible(() -> isLexoraStyle());
-   public final BooleanSetting lexoraCenterDot = new BooleanSetting("setting.crosshair.lexdot.name", "setting.crosshair.lexdot.desc")
+      .visible(() -> isExtendedStyle());
+   public final BooleanSetting extCenterDot = new BooleanSetting("setting.crosshair.extdot.name", "setting.crosshair.extdot.desc")
       .setValue(false)
-      .visible(() -> isLexoraStyle());
-   public final ValueSetting lexoraGap = new ValueSetting("setting.crosshair.lexgap.name", "setting.crosshair.lexgap.desc")
+      .visible(() -> isExtendedStyle());
+   public final ValueSetting extGap = new ValueSetting("setting.crosshair.extgap.name", "setting.crosshair.extgap.desc")
       .setValue(2.5F).range(0.0F, 12.0F)
-      .visible(() -> isLexoraStyle());
-   public final ValueSetting lexoraLength = new ValueSetting("setting.crosshair.lexlength.name", "setting.crosshair.lexlength.desc")
+      .visible(() -> isExtendedStyle());
+   public final ValueSetting extLength = new ValueSetting("setting.crosshair.extlength.name", "setting.crosshair.extlength.desc")
       .setValue(4.0F).range(1.0F, 16.0F)
-      .visible(() -> isLexoraStyle());
-   public final ValueSetting lexoraThickness = new ValueSetting("setting.crosshair.lexthick.name", "setting.crosshair.lexthick.desc")
+      .visible(() -> isExtendedStyle());
+   public final ValueSetting extThickness = new ValueSetting("setting.crosshair.extthick.name", "setting.crosshair.extthick.desc")
       .setValue(1.2F).range(0.5F, 5.0F)
-      .visible(() -> isLexoraStyle());
-   public final ValueSetting lexoraPixelSize = new ValueSetting("setting.crosshair.lexpx.name", "setting.crosshair.lexpx.desc")
+      .visible(() -> isExtendedStyle());
+   public final ValueSetting extPixelSize = new ValueSetting("setting.crosshair.extpx.name", "setting.crosshair.extpx.desc")
       .setValue(1.0F).range(0.5F, 3.0F)
       .visible(() -> this.styleSetting.isSelected("Custom Pixel"));
    public final dev.nevervisuals.api.feature.module.setting.implement.ButtonSetting openCustomEditor =
@@ -65,9 +65,9 @@ public class CrossHair extends Module {
          })
          .visible(() -> this.styleSetting.isSelected("Custom Pixel"));
 
-   public boolean isLexoraStyle() {
+   public boolean isExtendedStyle() {
       String s = this.styleSetting.getSelected();
-      return "Lexora Classic".equals(s) || "T-Shape".equals(s) || "Dot".equals(s) || "Custom Pixel".equals(s);
+      return "Classic".equals(s) || "T-Shape".equals(s) || "Dot".equals(s) || "Custom Pixel".equals(s);
    }
    private final SelectSetting animationTypeSetting = new SelectSetting("setting.crosshair.animationtype.name", "setting.crosshair.animationtype.desc")
       .value("Ease Out", "Spring", "Decelerate", "Fast", "Smooth", "Balanced", "Elastic", "Bounce")
@@ -265,14 +265,14 @@ public class CrossHair extends Module {
          blobMultipliersGroup,
          blobSpeedsGroup,
          fillGroup,
-         this.lexoraOutline,
-         this.lexoraDynamicGap,
-         this.lexoraHighlightTarget,
-         this.lexoraCenterDot,
-         this.lexoraGap,
-         this.lexoraLength,
-         this.lexoraThickness,
-         this.lexoraPixelSize,
+         this.extOutline,
+         this.extDynamicGap,
+         this.extHighlightTarget,
+         this.extCenterDot,
+         this.extGap,
+         this.extLength,
+         this.extThickness,
+         this.extPixelSize,
          this.openCustomEditor
       );
    }

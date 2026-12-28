@@ -26,7 +26,7 @@ public final class HudStyleRenderer implements QuickImports {
    }
 
    public static int getAccentColor() {
-      return LexoraHudStyle.active() ? LexoraHudStyle.getAccentColor() : ColorUtil.getClientColor();
+      return ModernHudStyle.active() ? ModernHudStyle.getAccentColor() : ColorUtil.getClientColor();
    }
 
    public static int getAccentColorSecondary() {
@@ -34,11 +34,11 @@ public final class HudStyleRenderer implements QuickImports {
    }
 
    public static int getTextColor() {
-      return LexoraHudStyle.active() ? LexoraHudStyle.getTextColor() : 0xFFF5F7FB;
+      return ModernHudStyle.active() ? ModernHudStyle.getTextColor() : 0xFFF5F7FB;
    }
 
    public static int getSubTextColor() {
-      return LexoraHudStyle.active() ? LexoraHudStyle.getSubTextColor() : 0xFFB4BED2;
+      return ModernHudStyle.active() ? ModernHudStyle.getSubTextColor() : 0xFFB4BED2;
    }
 
    public static void drawPanel(Object matrix, float x, float y, float width, float height) {
@@ -53,8 +53,8 @@ public final class HudStyleRenderer implements QuickImports {
       if (width <= 0.5F || height <= 0.5F) {
          return;
       }
-      if (LexoraHudStyle.active()) {
-         LexoraHudStyle.drawPanel(matrix, x, y, width, height, round != null && round.length > 0 ? round[0] : LexoraHudStyle.getDefaultRound());
+      if (ModernHudStyle.active()) {
+         ModernHudStyle.drawPanel(matrix, x, y, width, height, round != null && round.length > 0 ? round[0] : ModernHudStyle.getDefaultRound());
          return;
       }
       float radius = Math.min(5.5F, Math.min(width, height) * 0.32F);
@@ -201,8 +201,8 @@ public final class HudStyleRenderer implements QuickImports {
 
    public static void drawList(Object matrix, float x, float y, float width, float height, String title, Identifier icon) {
       var font = Fonts.getSize(14, Fonts.Type.INTER_DEFAULT);
-      if (LexoraHudStyle.active()) {
-         LexoraHudStyle.drawList(matrix, x, y, width, height, title, icon);
+      if (ModernHudStyle.active()) {
+         ModernHudStyle.drawList(matrix, x, y, width, height, title, icon);
          return;
       }
       float titleWidth = font.getStringWidth(title) + 24;

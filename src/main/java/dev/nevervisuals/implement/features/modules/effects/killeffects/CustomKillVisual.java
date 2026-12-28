@@ -477,7 +477,7 @@ final class CustomKillVisual {
          return;
       }
       double durationSec = this.mode.durationNanos * 1.0E-9;
-      if (LexoraKillVisual.render(mode, ctx, ox, floor, oz, t, sec, this.primaryRgb, this.primaryShards)) {
+      if (ExtraKillVisual.render(mode, ctx, ox, floor, oz, t, sec, this.primaryRgb, this.primaryShards)) {
          return;
       }
       if (mode == KillEffectMode.GRAVE) {

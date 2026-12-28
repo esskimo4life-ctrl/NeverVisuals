@@ -15,21 +15,21 @@ import dev.nevervisuals.base.util.other.Instance;
 public class Watermark extends Module {
    private static Watermark current;
    public final SelectSetting layout = new SelectSetting("Режим HUD", "Стиль и оформление HUD виджетов")
-      .value("Never", "Lexora")
-      .selected("Lexora");
-   public final SelectSetting lexoraHudStyle = new SelectSetting("setting.watermark.lexorastyle.name", "setting.watermark.lexorastyle.desc")
+      .value("Never", "Modern")
+      .selected("Modern");
+   public final SelectSetting modernHudStyle = new SelectSetting("setting.watermark.modernstyle.name", "setting.watermark.modernstyle.desc")
       .value("Classic", "Neo-Glass")
       .selected("Neo-Glass")
-      .visible(() -> this.layout.isSelected("Lexora"));
-   public final BooleanSetting lexoraHudBlur = new BooleanSetting("setting.watermark.lexorablur.name", "setting.watermark.lexorablur.desc")
+      .visible(() -> this.layout.isSelected("Modern"));
+   public final BooleanSetting modernHudBlur = new BooleanSetting("setting.watermark.modernblur.name", "setting.watermark.modernblur.desc")
       .setValue(true)
-      .visible(() -> this.layout.isSelected("Lexora"));
-   public final BooleanSetting lexoraDarkTheme = new BooleanSetting("setting.watermark.lexoradark.name", "setting.watermark.lexoradark.desc")
+      .visible(() -> this.layout.isSelected("Modern"));
+   public final BooleanSetting modernDarkTheme = new BooleanSetting("setting.watermark.moderndark.name", "setting.watermark.moderndark.desc")
       .setValue(true)
-      .visible(() -> this.layout.isSelected("Lexora"));
+      .visible(() -> this.layout.isSelected("Modern"));
 
-   public static boolean isLexoraHud() {
-      return current != null && current.layout.isSelected("Lexora");
+   public static boolean isModernHud() {
+      return current != null && current.layout.isSelected("Modern");
    }
 
    public final BooleanSetting showBackground = new BooleanSetting("setting.watermark.showbackground.name", "setting.watermark.showbackground.desc")
@@ -61,8 +61,8 @@ public class Watermark extends Module {
          .settings(this.showBackground);
       current = this;
       var preset = new dev.nevervisuals.api.feature.module.setting.implement.ButtonSetting(
-         "Включить Lexora HUD", "Переключает на стиль Lexora и включает все основные виджеты").onClick(() -> {
-            layout.setSelected("Lexora");
+         "Включить Modern HUD", "Переключает на стиль Modern и включает все основные виджеты").onClick(() -> {
+            layout.setSelected("Modern");
             useDefaultHud();
             var provider = dev.nevervisuals.api.feature.module.ModuleProvider.getInstance();
             for (String key : List.of("Watermark", "Potions", "Keybinds", "CoolDowns", "Notifications", "Inventory",
@@ -71,7 +71,7 @@ public class Watermark extends Module {
                if (module != null) module.setState(true);
             }
          });
-      this.setup(layout, lexoraHudStyle, lexoraHudBlur, lexoraDarkTheme, preset, appearanceGroup, this.clientInfo, this.systemInfo, this.draggableScale);
+      this.setup(layout, modernHudStyle, modernHudBlur, modernDarkTheme, preset, appearanceGroup, this.clientInfo, this.systemInfo, this.draggableScale);
    }
 
    @Generated

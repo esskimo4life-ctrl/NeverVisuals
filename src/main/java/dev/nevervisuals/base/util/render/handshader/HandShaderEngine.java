@@ -13,7 +13,7 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
 /**
- * GLES 3.2 / MobileGlues safe Hand Shaders engine ported from LexoraVisuals.
+ * GLES 3.2 / MobileGlues safe Hand Shaders engine.
  * Captures screen before/after renderItemInHand, computes pixel diff mask, and composites procedural shaders.
  */
 public final class HandShaderEngine {

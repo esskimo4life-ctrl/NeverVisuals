@@ -23,7 +23,7 @@ public class WorldTheme extends Module {
    public final BooleanSetting lighting = new BooleanSetting("setting.worldtheme.lighting.name", "setting.worldtheme.lighting.desc").setValue(true);
    public final BooleanSetting sky = new BooleanSetting("setting.worldtheme.sky.name", "setting.worldtheme.sky.desc").setValue(true);
 
-   // Lexora World Customizer controls
+   // World Customizer controls
    public final BooleanSetting customSky = new BooleanSetting("setting.worldtheme.customsky.name", "setting.worldtheme.customsky.desc").setValue(false);
    public final SelectSetting skyType = new SelectSetting("setting.worldtheme.skytype.name", "setting.worldtheme.skytype.desc")
       .value("Standard", "Water", "Caustic", "Thunder", "Pulsar")

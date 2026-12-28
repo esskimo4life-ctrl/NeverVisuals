@@ -58,21 +58,21 @@ public class TargetRender extends Module implements ITargetRenderModule {
       .visible(() -> this.colorMode.isSelected("Custom"));
    private final SelectSetting targetRenderType = new SelectSetting("setting.targetrender.rendertype.name", "setting.targetrender.rendertype.desc")
       .value("Legacy", "Square", "Circle", "Ghosts", "Crystals", "Souls", "Glass Trails", "Chevrons", "Birds", "Cards", "Chains", "Lightning", "GhostV3", "Dots", "Discharge",
-         "Lexora Spirits", "Lexora Rhombus", "Lexora Round Rhombus", "Lexora Skull")
+         "Spirits", "Rhombus", "Round Rhombus", "Skull")
       .selected("Legacy");
-   public final BooleanSetting lexoraRedOnDamage = new BooleanSetting("setting.targetrender.lexred.name", "setting.targetrender.lexred.desc")
+   public final BooleanSetting extraRedOnDamage = new BooleanSetting("setting.targetrender.extrared.name", "setting.targetrender.extrared.desc")
       .setValue(true)
-      .visible(() -> isLexoraMode());
-   public final ValueSetting lexoraSpeed = new ValueSetting("setting.targetrender.lexspeed.name", "setting.targetrender.lexspeed.desc")
+      .visible(() -> isExtraMode());
+   public final ValueSetting extraSpeed = new ValueSetting("setting.targetrender.extraspeed.name", "setting.targetrender.extraspeed.desc")
       .setValue(1.0F).range(0.1F, 3.0F)
-      .visible(() -> isLexoraMode());
-   public final ValueSetting lexoraSpiritsCount = new ValueSetting("setting.targetrender.lexspirits.name", "setting.targetrender.lexspirits.desc")
+      .visible(() -> isExtraMode());
+   public final ValueSetting extraSpiritsCount = new ValueSetting("setting.targetrender.extraspirits.name", "setting.targetrender.extraspirits.desc")
       .setValue(4.0F).range(1.0F, 8.0F)
-      .visible(() -> this.targetRenderType.isSelected("Lexora Spirits"));
+      .visible(() -> this.targetRenderType.isSelected("Spirits"));
 
-   private boolean isLexoraMode() {
+   private boolean isExtraMode() {
       String m = this.targetRenderType.getSelected();
-      return m != null && m.startsWith("Lexora ");
+      return "Spirits".equals(m) || "Rhombus".equals(m) || "Round Rhombus".equals(m) || "Skull".equals(m);
    }
 
    private final SelectSetting circleStyle = new SelectSetting("setting.targetrender.circlestyle.name", "setting.targetrender.circlestyle.desc")
@@ -199,7 +199,7 @@ public class TargetRender extends Module implements ITargetRenderModule {
       GroupSetting behaviorGroup = new GroupSetting("group.targetrender.behavior.name", "group.targetrender.behavior.desc", false)
          .settings(this.followTime, this.speedMod, this.maxDistance, this.disableRedEffect);
       this.setup(colorGroup, this.targetRenderType, this.circleStyle, legacyGroup, ghostsGroup, crystalsGroup, soulsGroup, chainsGroup, lightningGroup, dotsGroup, behaviorGroup,
-         this.lexoraRedOnDamage, this.lexoraSpeed, this.lexoraSpiritsCount);
+         this.extraRedOnDamage, this.extraSpeed, this.extraSpiritsCount);
    }
 
    @Override
@@ -325,16 +325,16 @@ public class TargetRender extends Module implements ITargetRenderModule {
                      case "Discharge":
                         // Rendered in TargetDischargePipeline post-pass
                         break;
-                     case "Lexora Spirits":
-                     case "Lexora Rhombus":
-                     case "Lexora Round Rhombus":
-                     case "Lexora Skull":
-                        dev.nevervisuals.base.util.render.targetesp.LexoraTargetEspRenderer.render(
+                     case "Spirits":
+                     case "Rhombus":
+                     case "Round Rhombus":
+                     case "Skull":
+                        dev.nevervisuals.base.util.render.targetesp.ExtraTargetEspRenderer.render(
                            e.getStack(), entity, animationDelta, red, this,
                            this.targetRenderType.getSelected(),
-                           this.lexoraSpeed.getValue(),
-                           this.lexoraSpiritsCount.getInt(),
-                           this.lexoraRedOnDamage.isValue()
+                           this.extraSpeed.getValue(),
+                           this.extraSpiritsCount.getInt(),
+                           this.extraRedOnDamage.isValue()
                         );
                         needsGhostFlush = true;
                         break;

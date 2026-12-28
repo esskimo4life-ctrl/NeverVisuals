@@ -26,7 +26,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
 /**
- * Ported LexoraVisuals FiguraManager (bundles & extracts 17 avatars into figura/avatars/).
+ * FiguraManager (bundles & extracts 17 avatars into figura/avatars/).
  * Uses reflection against external Figura mod API when installed.
  */
 public final class FiguraManager {
@@ -131,7 +131,7 @@ public final class FiguraManager {
             if (!Files.isDirectory(p)) continue;
             String folderName = p.getFileName().toString();
             String dispName = folderName;
-            String author = "Lexora Pack";
+            String author = "NeverVisuals Pack";
             Path meta = p.resolve("avatar.json");
             if (Files.exists(meta)) {
                try {

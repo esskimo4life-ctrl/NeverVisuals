@@ -10,7 +10,7 @@ import dev.nevervisuals.base.util.color.ColorUtil;
 import dev.nevervisuals.base.util.other.Instance;
 
 /**
- * Ported LexoraVisuals Hand Shaders module (GLES 3.2 / MobileGlues safe post-hand mask composite).
+ * Hand Shaders module (GLES 3.2 / MobileGlues safe post-hand mask composite).
  */
 public class HandShaders extends Module {
    public final SelectSetting mode = new SelectSetting("setting.handshaders.mode.name", "setting.handshaders.mode.desc")

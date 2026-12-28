@@ -6,7 +6,7 @@ import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWVidMode;
 
 /**
- * Ported from LexoraVisuals MotionReBlur MonitorInfoProvider (Android/FCL safe fallback to 60 Hz).
+ * Monitor refresh rate provider (Android/FCL safe fallback to 60 Hz).
  */
 public final class MonitorInfoProvider {
    private static long lastMonitorHandle = 0L;

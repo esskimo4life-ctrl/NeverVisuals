@@ -15,7 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3x2fStack;
 
 /**
- * Local-only Party Waypoint & Ping manager (ported from LexoraVisuals PartyWaypoint without external servers).
+ * Local-only Party Waypoint & Ping manager (no external servers).
  */
 public final class PartyWaypointManager implements QuickImports {
    public record Waypoint(String label, Vec3 pos, int color, long expireMs, boolean helpCallout) {

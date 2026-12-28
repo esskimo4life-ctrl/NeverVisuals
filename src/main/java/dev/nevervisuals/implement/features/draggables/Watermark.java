@@ -1,5 +1,5 @@
 package dev.nevervisuals.implement.features.draggables;
-import dev.nevervisuals.base.util.render.LexoraHudStyle;
+import dev.nevervisuals.base.util.render.ModernHudStyle;
 
 import java.lang.management.ManagementFactory;
 import java.time.LocalTime;
@@ -38,11 +38,11 @@ public class Watermark extends AbstractDraggable {
       boolean icon = flags.isSelected("Icon");
       if (icon || flags.isSelected("Client Name"))
          segments.add(new Segment(icon ? UiIcons.NEVER_LOGO : null, flags.isSelected("Client Name") ? UiIcons.BRAND : "", ""));
-      if (!LexoraHudStyle.active() && flags.isSelected("Time"))
+      if (!ModernHudStyle.active() && flags.isSelected("Time"))
          details.add(new Segment(UiIcons.HUD_TIME, LocalTime.now().format(TIME_FMT), ""));
       if (flags.isSelected("Coords") && mc.player != null) {
          var pos = mc.player.blockPosition();
-         details.add(new Segment(UiIcons.HUD_COORDS, (LexoraHudStyle.active() ? "X "+pos.getX()+"  Y "+pos.getY()+"  Z "+pos.getZ() : pos.getX() + " " + pos.getY() + " " + pos.getZ()), ""));
+         details.add(new Segment(UiIcons.HUD_COORDS, (ModernHudStyle.active() ? "X "+pos.getX()+"  Y "+pos.getY()+"  Z "+pos.getZ() : pos.getX() + " " + pos.getY() + " " + pos.getZ()), ""));
       }
       if (mod.watermarkComponents.isSelected("User") && mc.getUser() != null) {
          this.segments.add(new Segment(UiIcons.HUD_USER, mc.getUser().getName(), ""));
@@ -58,9 +58,9 @@ public class Watermark extends AbstractDraggable {
       }
       if (flags.isSelected("Speed") && mc.player != null) {
          double speed = Math.hypot(mc.player.getX() - mc.player.xo, mc.player.getZ() - mc.player.zo) * 20;
-         (LexoraHudStyle.active() ? details : segments).add(new Segment(UiIcons.HUD_SPEED, String.format(java.util.Locale.ROOT, "%.2f", speed), " bps"));
+         (ModernHudStyle.active() ? details : segments).add(new Segment(UiIcons.HUD_SPEED, String.format(java.util.Locale.ROOT, "%.2f", speed), " bps"));
       }
-      if (LexoraHudStyle.active() && flags.isSelected("Time"))
+      if (ModernHudStyle.active() && flags.isSelected("Time"))
          segments.add(new Segment(UiIcons.HUD_TIME, LocalTime.now().format(TIME_FMT), ""));
       if (mod.watermarkComponents.isSelected("Server IP")) {
          String ip = mc.isLocalServer() ? "Local" : (mc.getCurrentServer() != null ? mc.getCurrentServer().ip : LocalTime.now().format(TIME_FMT));
@@ -114,16 +114,16 @@ public class Watermark extends AbstractDraggable {
    }
 
    private void drawRow(Object matrix, List<Segment> row, FontRenderer font, float size, float y, boolean bg) {
-      float x = LexoraHudStyle.active() ? getX() : getX() + (getWidth() - size) / 2;
-      boolean logo = LexoraHudStyle.active() && !row.isEmpty() && row.getFirst().icon == UiIcons.NEVER_LOGO;
-      if (LexoraHudStyle.active() && bg && size > 0) {
+      float x = ModernHudStyle.active() ? getX() : getX() + (getWidth() - size) / 2;
+      boolean logo = ModernHudStyle.active() && !row.isEmpty() && row.getFirst().icon == UiIcons.NEVER_LOGO;
+      if (ModernHudStyle.active() && bg && size > 0) {
          if (logo) HudStyleRenderer.drawPanel(matrix, x, y, 19, 19);
          HudStyleRenderer.drawPanel(matrix, x + (logo ? 22 : 0), y, size - (logo ? 22 : 0), 19);
       }
       int accent = HudStyleRenderer.getAccentColor();
       for (var item : row) {
          float w = width(item, font);
-         if (bg && !LexoraHudStyle.active()) HudStyleRenderer.drawPanel(matrix, x, y, w, 19);
+         if (bg && !ModernHudStyle.active()) HudStyleRenderer.drawPanel(matrix, x, y, w, 19);
          float tx = x + (logo && item.icon==UiIcons.NEVER_LOGO?3.5F:6.5F);
          if (item.icon != null) {
             float side = item.icon == UiIcons.NEVER_LOGO ? 12 : 7;

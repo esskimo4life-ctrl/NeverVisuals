@@ -315,7 +315,7 @@ public final class BentoDockClickGui implements QuickImports {
       Hit hudHit = new Hit(hudX, pillY, 50.0F, pillH, HIT_HUD, null);
       boolean hudHov = hudHit.contains(mx, my);
       p.drawControl(matrix, hudX, pillY, 50.0F, pillH, 8.0F, hudHov);
-      String hudMode = dev.nevervisuals.implement.features.modules.hud.Watermark.isLexoraHud() ? "Lexora" : "Never";
+      String hudMode = dev.nevervisuals.implement.features.modules.hud.Watermark.isModernHud() ? "Modern" : "Never";
       Fonts.getSize(11, Fonts.Type.INTER_BOLD).drawCenteredInRow(matrix, hudMode, hudX, pillY, 50.0F, pillH, hudHov ? p.accent : p.textPrimary);
       this.hits.add(hudHit);
 
@@ -973,7 +973,7 @@ public final class BentoDockClickGui implements QuickImports {
             }
             case HIT_HUD -> {
                var layout = dev.nevervisuals.implement.features.modules.hud.Watermark.getInstance().layout;
-               layout.setSelected(layout.isSelected("Lexora") ? "Never" : "Lexora");
+               layout.setSelected(layout.isSelected("Modern") ? "Never" : "Modern");
                dev.nevervisuals.api.feature.draggable.AbstractDraggable.triggerSave();
                return true;
             }

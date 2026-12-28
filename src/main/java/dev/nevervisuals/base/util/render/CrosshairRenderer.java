@@ -132,48 +132,48 @@ public final class CrosshairRenderer implements QuickImports {
          renderBlob(centerX, centerY, mainColor);
       } else if ("Ring".equals(cachedStyle)) {
          renderRing(centerX, centerY);
-      } else if (module.isLexoraStyle()) {
-         renderLexoraCrosshair(module, centerX, centerY, mainColor);
+      } else if (module.isExtendedStyle()) {
+         renderExtendedCrosshair(module, centerX, centerY, mainColor);
       }
 
       renderCombatFeedback(module, centerX, centerY, mainColor);
    }
 
-   private static float lexoraAnimGap = 2.5F;
-   private static float lexoraHoverAnim = 0.0F;
-   private static long lexoraLastMs = 0L;
+   private static float extAnimGap = 2.5F;
+   private static float extHoverAnim = 0.0F;
+   private static long extLastMs = 0L;
 
-   private static void renderLexoraCrosshair(CrossHair mod, float cx, float cy, int baseColor) {
+   private static void renderExtendedCrosshair(CrossHair mod, float cx, float cy, int baseColor) {
       if (mc.player == null) {
          return;
       }
       long now = System.currentTimeMillis();
-      float dt = lexoraLastMs == 0L ? 0.016F : Math.min((now - lexoraLastMs) / 1000.0F, 0.1F);
-      lexoraLastMs = now;
+      float dt = extLastMs == 0L ? 0.016F : Math.min((now - extLastMs) / 1000.0F, 0.1F);
+      extLastMs = now;
 
-      boolean dynGap = mod.lexoraDynamicGap.isValue();
+      boolean dynGap = mod.extDynamicGap.isValue();
       float cooldown = dynGap ? 1.0F - mc.player.getAttackStrengthScale(0.0F) : 0.0F;
-      float targetGap = mod.lexoraGap.getValue() + (dynGap ? 5.0F * cooldown : 0.0F);
-      lexoraAnimGap += (targetGap - lexoraAnimGap) * (1.0F - (float)Math.exp(-20.0 * dt));
+      float targetGap = mod.extGap.getValue() + (dynGap ? 5.0F * cooldown : 0.0F);
+      extAnimGap += (targetGap - extAnimGap) * (1.0F - (float)Math.exp(-20.0 * dt));
 
-      boolean onEntity = mod.lexoraHighlightTarget.isValue() && mc.hitResult instanceof EntityHitResult;
-      lexoraHoverAnim += ((onEntity ? 1.0F : 0.0F) - lexoraHoverAnim) * (1.0F - (float)Math.exp(-15.0 * dt));
-      int col = lexoraHoverAnim > 0.01F ? ColorUtil.overCol(baseColor, 0xFFFF3333, lexoraHoverAnim) : baseColor;
+      boolean onEntity = mod.extHighlightTarget.isValue() && mc.hitResult instanceof EntityHitResult;
+      extHoverAnim += ((onEntity ? 1.0F : 0.0F) - extHoverAnim) * (1.0F - (float)Math.exp(-15.0 * dt));
+      int col = extHoverAnim > 0.01F ? ColorUtil.overCol(baseColor, 0xFFFF3333, extHoverAnim) : baseColor;
 
-      float gap = lexoraAnimGap;
-      float len = mod.lexoraLength.getValue();
-      float th = mod.lexoraThickness.getValue();
-      boolean outline = mod.lexoraOutline.isValue();
+      float gap = extAnimGap;
+      float len = mod.extLength.getValue();
+      float th = mod.extThickness.getValue();
+      boolean outline = mod.extOutline.isValue();
       String style = mod.getStyleSetting().getSelected();
 
-      if ("Lexora Classic".equals(style) || "T-Shape".equals(style)) {
+      if ("Classic".equals(style) || "T-Shape".equals(style)) {
          if (!"T-Shape".equals(style)) {
             drawCrossBar(cx - th * 0.5F, cy - gap - len, th, len, col, outline);
          }
          drawCrossBar(cx - th * 0.5F, cy + gap, th, len, col, outline);
          drawCrossBar(cx - gap - len, cy - th * 0.5F, len, th, col, outline);
          drawCrossBar(cx + gap, cy - th * 0.5F, len, th, col, outline);
-         if (mod.lexoraCenterDot.isValue()) {
+         if (mod.extCenterDot.isValue()) {
             float d = Math.max(1.0F, th);
             drawCrossBar(cx - d * 0.5F, cy - d * 0.5F, d, d, col, outline);
          }
@@ -187,7 +187,7 @@ public final class CrosshairRenderer implements QuickImports {
          dev.nevervisuals.implement.features.modules.visuals.crosshair.CustomCrosshairData.load();
          int n = dev.nevervisuals.implement.features.modules.visuals.crosshair.CustomCrosshairData.GRID_SIZE;
          int c = n / 2;
-         float px = mod.lexoraPixelSize.getValue();
+         float px = mod.extPixelSize.getValue();
          boolean[][] m = dev.nevervisuals.implement.features.modules.visuals.crosshair.CustomCrosshairData.MATRIX;
          for (int y = 0; y < n; y++) {
             for (int x = 0; x < n; x++) {

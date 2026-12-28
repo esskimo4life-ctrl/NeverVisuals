@@ -20,7 +20,7 @@ public enum KillEffectMode {
    GRAVE(5200, 0x9B8CFF),
    TRAIN(4800, 0xD93829),
    TOILET(5000, 0x38BDF8),
-   // LexoraVisuals kill effects
+   // Additional kill effects
    BLOOD_NOVA(2800, 0xDC1C28),
    BLOOD_SPLATTER(2600, 0xB8141E),
    COSMIC_SINGULARITY(3600, 0x8A5CF6),

@@ -228,9 +228,9 @@ public final class TargetHudRenderer implements QuickImports {
          Fonts.getSize(13, Fonts.Type.INTER_BOLD).drawCenteredInRow(matrix, "?", faceX, faceY, faceSize, faceSize, HudStyleRenderer.getTextColor());
       }
 
-      boolean lexora = LexoraHudStyle.active();
-      float tx = faceX + faceSize + (lexora ? 7.0F : 7.5F);
-      float right = x + width - (lexora ? 7.0F : 7.5F);
+      boolean modern = ModernHudStyle.active();
+      float tx = faceX + faceSize + (modern ? 7.0F : 7.5F);
+      float right = x + width - (modern ? 7.0F : 7.5F);
       float rawHp = target != null ? Math.max(0.0F, target.getHealth()) : 0.0F;
       float abs = target != null ? Math.max(0.0F, target.getAbsorptionAmount()) : 0.0F;
       int absInt = abs > 0.4F ? Math.round(abs) : 0;
@@ -243,13 +243,13 @@ public final class TargetHudRenderer implements QuickImports {
       FontRenderer subFont = Fonts.getSize(10, Fonts.Type.INTER_DEFAULT);
       FontRenderer tinyFont = Fonts.getSize(9, Fonts.Type.INTER_BOLD);
 
-      if (lexora) {
+      if (modern) {
          float ringR = 9.5F;
          float cx = right - 10.5F;
          float cy = y + 15.5F;
-         int ringColor = hpRatio > 0.65F ? LexoraHudStyle.getAccentColor() : healthColor(hpRatio);
-         LexoraHudStyle.drawRing(matrix, cx, cy, ringR, hpRatio, ringColor);
-         hpFont.drawCenteredInRow(matrix, String.valueOf(Math.round(rawHp)), cx - ringR, cy - ringR, ringR * 2.0F, ringR * 2.0F, LexoraHudStyle.getTextColor());
+         int ringColor = hpRatio > 0.65F ? ModernHudStyle.getAccentColor() : healthColor(hpRatio);
+         ModernHudStyle.drawRing(matrix, cx, cy, ringR, hpRatio, ringColor);
+         hpFont.drawCenteredInRow(matrix, String.valueOf(Math.round(rawHp)), cx - ringR, cy - ringR, ringR * 2.0F, ringR * 2.0F, ModernHudStyle.getTextColor());
          if (absInt > 0) {
             tinyFont.drawCenteredInRow(matrix, "+" + absInt, cx - 12.0F, cy + ringR + 1.0F, 24.0F, 8.0F, 0xFFFFD23A);
          }

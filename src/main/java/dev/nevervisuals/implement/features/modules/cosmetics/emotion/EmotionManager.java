@@ -14,14 +14,14 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 
 /**
- * Local-only Emotion playback manager (no external Lexora server calls).
+ * Local-only Emotion playback manager.
  */
 public final class EmotionManager {
    private static final File WHEEL_FILE = new File("./NeverVisuals/files/emotes_wheel.json");
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
    private static final List<String> WHEEL_SLOTS = new ArrayList<>();
 
-   private static LexoraAnimation activeAnim = null;
+   private static EmoteAnimation activeAnim = null;
    private static long startTimeMs = 0L;
    private static CameraType savedCamera = null;
    private static boolean wheelLoaded = false;
@@ -30,7 +30,7 @@ public final class EmotionManager {
    }
 
    public static void play(String id, boolean switchThirdPerson) {
-      LexoraAnimation anim = AnimationLoader.get(id);
+      EmoteAnimation anim = AnimationLoader.get(id);
       if (anim == null) {
          return;
       }
@@ -56,7 +56,7 @@ public final class EmotionManager {
       return activeAnim != null;
    }
 
-   public static LexoraAnimation getActive() {
+   public static EmoteAnimation getActive() {
       return activeAnim;
    }
 

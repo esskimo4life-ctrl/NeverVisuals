@@ -7,7 +7,7 @@ import dev.nevervisuals.api.feature.module.setting.implement.ValueSetting;
 import dev.nevervisuals.base.util.other.Instance;
 
 /**
- * Lexora-inspired Dynamic Island pill at the top-center of the screen.
+ * Dynamic Island pill at the top-center of the screen.
  */
 public class DynamicIsland extends Module {
    public final BooleanSetting showTime = new BooleanSetting("setting.dynamicisland.time.name", "setting.dynamicisland.time.desc").setValue(true);

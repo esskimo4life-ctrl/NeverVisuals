@@ -30,14 +30,14 @@ public final class HaloMesh {
          crown(g, glow, tint, s, time);
       } else if (data.is("starlight")) {
          starlight(g, glow, tint, s, time, bob);
-      } else if (data.is("lexora nimb")) {
-         lexoraNimb(g, glow, tint, s, time, seed);
+      } else if (data.is("nimb")) {
+         nimb(g, glow, tint, s, time, seed);
       } else {
          halo(g, glow, tint, s, time, bob);
       }
    }
 
-   private static void lexoraNimb(Geo g, boolean glow, int tint, float s, float time, int seed) {
+   private static void nimb(Geo g, boolean glow, int tint, float s, float time, int seed) {
       float floatAnim = (float)Math.sin(time * 2.5F + seed) * 0.04F;
       float radius = Math.max(0.2F, Math.min(1.5F, 0.45F * s));
       var mod = dev.nevervisuals.implement.features.modules.cosmetics.Halo.getInstance();

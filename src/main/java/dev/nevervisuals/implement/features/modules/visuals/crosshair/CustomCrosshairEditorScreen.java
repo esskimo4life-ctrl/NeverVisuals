@@ -7,7 +7,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * Interactive 21x21 custom pixel crosshair editor (ported from LexoraVisuals).
+ * Interactive 21x21 custom pixel crosshair editor.
  */
 public class CustomCrosshairEditorScreen extends Screen {
    private final Screen parent;

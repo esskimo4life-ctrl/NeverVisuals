@@ -1,5 +1,5 @@
 package dev.nevervisuals.api.feature.draggable;
-import dev.nevervisuals.base.util.render.LexoraHudStyle;
+import dev.nevervisuals.base.util.render.ModernHudStyle;
 
 import lombok.Generated;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -436,7 +436,7 @@ public abstract class AbstractDraggable implements Draggable, QuickImports, Quic
    public boolean isNeverAnchor() { return neverAnchor; }
    public void setNeverAnchor(boolean value) { neverAnchor = value; }
 
-   // Layout metadata (HUD 2 / CompactHud removed; Lexora HUD shares user draggable positions cleanly).
+   // Layout metadata (Modern HUD shares user draggable positions cleanly).
    public static ValueSetting scaleControl(ValueSetting original) {
       return original;
    }

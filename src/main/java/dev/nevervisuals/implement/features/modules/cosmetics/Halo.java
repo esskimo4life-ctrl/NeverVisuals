@@ -16,12 +16,12 @@ import net.minecraft.world.phys.Vec3;
 
 public class Halo extends Module {
    public final SelectSetting style = new SelectSetting("setting.halo.style.name", "setting.halo.style.desc")
-      .value("Halo", "Crown", "Starlight", "Lexora Nimb")
+      .value("Halo", "Crown", "Starlight", "Nimb")
       .selected("Halo");
    public final ValueSetting radius = new ValueSetting("setting.halo.radius.name", "setting.halo.radius.desc")
       .setValue(1.0F)
       .range(0.6F, 1.5F)
-      .visible(() -> !this.style.isSelected("Lexora Nimb"));
+      .visible(() -> !this.style.isSelected("Nimb"));
    public final ValueSetting height = new ValueSetting("setting.halo.height.name", "setting.halo.height.desc")
       .setValue(0.22F)
       .range(0.05F, 0.5F);
@@ -33,28 +33,28 @@ public class Halo extends Module {
    public final BooleanSetting showOnFriends = new BooleanSetting("setting.halo.friends.name", "setting.halo.friends.desc").setValue(true);
    public final ColorSetting color = new ColorSetting("setting.halo.color.name", "setting.halo.color.desc").value(0xFFFDE047);
 
-   // Lexora Nimb settings
+   // Nimb settings
    public final BooleanSetting showFirstPerson = new BooleanSetting("setting.halo.firstperson.name", "setting.halo.firstperson.desc")
       .setValue(false)
-      .visible(() -> this.style.isSelected("Lexora Nimb"));
+      .visible(() -> this.style.isSelected("Nimb"));
    public final ValueSetting nimbRadius = new ValueSetting("setting.halo.nimbradius.name", "setting.halo.nimbradius.desc")
       .setValue(0.45F)
       .range(0.2F, 1.5F)
-      .visible(() -> this.style.isSelected("Lexora Nimb"));
+      .visible(() -> this.style.isSelected("Nimb"));
    public final SelectSetting nimbColorSource = new SelectSetting("setting.halo.nimbcolorsrc.name", "setting.halo.nimbcolorsrc.desc")
       .value("Client", "Custom")
       .selected("Client")
-      .visible(() -> this.style.isSelected("Lexora Nimb"));
+      .visible(() -> this.style.isSelected("Nimb"));
    public final SelectSetting nimbColorMode = new SelectSetting("setting.halo.nimbcolormode.name", "setting.halo.nimbcolormode.desc")
       .value("Single", "Gradient")
       .selected("Gradient")
-      .visible(() -> this.style.isSelected("Lexora Nimb") && this.nimbColorSource.isSelected("Custom"));
+      .visible(() -> this.style.isSelected("Nimb") && this.nimbColorSource.isSelected("Custom"));
    public final ColorSetting nimbColor1 = new ColorSetting("setting.halo.nimbcolor1.name", "setting.halo.nimbcolor1.desc")
       .value(0xFFD4BFFF)
-      .visible(() -> this.style.isSelected("Lexora Nimb") && this.nimbColorSource.isSelected("Custom"));
+      .visible(() -> this.style.isSelected("Nimb") && this.nimbColorSource.isSelected("Custom"));
    public final ColorSetting nimbColor2 = new ColorSetting("setting.halo.nimbcolor2.name", "setting.halo.nimbcolor2.desc")
       .value(0xFF87B3FF)
-      .visible(() -> this.style.isSelected("Lexora Nimb") && this.nimbColorSource.isSelected("Custom") && this.nimbColorMode.isSelected("Gradient"));
+      .visible(() -> this.style.isSelected("Nimb") && this.nimbColorSource.isSelected("Custom") && this.nimbColorMode.isSelected("Gradient"));
 
    public static Halo getInstance() {
       return Instance.get(Halo.class);
@@ -81,7 +81,7 @@ public class Halo extends Module {
 
    @EventHandler
    public void onWorldRender(WorldRenderEvent event) {
-      if (!this.isEnabled() || !this.style.isSelected("Lexora Nimb") || !this.showFirstPerson.isValue()) {
+      if (!this.isEnabled() || !this.style.isSelected("Nimb") || !this.showFirstPerson.isValue()) {
          return;
       }
       if (mc.player == null || !mc.options.getCameraType().isFirstPerson()) {
@@ -106,8 +106,8 @@ public class Halo extends Module {
    }
 
    public CosmeticStyleData toCosmeticData() {
-      float sz = this.style.isSelected("Lexora Nimb") ? this.nimbRadius.getValue() / 0.45F : this.radius.getValue();
-      int col = this.style.isSelected("Lexora Nimb") ? this.getNimbColor1() : this.color.getColor();
+      float sz = this.style.isSelected("Nimb") ? this.nimbRadius.getValue() / 0.45F : this.radius.getValue();
+      int col = this.style.isSelected("Nimb") ? this.getNimbColor1() : this.color.getColor();
       return new CosmeticStyleData(this.style.getSelected(), col, this.rainbow.isValue(), sz);
    }
 }

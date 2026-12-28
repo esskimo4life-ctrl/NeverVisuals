@@ -7,7 +7,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * 8-slot quick radial emote wheel (ported from LexoraVisuals RadialMenuScreen).
+ * 8-slot quick radial emote wheel.
  */
 public class RadialMenuScreen extends Screen {
    private final Screen parent;

@@ -7,7 +7,7 @@ import dev.nevervisuals.api.system.shape.ShapeProperties;
 import dev.nevervisuals.base.util.color.ColorUtil;
 import dev.nevervisuals.base.util.entity.PlayerIntersectionUtil;
 import dev.nevervisuals.base.util.render.HudStyleRenderer;
-import dev.nevervisuals.base.util.render.LexoraHudStyle;
+import dev.nevervisuals.base.util.render.ModernHudStyle;
 import dev.nevervisuals.implement.features.modules.hud.CombatTimer;
 import dev.nevervisuals.implement.menu.styled.UiIcons;
 import java.time.LocalTime;
@@ -18,7 +18,7 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import org.joml.Matrix3x2fStack;
 
 /**
- * Dynamic Island widget ported from LexoraVisuals (100% local, no external backend).
+ * Dynamic Island widget (100% local, no external backend).
  */
 public class DynamicIsland extends AbstractDraggable {
    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
@@ -60,7 +60,7 @@ public class DynamicIsland extends AbstractDraggable {
       FontRenderer reg = Fonts.getSize(11, Fonts.Type.INTER_DEFAULT);
 
       String center;
-      int dotColor = LexoraHudStyle.getAccentColor();
+      int dotColor = ModernHudStyle.getAccentColor();
       if (hasStatus) {
          center = statusText;
          dotColor = statusColor;
@@ -99,8 +99,8 @@ public class DynamicIsland extends AbstractDraggable {
       float h = this.animHeight;
       float round = h * 0.5F;
 
-      if (LexoraHudStyle.active()) {
-         LexoraHudStyle.drawPanel(matrix, x, y, w, h, round);
+      if (ModernHudStyle.active()) {
+         ModernHudStyle.drawPanel(matrix, x, y, w, h, round);
       } else {
          HudStyleRenderer.drawPanel(matrix, x, y, w, h, round);
       }
@@ -124,9 +124,9 @@ public class DynamicIsland extends AbstractDraggable {
       );
 
       // Right mini logo icon
-      HudStyleRenderer.drawIcon(matrix, UiIcons.NEVER_LOGO, x + w - 16.0F, y + (h - 9.0F) * 0.5F, 9.0F, 9.0F, LexoraHudStyle.getAccentColor());
+      HudStyleRenderer.drawIcon(matrix, UiIcons.NEVER_LOGO, x + w - 16.0F, y + (h - 9.0F) * 0.5F, 9.0F, 9.0F, ModernHudStyle.getAccentColor());
 
-      int textCol = LexoraHudStyle.active() ? LexoraHudStyle.getTextColor() : HudStyleRenderer.getTextColor();
+      int textCol = ModernHudStyle.active() ? ModernHudStyle.getTextColor() : HudStyleRenderer.getTextColor();
       (hasStatus || inPvp ? bold : reg).drawCenteredInRow(matrix, center, x + 16.0F, y, Math.max(20.0F, w - 34.0F), h, textCol);
    }
 

@@ -1,5 +1,5 @@
 package dev.nevervisuals.implement.features.draggables;
-import dev.nevervisuals.base.util.render.LexoraHudStyle;
+import dev.nevervisuals.base.util.render.ModernHudStyle;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -801,7 +801,7 @@ public class TargetHud extends AbstractDraggable {
    private void updateDimensions() {
       boolean hasGear = this.cachedShowItems && !this.cachedEquippedItems.isEmpty();
       boolean hasStatus = this.cachedShowStatusLine;
-      if (LexoraHudStyle.active()) {
+      if (ModernHudStyle.active()) {
          this.setWidth(164);
       } else {
          this.setWidth(168);

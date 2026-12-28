@@ -14,7 +14,7 @@ import dev.nevervisuals.implement.features.modules.cosmetics.emotion.EmotionMana
 import dev.nevervisuals.implement.features.modules.cosmetics.emotion.RadialMenuScreen;
 
 /**
- * Ported LexoraVisuals Emote Editor (147 bundled animations + custom pose editor + radial menu).
+ * Emote Editor (147 bundled animations + custom pose editor + radial menu).
  */
 public class EmoteEditor extends Module {
    public final ButtonSetting openEditor = new ButtonSetting("setting.emoteeditor.open.name", "setting.emoteeditor.open.desc")

@@ -9,7 +9,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 
 /**
- * Ported from LexoraVisuals SwingManager (Bezier-eased dual-phase swing animation controller).
+ * Dual-phase Bezier-eased swing animation controller.
  */
 public class SwingManager {
    private static final SwingManager INSTANCE = new SwingManager();

@@ -11,7 +11,7 @@ import dev.nevervisuals.implement.features.modules.cosmetics.figura.FiguraManage
 import dev.nevervisuals.implement.features.modules.cosmetics.figura.FiguraScreen;
 
 /**
- * Ported LexoraVisuals Figura module (17 bundled avatars auto-extracted to figura/avatars/).
+ * Figura module (17 bundled avatars auto-extracted to figura/avatars/).
  */
 public class Figura extends Module {
    public final ButtonSetting openGallery = new ButtonSetting("setting.figura.open.name", "setting.figura.open.desc")

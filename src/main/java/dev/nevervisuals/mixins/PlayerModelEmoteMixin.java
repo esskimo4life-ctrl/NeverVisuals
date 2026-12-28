@@ -1,7 +1,7 @@
 package dev.nevervisuals.mixins;
 
 import dev.nevervisuals.implement.features.modules.cosmetics.emotion.EmotionManager;
-import dev.nevervisuals.implement.features.modules.cosmetics.emotion.LexoraAnimation;
+import dev.nevervisuals.implement.features.modules.cosmetics.emotion.EmoteAnimation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
@@ -22,7 +22,7 @@ public abstract class PlayerModelEmoteMixin {
       if (mc.player == null || state.id != mc.player.getId()) {
          return;
       }
-      LexoraAnimation anim = EmotionManager.getActive();
+      EmoteAnimation anim = EmotionManager.getActive();
       if (anim == null) {
          return;
       }
@@ -37,7 +37,7 @@ public abstract class PlayerModelEmoteMixin {
       // Outer skin layers (hat, jacket, sleeves, pants) are child ModelParts in 1.21.11 and follow automatically.
    }
 
-   private static void apply(ModelPart part, LexoraAnimation.Pose pose) {
+   private static void apply(ModelPart part, EmoteAnimation.Pose pose) {
       if (part == null || pose == null) return;
       if (pose.hasRot()) {
          part.xRot = pose.pitch();

@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 /**
- * Ported from LexoraVisuals CustomCrosshairData (21x21 custom pixel crosshair editor matrix).
+ * Custom 21x21 pixel crosshair editor matrix.
  */
 public final class CustomCrosshairData {
    public static final int GRID_SIZE = 21;

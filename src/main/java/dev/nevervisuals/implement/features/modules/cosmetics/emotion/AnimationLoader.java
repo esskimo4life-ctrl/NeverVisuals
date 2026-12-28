@@ -15,13 +15,13 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class AnimationLoader {
-   private static final Map<String, LexoraAnimation> CACHE = new ConcurrentHashMap<>();
+   private static final Map<String, EmoteAnimation> CACHE = new ConcurrentHashMap<>();
    private static final String[] BONES = {"head", "torso", "body", "leftArm", "rightArm", "leftLeg", "rightLeg"};
 
    private AnimationLoader() {
    }
 
-   public static LexoraAnimation get(String id) {
+   public static EmoteAnimation get(String id) {
       if (id == null || id.isBlank()) {
          return null;
       }
@@ -32,7 +32,7 @@ public final class AnimationLoader {
       CACHE.remove(id);
    }
 
-   private static LexoraAnimation load(String id) {
+   private static EmoteAnimation load(String id) {
       // Check custom user emotes first
       File custom = new File("./NeverVisuals/emotes/" + id + ".json");
       if (custom.exists()) {
@@ -55,18 +55,18 @@ public final class AnimationLoader {
       }
    }
 
-   public static LexoraAnimation parse(String id, String json) {
+   public static EmoteAnimation parse(String id, String json) {
       return parseObject(id, JsonParser.parseString(json).getAsJsonObject());
    }
 
-   private static LexoraAnimation parseObject(String id, JsonObject root) {
+   private static EmoteAnimation parseObject(String id, JsonObject root) {
       JsonObject emote = root.has("emote") ? root.getAsJsonObject("emote") : root;
       boolean loop = emote.has("isLoop") && Boolean.parseBoolean(emote.get("isLoop").getAsString());
       int begin = emote.has("beginTick") ? emote.get("beginTick").getAsInt() : 0;
       int end = emote.has("endTick") ? emote.get("endTick").getAsInt() : 40;
       int ret = emote.has("returnTick") ? emote.get("returnTick").getAsInt() : 0;
       boolean deg = emote.has("degrees") && emote.get("degrees").getAsBoolean();
-      LexoraAnimation anim = new LexoraAnimation(id, loop, begin, end, ret, deg);
+      EmoteAnimation anim = new EmoteAnimation(id, loop, begin, end, ret, deg);
 
       if (emote.has("moves") && emote.get("moves").isJsonArray()) {
          JsonArray moves = emote.getAsJsonArray("moves");
@@ -86,12 +86,12 @@ public final class AnimationLoader {
                float x = bo.has("x") ? bo.get("x").getAsFloat() : 0.0F;
                float y = bo.has("y") ? bo.get("y").getAsFloat() : 0.0F;
                float z = bo.has("z") ? bo.get("z").getAsFloat() : 0.0F;
-               anim.addMove(new LexoraAnimation.Move(tick, normBone, pitch, yaw, roll, x, y, z, hasRot, hasPos));
+               anim.addMove(new EmoteAnimation.Move(tick, normBone, pitch, yaw, roll, x, y, z, hasRot, hasPos));
             }
          }
       }
-      for (List<LexoraAnimation.Move> list : anim.boneTracks.values()) {
-         list.sort(Comparator.comparingInt(LexoraAnimation.Move::tick));
+      for (List<EmoteAnimation.Move> list : anim.boneTracks.values()) {
+         list.sort(Comparator.comparingInt(EmoteAnimation.Move::tick));
       }
       return anim;
    }

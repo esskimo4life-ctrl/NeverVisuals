@@ -11,7 +11,7 @@ import dev.nevervisuals.implement.features.modules.visuals.swinganim.SwingAnimSc
 import dev.nevervisuals.implement.features.modules.visuals.swinganim.SwingManager;
 
 /**
- * LexoraVisuals Swing Editor module (dual-phase Bezier swing animation editor).
+ * Swing Editor module (dual-phase Bezier swing animation editor).
  */
 public class SwingEditor extends Module {
    public final ButtonSetting openEditor = new ButtonSetting("setting.swingeditor.open.name", "setting.swingeditor.open.desc")
