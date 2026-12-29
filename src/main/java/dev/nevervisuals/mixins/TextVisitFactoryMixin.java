@@ -12,7 +12,7 @@ import dev.nevervisuals.api.event.events.render.TextFactoryEvent;
 public class TextVisitFactoryMixin {
    @Unique
    private static String never$adjustText(String text) {
-      if (text == null || text.isEmpty()) {
+      if (text == null || text.isEmpty() || !EventManager.hasTextFactoryListeners()) {
          return text;
       }
       TextFactoryEvent event = new TextFactoryEvent(text);

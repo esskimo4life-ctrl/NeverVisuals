@@ -38,28 +38,32 @@ public final class UiPalette implements QuickImports {
    public final int textMuted;
 
 
-   private UiPalette() {
-      this.accent = ColorUtil.getClientColor();
-      this.accent2 = this.accent;
+   private static UiPalette cachedPalette;
+   private static int cachedAccent = Integer.MIN_VALUE;
 
-      this.windowBgTop = 0xFA0D0E12;
-      this.windowBgBot = 0xFA0D0E12;
-      this.windowOutline = 0xFF1F2028;
+   private UiPalette(int accent) {
+      this.accent = accent;
+      this.accent2 = accent;
+
+      // Subtle theme-tinted dark obsidian surfaces (harmonized across ClickGUI, HUD & ESC)
+      this.windowBgTop = lerp(0xF60E0D14, accent, 0.045F);
+      this.windowBgBot = lerp(0xF60B0A10, accent, 0.032F);
+      this.windowOutline = lerp(0xFF262433, accent, 0.22F);
       this.windowOutlineThickness = 0.85F;
       this.windowRound = 12.0F;
 
-      this.sidebarBg = 0xFC0B0C0F;
-      this.divider = 0xFF1B1C23;
-      this.cardBg = 0xFF121318;
-      this.cardActiveBg = 0xFF17181F;
-      this.cardBorder = 0xFF1D1E26;
+      this.sidebarBg = lerp(0xFC0B0A10, accent, 0.035F);
+      this.divider = lerp(0xFF1E1D28, accent, 0.14F);
+      this.cardBg = lerp(0xFF14131C, accent, 0.055F);
+      this.cardActiveBg = lerp(0xFF1B1926, accent, 0.11F);
+      this.cardBorder = lerp(0xFF23222F, accent, 0.16F);
       this.cardRound = 8.0F;
 
-      this.ctrlBg = 0xFF1A1B23;
-      this.ctrlBorder = 0xFF262832;
-      this.textPrimary = 0xFFF2F3F7;
-      this.textSecondary = 0xFF8C8F9B;
-      this.textMuted = 0xFF5D606D;
+      this.ctrlBg = lerp(0xFF1B1A26, accent, 0.065F);
+      this.ctrlBorder = lerp(0xFF282736, accent, 0.18F);
+      this.textPrimary = 0xFFF4F3F8;
+      this.textSecondary = 0xFF9C99AA;
+      this.textMuted = 0xFF6B6879;
    }
 
    public static int contrastText(int bgArgb) {
@@ -71,7 +75,12 @@ public final class UiPalette implements QuickImports {
    }
 
    public static UiPalette current() {
-      return new UiPalette();
+      int acc = ColorUtil.getClientColor();
+      if (cachedPalette == null || cachedAccent != acc) {
+         cachedAccent = acc;
+         cachedPalette = new UiPalette(acc);
+      }
+      return cachedPalette;
    }
 
    public void panel(Object matrix, float x, float y, float w, float h, float radius, int color) {

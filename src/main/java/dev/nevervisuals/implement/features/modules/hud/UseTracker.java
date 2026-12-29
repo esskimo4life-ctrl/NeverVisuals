@@ -11,7 +11,7 @@ import dev.nevervisuals.api.feature.module.setting.implement.BooleanSetting;
 import dev.nevervisuals.base.util.color.ColorUtil;
 import dev.nevervisuals.base.util.other.Instance;
 import dev.nevervisuals.base.util.render.HudStyleRenderer;
-import dev.nevervisuals.implement.features.draggables.Notifications;
+import dev.nevervisuals.api.notification.NotificationService;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -373,9 +373,9 @@ public class UseTracker extends Module {
 
    private void dispatchMessage(MutableComponent notifyMsg, MutableComponent chatMsg) {
       if (this.showNotify.isValue()) {
-         Notifications notifications = Notifications.getInstance();
+         NotificationService notifications = NotificationService.getInstance();
          if (notifications != null) {
-            notifications.addList(notifyMsg, 4500L);
+            notifications.show(notifyMsg, 4500L);
          }
       }
       if (this.showChat.isValue() && mc.gui != null && mc.gui != null) {

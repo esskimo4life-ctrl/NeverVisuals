@@ -53,9 +53,9 @@ public class Fonts {
    }
 
    public enum Type {
-      SF_BOLD("inter_bold"),
+      SF_BOLD("sfpro_semibold"),
       INTER_DEFAULT("inter"),
-      INTER_BOLD("inter_bold"),
+      INTER_BOLD("sfpro_semibold"),
       ICONS("never_icons");
 
       private final String asset;

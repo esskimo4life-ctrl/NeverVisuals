@@ -58,12 +58,10 @@ import dev.nevervisuals.implement.features.modules.effects.TntTimer;
 import dev.nevervisuals.implement.features.modules.effects.Trails;
 import dev.nevervisuals.implement.features.modules.hud.Armor;
 import dev.nevervisuals.implement.features.modules.hud.ClickGuiEditor;
-import dev.nevervisuals.implement.features.modules.hud.CombatInfo;
 import dev.nevervisuals.implement.features.modules.hud.CoolDowns;
 import dev.nevervisuals.implement.features.modules.hud.HotBar;
 import dev.nevervisuals.implement.features.modules.hud.Inventory;
 import dev.nevervisuals.implement.features.modules.hud.Keystrokes;
-import dev.nevervisuals.implement.features.modules.hud.Notifications;
 import dev.nevervisuals.implement.features.modules.hud.NowPlaying;
 import dev.nevervisuals.implement.features.modules.hud.PlayerInfo;
 import dev.nevervisuals.implement.features.modules.hud.Potions;
@@ -99,7 +97,6 @@ import dev.nevervisuals.implement.features.modules.world.Fog;
 import dev.nevervisuals.implement.features.modules.world.Gps;
 import dev.nevervisuals.implement.features.modules.world.Light;
 import dev.nevervisuals.implement.features.modules.world.Rtx;
-import dev.nevervisuals.implement.features.modules.world.StructureInfo;
 import dev.nevervisuals.implement.features.modules.world.Time;
 import dev.nevervisuals.implement.features.modules.world.WorldTheme;
 
@@ -163,7 +160,6 @@ public class ModuleRepository {
          new Light(),
          new Rtx(),
          new dev.nevervisuals.implement.features.modules.world.Saturation(),
-         new StructureInfo(),
          new Time(),
          new WorldTheme(),
 
@@ -182,8 +178,6 @@ public class ModuleRepository {
          // HUD
          new Armor(),
          new ClickGuiEditor(),
-         new CombatInfo(),
-         new dev.nevervisuals.implement.features.modules.hud.CombatTimer(),
          new CoolDowns(),
          new dev.nevervisuals.implement.features.modules.hud.DynamicIsland(),
          new dev.nevervisuals.implement.features.modules.hud.HolyWorldEvents(),
@@ -193,7 +187,6 @@ public class ModuleRepository {
          new Keystrokes(),
          new dev.nevervisuals.implement.features.modules.hud.Keybinds(),
          new dev.nevervisuals.implement.features.modules.hud.MaceIndicator(),
-         new Notifications(),
          new NowPlaying(),
          new PlayerInfo(),
          new Potions(),

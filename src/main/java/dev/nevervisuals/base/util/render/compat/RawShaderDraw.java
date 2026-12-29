@@ -7,8 +7,11 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.MeshData.DrawState;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
+import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
@@ -22,6 +25,8 @@ public final class RawShaderDraw {
    private static int vertexBuffer;
    private static int indexBuffer;
    private static int indexedQuadCapacity;
+   private static int vertexBufferCapacity;
+   private static final Map<Long, int[]> ATTRIB_CACHE = new HashMap<>();
 
    private RawShaderDraw() {
    }
@@ -46,7 +51,7 @@ public final class RawShaderDraw {
             GL14.glBlendEquation(32774);
             GL30.glBindVertexArray(vertexArray);
             GL15.glBindBuffer(34962, vertexBuffer);
-            GL15.glBufferData(34962, buffer.vertexBuffer(), 35040);
+            uploadVertexData(buffer.vertexBuffer());
             DrawState parameters = buffer.drawState();
             configureAttributes(parameters.format());
             drawArrays(parameters.mode(), parameters.vertexCount());
@@ -73,7 +78,7 @@ public final class RawShaderDraw {
             GL14.glBlendEquation(32774);
             GL30.glBindVertexArray(vertexArray);
             GL15.glBindBuffer(34962, vertexBuffer);
-            GL15.glBufferData(34962, buffer.vertexBuffer(), 35040);
+            uploadVertexData(buffer.vertexBuffer());
             DrawState parameters = buffer.drawState();
             configureAttributes(parameters.format());
             drawArrays(parameters.mode(), parameters.vertexCount());
@@ -85,6 +90,22 @@ public final class RawShaderDraw {
       }
    }
 
+   private static void uploadVertexData(ByteBuffer vb) {
+      int needed = vb.remaining();
+      if (needed <= vertexBufferCapacity && vertexBufferCapacity > 0) {
+         GL15.glBufferSubData(34962, 0L, vb);
+      } else {
+         int newCap = ((Math.max(needed, 4096) + 4095) / 4096) * 4096;
+         if (newCap > needed) {
+            GL15.glBufferData(34962, newCap, 35048);
+            GL15.glBufferSubData(34962, 0L, vb);
+         } else {
+            GL15.glBufferData(34962, vb, 35048);
+         }
+         vertexBufferCapacity = newCap;
+      }
+   }
+
    private static void ensureBuffers() {
       if (vertexArray == 0) {
          vertexArray = GL30.glGenVertexArrays();
@@ -92,6 +113,7 @@ public final class RawShaderDraw {
 
       if (vertexBuffer == 0) {
          vertexBuffer = GL15.glGenBuffers();
+         vertexBufferCapacity = 0;
       }
 
       if (indexBuffer == 0) {
@@ -102,23 +124,36 @@ public final class RawShaderDraw {
    private static void configureAttributes(VertexFormat format) {
       List<VertexFormatElement> elements = format.getElements();
       int stride = format.getVertexSize();
+      int program = LegacyShaderProgram.getActiveProgramId();
+      if (program == 0) {
+         program = GL11.glGetInteger(35725);
+      }
+      long key = ((long)program << 32) ^ (System.identityHashCode(format) & 0xFFFFFFFFL);
+      int[] locations = ATTRIB_CACHE.get(key);
+      if (locations == null || locations.length != elements.size()) {
+         locations = new int[elements.size()];
+         for (int i = 0; i < elements.size(); i++) {
+            VertexFormatElement element = elements.get(i);
+            locations[i] = resolveAttributeLocation(program, element, format.getElementName(element));
+         }
+         ATTRIB_CACHE.put(key, locations);
+      }
 
-      for (int location = 0; location < 16; location++) {
+      for (int location = 0; location < 8; location++) {
          GL20.glDisableVertexAttribArray(location);
       }
 
-      for (VertexFormatElement element : elements) {
-         String name = format.getElementName(element);
-         int location = resolveAttributeLocation(element, name);
+      for (int i = 0; i < elements.size(); i++) {
+         int location = locations[i];
          if (location >= 0) {
+            VertexFormatElement element = elements.get(i);
             GL20.glEnableVertexAttribArray(location);
             GL20.glVertexAttribPointer(location, element.count(), toGlType(element.type()), shouldNormalize(element), stride, format.getOffset(element));
          }
       }
    }
 
-   private static int resolveAttributeLocation(VertexFormatElement element, String name) {
-      int program = GL11.glGetInteger(35725);
+   private static int resolveAttributeLocation(int program, VertexFormatElement element, String name) {
       int location = GL20.glGetAttribLocation(program, name);
       if (location >= 0) {
          return location;

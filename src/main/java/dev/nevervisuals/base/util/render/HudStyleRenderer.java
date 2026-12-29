@@ -50,24 +50,26 @@ public final class HudStyleRenderer implements QuickImports {
          return;
       }
       float r = Math.min(round > 0.0F ? round : getDefaultRound(), Math.min(width, height) * 0.5F);
-      // Soft outer shadow
-      rectangle.render(
-         ShapeProperties.create(matrix, x - 1.0F, y + 0.5F, width + 2.0F, height + 2.0F)
-            .round(r + 1.0F)
-            .softness(0.9F)
-            .color(0x42000000)
-            .build()
-      );
-      // Unified obsidian body
+      // Theme-synced translucent dark glass body (single-pass for high FPS)
       rectangle.render(
          ShapeProperties.create(matrix, x, y, width, height)
             .round(r)
             .thickness(0.75F)
-            .outlineColor(ModernHudStyle.BORDER)
+            .outlineColor(ModernHudStyle.getBorderColor())
             .softness(0.3F)
-            .color(ModernHudStyle.BODY_BG)
+            .color(ModernHudStyle.getBodyColor())
             .build()
       );
+      // Crisp 1px top sheen highlight line inspired by NeverHud
+      if (width > r * 2.0F + 2.0F) {
+         float inset = Math.max(3.0F, r * 0.72F);
+         rectangle.render(
+            ShapeProperties.create(matrix, x + inset, y + 0.7F, width - inset * 2.0F, 0.75F)
+               .round(0.35F)
+               .color(ModernHudStyle.getHighlightColor())
+               .build()
+         );
+      }
    }
 
    public static void drawPanel(Object matrix, float x, float y, float width, float height, float[] round) {
@@ -85,8 +87,8 @@ public final class HudStyleRenderer implements QuickImports {
          ShapeProperties.create(matrix, x, y, width, height)
             .round(round)
             .thickness(0.65F)
-            .outlineColor(ModernHudStyle.SLOT_BORDER)
-            .color(ModernHudStyle.SLOT_BG)
+            .outlineColor(ModernHudStyle.getSlotBorderColor())
+            .color(ModernHudStyle.getSlotColor())
             .build()
       );
    }
@@ -100,17 +102,17 @@ public final class HudStyleRenderer implements QuickImports {
       rectangle.render(
          ShapeProperties.create(matrix, x + 0.7F, y + 0.7F, Math.max(1.0F, width - 1.4F), Math.max(1.0F, headerHeight - 0.7F))
             .round(Math.max(1.0F, r - 0.5F), Math.max(1.0F, r - 0.5F), 0.0F, 0.0F)
-            .color(ModernHudStyle.HEADER_BG)
+            .color(ModernHudStyle.getHeaderColor())
             .build()
       );
    }
 
    public static void drawSeparator(Object matrix, float x, float y, float width) {
-      rectangle.render(ShapeProperties.create(matrix, x, y, width, 0.7F).color(ModernHudStyle.DIVIDER).build());
+      rectangle.render(ShapeProperties.create(matrix, x, y, width, 0.7F).color(ModernHudStyle.getDividerColor()).build());
    }
 
    public static void drawVerticalSeparator(Object matrix, float x, float y, float height) {
-      rectangle.render(ShapeProperties.create(matrix, x, y, 0.7F, height).color(ModernHudStyle.DIVIDER).build());
+      rectangle.render(ShapeProperties.create(matrix, x, y, 0.7F, height).color(ModernHudStyle.getDividerColor()).build());
    }
 
    public static void drawAccentStub(Object matrix, float x, float y, float width, float height) {
@@ -124,8 +126,8 @@ public final class HudStyleRenderer implements QuickImports {
 
    public static void drawBadge(Object matrix, float x, float y, float width, float height, float round, boolean accent) {
       int acc = getAccentColor();
-      int fill = accent ? acc : ModernHudStyle.SLOT_BG;
-      int outline = accent ? acc : ModernHudStyle.SLOT_BORDER;
+      int fill = accent ? acc : ModernHudStyle.getSlotColor();
+      int outline = accent ? acc : ModernHudStyle.getSlotBorderColor();
       rectangle.render(
          ShapeProperties.create(matrix, x, y, width, height)
             .round(round)

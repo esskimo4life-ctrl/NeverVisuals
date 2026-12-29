@@ -12,6 +12,7 @@ import dev.nevervisuals.base.util.entity.PlayerIntersectionUtil;
 import dev.nevervisuals.base.util.render.HudStyleRenderer;
 import dev.nevervisuals.base.util.render.ModernHudStyle;
 import dev.nevervisuals.implement.menu.styled.UiIcons;
+import dev.nevervisuals.implement.menu.styled.UiPalette;
 
 /**
  * Unified 1:1 obsidian 9x3 Inventory HUD with sleek rounded dark slots.
@@ -84,8 +85,8 @@ public class Inventory extends AbstractDraggable {
                ShapeProperties.create(matrix, sx, sy, SLOT, SLOT)
                   .round(3.5F)
                   .thickness(0.55F)
-                  .outlineColor(occupied ? 0xFF2B2E38 : ModernHudStyle.SLOT_BORDER)
-                  .color(occupied ? 0xFF21242B : ModernHudStyle.SLOT_BG)
+                  .outlineColor(occupied ? UiPalette.lerp(ModernHudStyle.getSlotBorderColor(), HudStyleRenderer.getAccentColor(), 0.22F) : ModernHudStyle.getSlotBorderColor())
+                  .color(occupied ? UiPalette.lerp(ModernHudStyle.getSlotColor(), 0xFFFFFFFF, 0.05F) : ModernHudStyle.getSlotColor())
                   .build()
             );
          }

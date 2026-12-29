@@ -72,13 +72,12 @@ public abstract class InGameHudMixin implements QuickImports {
       EventManager.callEvent(DrawEvent.INSTANCE.set(context, drawEngine, tickCounter.getGameTimeDeltaPartialTick(false)));
       Render2DUtil.onRender(context);
       if (this.minecraft.options.hideGui) {
-         blur.resetRegion();
+         return;
       } else {
          HudProfiler.frameStart();
          HudProfiler.begin(HudProfiler.Section.FRAME_TOTAL);
          List<AbstractDraggable> draggables = Main.getInstance().getDraggableRepository().draggable();
          HudProfiler.begin(HudProfiler.Section.PHASE1_COLLECT_REGIONS);
-         blur.resetRegion();
 
          for (AbstractDraggable draggable : draggables) {
             if (draggable.canDraw(draggable)) {
@@ -90,7 +89,6 @@ public abstract class InGameHudMixin implements QuickImports {
             float scale = draggable.getScaleAnimation().getOutput().floatValue();
             if (!(scale <= 0.01F)) {
                draggable.validPosition();
-               blur.expandRegion(draggable.getRenderX(), draggable.getRenderY(), draggable.getRenderWidth(), draggable.getRenderHeight());
             }
          }
 

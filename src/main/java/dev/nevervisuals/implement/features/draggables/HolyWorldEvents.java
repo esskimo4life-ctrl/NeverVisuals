@@ -91,8 +91,8 @@ public final class HolyWorldEvents extends AbstractDraggable {
    @Override
    public void drawDraggable(GuiGraphics context) {
       var matrix = context.pose();
-      FontRenderer font = Fonts.getSize(12, Fonts.Type.INTER_DEFAULT);
-      FontRenderer badgeFont = Fonts.getSize(10, Fonts.Type.INTER_BOLD);
+      FontRenderer font = Fonts.getSize(11, Fonts.Type.INTER_DEFAULT);
+      FontRenderer badgeFont = Fonts.getSize(10, Fonts.Type.SF_BOLD);
 
       List<Row> drawRows = this.rows;
       if (drawRows.isEmpty() && PlayerIntersectionUtil.isChatOrMenu(mc.screen)) {
@@ -110,28 +110,35 @@ public final class HolyWorldEvents extends AbstractDraggable {
 
       float headerH = HudStyleRenderer.getFramedHeaderHeight();
       float rowH = 16.5F;
-      float width = 160.0F;
+      float width = 162.0F;
       for (Row r : drawRows) {
          float lw = font.getStringWidth(r.left());
          float sw = r.sub().isEmpty() ? 0.0F : font.getStringWidth(" " + r.sub());
          float rw = r.right().isEmpty() ? 0.0F : Math.max(28.0F, badgeFont.getStringWidth(r.right()) + 10.0F);
          width = Math.max(width, 22.0F + lw + sw + (rw > 0.0F ? rw + 14.0F : 8.0F));
       }
-      width = Math.min(260.0F, width);
+      width = Math.min(264.0F, width);
       float height = drawRows.isEmpty() ? headerH + 4.0F : headerH + 4.0F + rowH * drawRows.size() + 3.0F;
       this.setWidth((int) Math.ceil(width));
       this.setHeight((int) Math.ceil(height));
 
       HudStyleRenderer.drawList(matrix, this.getX(), this.getY(), width, height, "Events", UiIcons.MENU_STAR);
       float y = this.getY() + headerH + 3.5F;
-      int textCol = 0xFFF0F2F6;
-      int subCol = 0xFF7A7E8B;
+      int textCol = HudStyleRenderer.getTextColor();
+      int subCol = HudStyleRenderer.getSubTextColor();
       int accentCol = HudStyleRenderer.getAccentColor();
 
       for (int i = 0; i < drawRows.size(); i++) {
          Row r = drawRows.get(i);
+         float dotY = y + (rowH - 5.0F) * 0.5F;
          rectangle.render(
-            ShapeProperties.create(matrix, this.getX() + 8.0F, y + (rowH - 5.0F) * 0.5F, 5.0F, 5.0F)
+            ShapeProperties.create(matrix, this.getX() + 7.5F, dotY - 1.0F, 7.0F, 7.0F)
+               .round(3.5F)
+               .color(UiPalette.withAlpha(r.dotColor(), 0.24F))
+               .build()
+         );
+         rectangle.render(
+            ShapeProperties.create(matrix, this.getX() + 8.5F, dotY, 5.0F, 5.0F)
                .round(2.5F)
                .color(r.dotColor())
                .build()
@@ -139,9 +146,9 @@ public final class HolyWorldEvents extends AbstractDraggable {
          float pillW = r.right().isEmpty() ? 0.0F : Math.max(28.0F, badgeFont.getStringWidth(r.right()) + 10.0F);
          float maxLeft = Math.max(30.0F, width - 22.0F - (pillW > 0.0F ? pillW + 10.0F : 4.0F));
          float lw = font.getStringWidth(r.left());
-         font.drawStringWithScroll(matrix, r.left(), this.getX() + 17.0F, y + 4.0F, Math.min(maxLeft, lw + 2.0F), textCol);
+         font.drawStringWithScroll(matrix, r.left(), this.getX() + 18.0F, y + 4.2F, Math.min(maxLeft, lw + 2.0F), textCol);
          if (!r.sub().isEmpty() && lw + 8.0F < maxLeft) {
-            font.drawLeftInRow(matrix, " " + r.sub(), this.getX() + 17.0F + lw, y, rowH, subCol);
+            font.drawLeftInRow(matrix, " " + r.sub(), this.getX() + 18.0F + lw, y, rowH, subCol);
          }
          if (pillW > 0.0F) {
             float pillH = 12.5F;
@@ -149,7 +156,7 @@ public final class HolyWorldEvents extends AbstractDraggable {
             float py = y + (rowH - pillH) * 0.5F;
             boolean isFirst = (i == 0);
             HudStyleRenderer.drawBadge(matrix, px, py, pillW, pillH, 4.0F, isFirst);
-            badgeFont.drawCenteredInRow(matrix, r.right(), px, py, pillW, pillH, isFirst ? UiPalette.contrastText(accentCol) : 0xFFE4E6ED);
+            badgeFont.drawCenteredInRow(matrix, r.right(), px, py, pillW, pillH, isFirst ? UiPalette.contrastText(accentCol) : 0xFFEAE8F2);
          }
          y += rowH;
       }

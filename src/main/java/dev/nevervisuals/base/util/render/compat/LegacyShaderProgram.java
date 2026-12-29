@@ -22,8 +22,20 @@ public final class LegacyShaderProgram {
    private static final Matrix4f ORTHOGRAPHIC = new Matrix4f();
    private static int previousProgram;
    private static boolean directProgramBound;
+   private static int activeProgramId;
+   private static boolean lastWorldPass;
+   private static int lastWinW;
+   private static int lastWinH;
    private final int programId;
    private final Map<String, LegacyShaderProgram.LegacyUniform> uniformCache = new HashMap<>();
+
+   public static int getActiveProgramId() {
+      return activeProgramId;
+   }
+
+   public int getProgramId() {
+      return this.programId;
+   }
 
    private LegacyShaderProgram(ShaderProgramKey key) {
       Identifier id = key.id();
@@ -67,23 +79,39 @@ public final class LegacyShaderProgram {
       if (directProgramBound) {
          GL20.glUseProgram(previousProgram);
          previousProgram = 0;
+         activeProgramId = 0;
          directProgramBound = false;
       }
    }
 
    public void bind() {
-      GL20.glUseProgram(this.programId);
-      for (int i = 0; i < 4; i++) {
-         GL33.glBindSampler(i, 0);
-      }
+      boolean worldPass = LegacyRenderLayers.isWorldPass();
       Minecraft client = Minecraft.getInstance();
-      if (LegacyRenderLayers.isWorldPass()) {
-         this.setMatrix("ModelViewMat", IDENTITY.identity());
-         this.setMatrix("ProjMat", Render3DUtil.lastProjMat);
-      } else if (client != null && client.getWindow() != null) {
-         ORTHOGRAPHIC.setOrtho(0.0F, client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight(), 0.0F, -1000.0F, 1000.0F);
-         this.setMatrix("ModelViewMat", IDENTITY.identity());
-         this.setMatrix("ProjMat", ORTHOGRAPHIC);
+      int winW = client != null && client.getWindow() != null ? client.getWindow().getGuiScaledWidth() : 0;
+      int winH = client != null && client.getWindow() != null ? client.getWindow().getGuiScaledHeight() : 0;
+      boolean sameProgram = activeProgramId == this.programId;
+      boolean sameMode = sameProgram && lastWorldPass == worldPass && (worldPass || (lastWinW == winW && lastWinH == winH));
+
+      if (!sameProgram) {
+         GL20.glUseProgram(this.programId);
+         activeProgramId = this.programId;
+         for (int i = 0; i < 4; i++) {
+            GL33.glBindSampler(i, 0);
+         }
+      }
+
+      if (!sameMode) {
+         if (worldPass) {
+            this.setMatrix("ModelViewMat", IDENTITY.identity());
+            this.setMatrix("ProjMat", Render3DUtil.lastProjMat);
+         } else if (winW > 0 && winH > 0) {
+            ORTHOGRAPHIC.setOrtho(0.0F, winW, winH, 0.0F, -1000.0F, 1000.0F);
+            this.setMatrix("ModelViewMat", IDENTITY.identity());
+            this.setMatrix("ProjMat", ORTHOGRAPHIC);
+         }
+         lastWorldPass = worldPass;
+         lastWinW = winW;
+         lastWinH = winH;
       }
 
       LegacyShaderProgram.LegacyUniform color = this.getUniform("ColorModulator");
@@ -91,14 +119,16 @@ public final class LegacyShaderProgram {
          color.set(GLCompat.getShaderRed(), GLCompat.getShaderGreen(), GLCompat.getShaderBlue(), GLCompat.getShaderAlpha());
       }
 
-      LegacyShaderProgram.LegacyUniform sampler = this.getUniform("Sampler0");
-      if (sampler.location >= 0) {
-         sampler.set(0);
-      }
+      if (!sameProgram) {
+         LegacyShaderProgram.LegacyUniform sampler = this.getUniform("Sampler0");
+         if (sampler.location >= 0) {
+            sampler.set(0);
+         }
 
-      LegacyShaderProgram.LegacyUniform inputSampler = this.getUniform("InputSampler");
-      if (inputSampler.location >= 0) {
-         inputSampler.set(0);
+         LegacyShaderProgram.LegacyUniform inputSampler = this.getUniform("InputSampler");
+         if (inputSampler.location >= 0) {
+            inputSampler.set(0);
+         }
       }
    }
 

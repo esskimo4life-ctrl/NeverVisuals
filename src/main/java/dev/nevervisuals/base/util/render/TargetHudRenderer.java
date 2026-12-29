@@ -248,12 +248,12 @@ public final class TargetHudRenderer implements QuickImports {
          nameFont.drawLeftInRow(matrix, displayName, tx, nameRowY, 11.5F, HudStyleRenderer.getTextColor());
       }
 
-      // Line 2: "HP • 20" (+ optional absorption)
+      // Line 2: "HP · 20" (+ optional absorption)
       float line2Y = y + 18.5F;
       float cx = tx;
       subFont.drawLeftInRow(matrix, "HP", cx, line2Y, 10.0F, ModernHudStyle.SUB_TEXT_COLOR);
       cx += subFont.getStringWidth("HP");
-      String dot = " • ";
+      String dot = " · ";
       subFont.drawLeftInRow(matrix, dot, cx, line2Y, 10.0F, HudStyleRenderer.getAccentColor());
       cx += subFont.getStringWidth(dot);
       String hpNum = String.valueOf(Math.round(rawHp));

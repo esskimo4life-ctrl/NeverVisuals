@@ -336,9 +336,11 @@ public class FontRenderer implements QuickImports {
    }
 
    public void drawStringWithFadeout(Object matrix, String text, double x, double y, float maxWidth, float fadeStart, int color) {
-      TextFactoryEvent event = new TextFactoryEvent(text);
-      EventManager.callEvent(event);
-      text = event.getText();
+      if (EventManager.hasTextFactoryListeners()) {
+         TextFactoryEvent event = new TextFactoryEvent(text);
+         EventManager.callEvent(event);
+         text = event.getText();
+      }
       String t = text;
       float startX = (float)x;
       float fs = fadeStart;
@@ -535,16 +537,20 @@ public class FontRenderer implements QuickImports {
    }
 
    public void drawString(Object matrix, String text, double x, double y, int color) {
-      TextFactoryEvent event = new TextFactoryEvent(text);
-      EventManager.callEvent(event);
-      text = event.getText();
+      if (EventManager.hasTextFactoryListeners()) {
+         TextFactoryEvent event = new TextFactoryEvent(text);
+         EventManager.callEvent(event);
+         text = event.getText();
+      }
       this.renderTextWithColorCodes(matrix, text, (float)x, (float)y, color);
    }
 
    public void drawGradientString(Object matrix, String text, double x, double y, int colorStart, int colorEnd) {
-      TextFactoryEvent event = new TextFactoryEvent(text);
-      EventManager.callEvent(event);
-      text = event.getText();
+      if (EventManager.hasTextFactoryListeners()) {
+         TextFactoryEvent event = new TextFactoryEvent(text);
+         EventManager.callEvent(event);
+         text = event.getText();
+      }
       String t = text;
       int totalChars = Math.max(1, t.length() - 1);
       this.renderTextPerChar(matrix, t, (float)x, (float)y, (idx, ch) -> this.interpolateColor(colorStart, colorEnd, (float)idx / totalChars));
@@ -574,9 +580,11 @@ public class FontRenderer implements QuickImports {
    public void drawWaveGradientString(
       Object matrix, String text, double x, double y, int[] keyframeColors, double durationSec, double delayPerCharSec, float minBrightness
    ) {
-      TextFactoryEvent event = new TextFactoryEvent(text);
-      EventManager.callEvent(event);
-      text = event.getText();
+      if (EventManager.hasTextFactoryListeners()) {
+         TextFactoryEvent event = new TextFactoryEvent(text);
+         EventManager.callEvent(event);
+         text = event.getText();
+      }
       ANIMATION_TIME = System.currentTimeMillis() / 1000.0;
       int[] palette = this.sanitizeKeyframeColors(keyframeColors);
       int[] normalizedPalette = this.normalizePaletteBrightness(palette, this.clamp01(minBrightness));
@@ -605,9 +613,11 @@ public class FontRenderer implements QuickImports {
    }
 
    public float getStringWidth(String text) {
-      TextFactoryEvent event = new TextFactoryEvent(text);
-      EventManager.callEvent(event);
-      text = event.getText();
+      if (EventManager.hasTextFactoryListeners()) {
+         TextFactoryEvent event = new TextFactoryEvent(text);
+         EventManager.callEvent(event);
+         text = event.getText();
+      }
       float perCharExtra = 0.0F * this.pixelSize + 0.0F;
       float currentLine = 0.0F;
       float maxPreviousLines = 0.0F;
@@ -722,9 +732,11 @@ public class FontRenderer implements QuickImports {
 
    public void drawCenteredInRow(Object matrix, String text, double rowLeft, double rowTop, double rowWidth, double rowHeight, int color) {
       if (text != null && !text.isEmpty()) {
-         TextFactoryEvent event = new TextFactoryEvent(text);
-         EventManager.callEvent(event);
-         text = event.getText();
+         if (EventManager.hasTextFactoryListeners()) {
+            TextFactoryEvent event = new TextFactoryEvent(text);
+            EventManager.callEvent(event);
+            text = event.getText();
+         }
          if (text == null || text.isEmpty()) {
             return;
          }
@@ -804,9 +816,11 @@ public class FontRenderer implements QuickImports {
 
    public void drawLeftInRow(Object matrix, String text, double x, double rowTop, double rowHeight, int color) {
       if (text != null && !text.isEmpty()) {
-         TextFactoryEvent event = new TextFactoryEvent(text);
-         EventManager.callEvent(event);
-         text = event.getText();
+         if (EventManager.hasTextFactoryListeners()) {
+            TextFactoryEvent event = new TextFactoryEvent(text);
+            EventManager.callEvent(event);
+            text = event.getText();
+         }
          if (text == null || text.isEmpty()) {
             return;
          }
@@ -1227,14 +1241,14 @@ public class FontRenderer implements QuickImports {
          u_Range = range;
       }
 
-      if (0.0F != u_Thickness) {
-         shader.getUniform("Thickness").set(0.0F);
-         u_Thickness = 0.0F;
+      if (0.025F != u_Thickness) {
+         shader.getUniform("Thickness").set(0.025F);
+         u_Thickness = 0.025F;
       }
 
-      if (0.5F != u_Smoothness) {
-         shader.getUniform("Smoothness").set(0.5F);
-         u_Smoothness = 0.5F;
+      if (0.24F != u_Smoothness) {
+         shader.getUniform("Smoothness").set(0.24F);
+         u_Smoothness = 0.24F;
       }
 
       if (u_Outline != 0) {

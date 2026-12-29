@@ -41,8 +41,8 @@ public final class Keybinds extends AbstractDraggable {
    @Override
    public void drawDraggable(GuiGraphics context) {
       var matrix = context.pose();
-      FontRenderer font = Fonts.getSize(12, Fonts.Type.INTER_DEFAULT);
-      FontRenderer keyFont = Fonts.getSize(10, Fonts.Type.INTER_BOLD);
+      FontRenderer font = Fonts.getSize(11, Fonts.Type.INTER_DEFAULT);
+      FontRenderer keyFont = Fonts.getSize(10, Fonts.Type.SF_BOLD);
 
       List<Entry> rows = active;
       if (rows.isEmpty() && PlayerIntersectionUtil.isChatOrMenu(mc.screen)) {

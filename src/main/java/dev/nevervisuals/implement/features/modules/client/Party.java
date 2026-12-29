@@ -266,7 +266,7 @@ public class Party extends Module {
                if (projected.z > 0.0 && projected.z < 1.0) {
                   int dist = (int)Math.round(mc.player.distanceTo(player));
                   int hp = Math.round(player.getHealth() + player.getAbsorptionAmount());
-                  String badge = name + "  •  " + hp + " HP  •  " + dist + "m";
+                  String badge = name + "  ·  " + hp + " HP  ·  " + dist + "m";
                   float tw = rowFont.getStringWidth(badge);
                   float bx = (float)projected.x - (tw + 10.0F) * 0.5F;
                   float by = (float)projected.y - 16.0F;

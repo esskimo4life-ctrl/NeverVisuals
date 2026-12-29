@@ -108,7 +108,7 @@ public final class PartyWaypointManager implements QuickImports {
          }
          int dist = (int)Math.round(mc.player.position().distanceTo(wp.pos()));
          long secLeft = Math.max(0L, (wp.expireMs() - now + 999L) / 1000L);
-         String tag = (wp.helpCallout() ? "[HELP] " : "[PING] ") + wp.label() + " • " + dist + "m (" + secLeft + "s)";
+         String tag = (wp.helpCallout() ? "[HELP] " : "[PING] ") + wp.label() + " · " + dist + "m (" + secLeft + "s)";
          float tw = font.getStringWidth(tag);
          float bx = (float)projected.x - (tw + 12.0F) * 0.5F;
          float by = (float)projected.y - 16.0F;

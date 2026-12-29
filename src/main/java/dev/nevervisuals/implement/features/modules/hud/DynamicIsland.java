@@ -7,13 +7,12 @@ import dev.nevervisuals.api.feature.module.setting.implement.ValueSetting;
 import dev.nevervisuals.base.util.other.Instance;
 
 /**
- * Dynamic Island pill at the top-center of the screen.
+ * iPhone-style Dynamic Island notch at top-center replacing standalone Notifications.
  */
 public class DynamicIsland extends Module {
    public final BooleanSetting showTime = new BooleanSetting("setting.dynamicisland.time.name", "setting.dynamicisland.time.desc").setValue(true);
    public final BooleanSetting showFps = new BooleanSetting("setting.dynamicisland.fps.name", "setting.dynamicisland.fps.desc").setValue(true);
    public final BooleanSetting showPing = new BooleanSetting("setting.dynamicisland.ping.name", "setting.dynamicisland.ping.desc").setValue(true);
-   public final BooleanSetting showPvpState = new BooleanSetting("setting.dynamicisland.pvp.name", "setting.dynamicisland.pvp.desc").setValue(true);
    public final BooleanSetting showNotifications = new BooleanSetting("setting.dynamicisland.notif.name", "setting.dynamicisland.notif.desc").setValue(true);
    public final ValueSetting draggableScale = new ValueSetting("setting.dynamicisland.draggablescale.name", "setting.dynamicisland.draggablescale.desc")
       .setValue(1.0F)
@@ -25,6 +24,7 @@ public class DynamicIsland extends Module {
 
    public DynamicIsland() {
       super("module.dynamicisland.name", ModuleCategory.HUD);
-      this.setup(this.showTime, this.showFps, this.showPing, this.showPvpState, this.showNotifications, this.draggableScale);
+      this.setup(this.showTime, this.showFps, this.showPing, this.showNotifications, this.draggableScale);
+      this.setStateSilent(true);
    }
 }

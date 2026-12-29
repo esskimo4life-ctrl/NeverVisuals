@@ -11,6 +11,8 @@ import dev.nevervisuals.api.system.shape.implement.RectangleBatch;
 import dev.nevervisuals.base.util.math.MathUtil;
 import dev.nevervisuals.base.util.render.compat.GLCompat;
 import dev.nevervisuals.base.util.render.compat.LegacyShaderProgram;
+import dev.nevervisuals.base.util.render.compat.RawFramebuffer;
+import net.minecraft.client.Minecraft;
 
 public final class HudRenderPipeline {
    private static final int LAYER_COUNT = HudRenderPipeline.VanillaLayer.values().length;
@@ -59,29 +61,68 @@ public final class HudRenderPipeline {
          GLCompat.disableDepthTest();
 
          try {
-            BlurBatch batch0 = BlurBatch.active();
-            if (batch0 != null) {
-               batch0.end();
+            Minecraft mc = Minecraft.getInstance();
+            boolean canBind = !RawFramebuffer.hasManagedBinding() && mc != null && mc.gameRenderer != null && mc.getMainRenderTarget() != null;
+
+            if (canBind) {
+               try (RawFramebuffer.Binding ignored = RawFramebuffer.bind(mc.getMainRenderTarget())) {
+                  BlurBatch batch0 = BlurBatch.active();
+                  if (batch0 != null) {
+                     batch0.end();
+                  }
+               }
+            } else {
+               BlurBatch batch0 = BlurBatch.active();
+               if (batch0 != null) {
+                  batch0.end();
+               }
             }
 
             this.flushVanilla(HudRenderPipeline.VanillaLayer.AFTER_BLUR);
-            RectangleBatch batch1 = RectangleBatch.active();
-            if (batch1 != null) {
-               batch1.end();
+            if (canBind) {
+               try (RawFramebuffer.Binding ignored = RawFramebuffer.bind(mc.getMainRenderTarget())) {
+                  RectangleBatch batch1 = RectangleBatch.active();
+                  if (batch1 != null) {
+                     batch1.end();
+                  }
+               }
+            } else {
+               RectangleBatch batch1 = RectangleBatch.active();
+               if (batch1 != null) {
+                  batch1.end();
+               }
             }
 
             this.flushVanilla(HudRenderPipeline.VanillaLayer.AFTER_RECT);
             this.flushOutlines();
             this.flushVanilla(HudRenderPipeline.VanillaLayer.AFTER_OUTLINE);
-            FontRenderer.FontBatch batch3 = FontRenderer.activeBatch();
-            if (batch3 != null) {
-               batch3.end();
+            if (canBind) {
+               try (RawFramebuffer.Binding ignored = RawFramebuffer.bind(mc.getMainRenderTarget())) {
+                  FontRenderer.FontBatch batch3 = FontRenderer.activeBatch();
+                  if (batch3 != null) {
+                     batch3.end();
+                  }
+               }
+            } else {
+               FontRenderer.FontBatch batch3 = FontRenderer.activeBatch();
+               if (batch3 != null) {
+                  batch3.end();
+               }
             }
 
             this.flushVanilla(HudRenderPipeline.VanillaLayer.AFTER_FONT);
-            ArcBatch batch4 = ArcBatch.active();
-            if (batch4 != null) {
-               batch4.end();
+            if (canBind) {
+               try (RawFramebuffer.Binding ignored = RawFramebuffer.bind(mc.getMainRenderTarget())) {
+                  ArcBatch batch4 = ArcBatch.active();
+                  if (batch4 != null) {
+                     batch4.end();
+                  }
+               }
+            } else {
+               ArcBatch batch4 = ArcBatch.active();
+               if (batch4 != null) {
+                  batch4.end();
+               }
             }
 
             this.flushVanilla(HudRenderPipeline.VanillaLayer.AFTER_ARC);

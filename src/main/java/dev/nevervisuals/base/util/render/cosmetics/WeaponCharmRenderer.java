@@ -1,5 +1,6 @@
 package dev.nevervisuals.base.util.render.cosmetics;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -9,8 +10,11 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -26,9 +30,23 @@ import net.minecraft.world.phys.Vec3;
  * Supports swords, axes, bow, crossbow, mace, and trident (main hand + optional offhand).
  */
 public final class WeaponCharmRenderer {
-   private static final Identifier WHITE = Identifier.fromNamespaceAndPath("nevervisuals", "textures/ui/avatars/white.png");
+   private static final Identifier WHITE_ID = Identifier.fromNamespaceAndPath("nevervisuals", "dynamic/charm_white");
+   private static volatile boolean whiteTextureRegistered = false;
    private static final Map<String, List<Box>> MESH_CACHE = new java.util.HashMap<>();
    private static final Map<InteractionHand, PendulumState> STATES = new EnumMap<>(InteractionHand.class);
+
+   private static Identifier getWhiteTexture() {
+      if (!whiteTextureRegistered) {
+         Minecraft mc = Minecraft.getInstance();
+         if (mc != null && mc.getTextureManager() != null) {
+            NativeImage img = new NativeImage(NativeImage.Format.RGBA, 1, 1, false);
+            img.setPixel(0, 0, 0xFFFFFFFF);
+            mc.getTextureManager().register(WHITE_ID, new DynamicTexture(() -> "nevervisuals_charm_white", img));
+            whiteTextureRegistered = true;
+         }
+      }
+      return WHITE_ID;
+   }
 
    private static final class PendulumState {
       float angX;
@@ -79,42 +97,42 @@ public final class WeaponCharmRenderer {
       boolean rightHand = displayContext == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
       float side = rightHand ? 1.0F : -1.0F;
 
-      // Weapon-specific anchor offsets in first-person item space
+      // Weapon-specific anchor offsets in first-person item space (raised into clear viewport)
       float ax;
       float ay;
       float az;
       switch (type) {
          case SWORD -> {
-            ax = -0.05F * side;
-            ay = -0.14F;
-            az = -0.06F;
+            ax = -0.07F * side;
+            ay = 0.18F;
+            az = 0.02F;
          }
          case AXE -> {
-            ax = -0.04F * side;
-            ay = 0.02F;
-            az = -0.10F;
+            ax = -0.05F * side;
+            ay = 0.22F;
+            az = 0.0F;
          }
          case BOW -> {
             float draw = player.isUsingItem() && player.getUsedItemHand() == hand
                ? Math.min(1.0F, player.getTicksUsingItem() / 20.0F) : 0.0F;
             ax = -0.03F * side;
-            ay = -0.22F - draw * 0.03F;
-            az = 0.04F + draw * 0.05F;
+            ay = 0.08F - draw * 0.02F;
+            az = 0.04F;
          }
          case CROSSBOW -> {
-            ax = 0.04F * side;
-            ay = -0.10F;
-            az = -0.16F;
-         }
-         case MACE -> {
-            ax = -0.04F * side;
-            ay = 0.04F;
+            ax = 0.07F * side;
+            ay = 0.10F;
             az = -0.08F;
          }
+         case MACE -> {
+            ax = -0.05F * side;
+            ay = 0.22F;
+            az = 0.0F;
+         }
          case TRIDENT -> {
-            ax = -0.04F * side;
-            ay = 0.08F;
-            az = -0.06F;
+            ax = -0.05F * side;
+            ay = 0.24F;
+            az = 0.0F;
          }
          default -> {
             return;
@@ -124,10 +142,11 @@ public final class WeaponCharmRenderer {
       PendulumState st = STATES.computeIfAbsent(hand, h -> new PendulumState());
       updatePhysics(st, player, swingProgress, side, mod.swingPhysics.isValue());
 
-      float s = mod.scale.getValue() * 0.14F;
+      float s = mod.scale.getValue() * 0.115F;
       boolean showChain = mod.showChain.isValue();
       String charmName = mod.charm.getSelected();
       List<Box> boxes = MESH_CACHE.computeIfAbsent(charmName, WeaponCharmRenderer::buildCharmMesh);
+      int lit = LightTexture.pack(Math.max(12, LightTexture.block(light)), Math.max(12, LightTexture.sky(light)));
 
       matrices.pushPose();
       matrices.translate(ax, ay, az);
@@ -136,13 +155,13 @@ public final class WeaponCharmRenderer {
       matrices.scale(s, s, s);
 
       final int overlay = OverlayTexture.NO_OVERLAY;
-      queue.submitCustomGeometry(matrices, RenderTypes.entityCutout(WHITE), (pose, vc) -> {
+      queue.submitCustomGeometry(matrices, RenderTypes.entityCutoutNoCull(getWhiteTexture()), (pose, vc) -> {
          if (showChain) {
-            emitChain(pose, vc, light, overlay);
+            emitChain(pose, vc, lit, overlay);
          }
-         float dropY = showChain ? -1.45F : -0.35F;
+         float dropY = showChain ? -0.85F : -0.25F;
          for (Box b : boxes) {
-            emitBox(pose, vc, b.x1, b.y1 + dropY, b.z1, b.x2, b.y2 + dropY, b.z2, b.argb, light, overlay);
+            emitBox(pose, vc, b.x1, b.y1 + dropY, b.z1, b.x2, b.y2 + dropY, b.z2, b.argb, lit, overlay);
          }
       });
 
@@ -313,6 +332,14 @@ public final class WeaponCharmRenderer {
       list.add(new Box(x1, y1, z1, x2, y2, z2, argb));
    }
 
+   private static int shade(int argb, float factor) {
+      int a = (argb >>> 24) & 0xFF;
+      int r = Math.min(255, Math.round(((argb >> 16) & 0xFF) * factor));
+      int g = Math.min(255, Math.round(((argb >> 8) & 0xFF) * factor));
+      int b = Math.min(255, Math.round((argb & 0xFF) * factor));
+      return (a << 24) | (r << 16) | (g << 8) | b;
+   }
+
    private static void emitBox(
       PoseStack.Pose p,
       VertexConsumer vc,
@@ -326,36 +353,40 @@ public final class WeaponCharmRenderer {
       int light,
       int overlay
    ) {
+      int cTop = shade(argb, 1.00F);
+      int cBot = shade(argb, 0.65F);
+      int cFB = shade(argb, 0.90F);
+      int cLR = shade(argb, 0.80F);
       // +Y top
-      v(p, vc, x1, y2, z1, 0, 1, 0, argb, light, overlay);
-      v(p, vc, x1, y2, z2, 0, 1, 0, argb, light, overlay);
-      v(p, vc, x2, y2, z2, 0, 1, 0, argb, light, overlay);
-      v(p, vc, x2, y2, z1, 0, 1, 0, argb, light, overlay);
+      v(p, vc, x1, y2, z1, 0, 1, 0, cTop, light, overlay);
+      v(p, vc, x1, y2, z2, 0, 1, 0, cTop, light, overlay);
+      v(p, vc, x2, y2, z2, 0, 1, 0, cTop, light, overlay);
+      v(p, vc, x2, y2, z1, 0, 1, 0, cTop, light, overlay);
       // -Y bottom
-      v(p, vc, x1, y1, z2, 0, -1, 0, argb, light, overlay);
-      v(p, vc, x1, y1, z1, 0, -1, 0, argb, light, overlay);
-      v(p, vc, x2, y1, z1, 0, -1, 0, argb, light, overlay);
-      v(p, vc, x2, y1, z2, 0, -1, 0, argb, light, overlay);
+      v(p, vc, x1, y1, z2, 0, -1, 0, cBot, light, overlay);
+      v(p, vc, x1, y1, z1, 0, -1, 0, cBot, light, overlay);
+      v(p, vc, x2, y1, z1, 0, -1, 0, cBot, light, overlay);
+      v(p, vc, x2, y1, z2, 0, -1, 0, cBot, light, overlay);
       // +Z front
-      v(p, vc, x1, y1, z2, 0, 0, 1, argb, light, overlay);
-      v(p, vc, x2, y1, z2, 0, 0, 1, argb, light, overlay);
-      v(p, vc, x2, y2, z2, 0, 0, 1, argb, light, overlay);
-      v(p, vc, x1, y2, z2, 0, 0, 1, argb, light, overlay);
+      v(p, vc, x1, y1, z2, 0, 0, 1, cFB, light, overlay);
+      v(p, vc, x2, y1, z2, 0, 0, 1, cFB, light, overlay);
+      v(p, vc, x2, y2, z2, 0, 0, 1, cFB, light, overlay);
+      v(p, vc, x1, y2, z2, 0, 0, 1, cFB, light, overlay);
       // -Z back
-      v(p, vc, x2, y1, z1, 0, 0, -1, argb, light, overlay);
-      v(p, vc, x1, y1, z1, 0, 0, -1, argb, light, overlay);
-      v(p, vc, x1, y2, z1, 0, 0, -1, argb, light, overlay);
-      v(p, vc, x2, y2, z1, 0, 0, -1, argb, light, overlay);
+      v(p, vc, x2, y1, z1, 0, 0, -1, cFB, light, overlay);
+      v(p, vc, x1, y1, z1, 0, 0, -1, cFB, light, overlay);
+      v(p, vc, x1, y2, z1, 0, 0, -1, cFB, light, overlay);
+      v(p, vc, x2, y2, z1, 0, 0, -1, cFB, light, overlay);
       // +X right
-      v(p, vc, x2, y1, z2, 1, 0, 0, argb, light, overlay);
-      v(p, vc, x2, y1, z1, 1, 0, 0, argb, light, overlay);
-      v(p, vc, x2, y2, z1, 1, 0, 0, argb, light, overlay);
-      v(p, vc, x2, y2, z2, 1, 0, 0, argb, light, overlay);
+      v(p, vc, x2, y1, z2, 1, 0, 0, cLR, light, overlay);
+      v(p, vc, x2, y1, z1, 1, 0, 0, cLR, light, overlay);
+      v(p, vc, x2, y2, z1, 1, 0, 0, cLR, light, overlay);
+      v(p, vc, x2, y2, z2, 1, 0, 0, cLR, light, overlay);
       // -X left
-      v(p, vc, x1, y1, z1, -1, 0, 0, argb, light, overlay);
-      v(p, vc, x1, y1, z2, -1, 0, 0, argb, light, overlay);
-      v(p, vc, x1, y2, z2, -1, 0, 0, argb, light, overlay);
-      v(p, vc, x1, y2, z1, -1, 0, 0, argb, light, overlay);
+      v(p, vc, x1, y1, z1, -1, 0, 0, cLR, light, overlay);
+      v(p, vc, x1, y1, z2, -1, 0, 0, cLR, light, overlay);
+      v(p, vc, x1, y2, z2, -1, 0, 0, cLR, light, overlay);
+      v(p, vc, x1, y2, z1, -1, 0, 0, cLR, light, overlay);
    }
 
    private static void v(

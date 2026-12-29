@@ -104,8 +104,8 @@ public class CoolDowns extends AbstractDraggable {
    @Override
    public void drawDraggable(GuiGraphics context) {
       Matrix3x2fStack matrix = context.pose();
-      FontRenderer rowFont = Fonts.getSize(12, Fonts.Type.INTER_DEFAULT);
-      FontRenderer timeFont = Fonts.getSize(11, Fonts.Type.INTER_BOLD);
+      FontRenderer rowFont = Fonts.getSize(11, Fonts.Type.INTER_DEFAULT);
+      FontRenderer timeFont = Fonts.getSize(10, Fonts.Type.SF_BOLD);
       boolean showHeader = dev.nevervisuals.implement.features.modules.hud.CoolDowns.getInstance().getShowHeader().isValue();
       float headerH = showHeader ? HudStyleRenderer.getFramedHeaderHeight() : 0.0F;
       float rowH = 16.0F;

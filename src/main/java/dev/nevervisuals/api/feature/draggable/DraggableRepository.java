@@ -3,12 +3,10 @@ package dev.nevervisuals.api.feature.draggable;
 import java.util.ArrayList;
 import java.util.List;
 import dev.nevervisuals.implement.features.draggables.Armor;
-import dev.nevervisuals.implement.features.draggables.CombatInfo;
 import dev.nevervisuals.implement.features.draggables.CoolDowns;
 import dev.nevervisuals.implement.features.draggables.HotBar;
 import dev.nevervisuals.implement.features.draggables.Inventory;
 import dev.nevervisuals.implement.features.draggables.Keystrokes;
-import dev.nevervisuals.implement.features.draggables.Notifications;
 import dev.nevervisuals.implement.features.draggables.NowPlaying;
 import dev.nevervisuals.implement.features.draggables.PlayerInfo;
 import dev.nevervisuals.implement.features.draggables.Potions;
@@ -36,15 +34,12 @@ public class DraggableRepository {
          new Watermark(),
          new Inventory(),
          new CoolDowns(),
-         new Notifications(),
          new ScoreBoard(),
          new HotBar(),
          new PlayerInfo(),
          new Keystrokes(),
          new dev.nevervisuals.implement.features.draggables.Keybinds(),
          new NowPlaying(),
-         new CombatInfo(),
-         new dev.nevervisuals.implement.features.draggables.CombatTimer(),
          new dev.nevervisuals.implement.features.draggables.DynamicIsland(),
          new dev.nevervisuals.implement.features.draggables.HolyWorldEvents()
       );
@@ -71,7 +66,7 @@ public class DraggableRepository {
       var modules = dev.nevervisuals.api.feature.module.ModuleProvider.getInstance();
       var window = net.minecraft.client.Minecraft.getInstance().getWindow();
       float scale = Math.max(0.5F, Math.min(window.getGuiScaledWidth() / 640F, window.getGuiScaledHeight() / 296F));
-      for (String name : List.of("Watermark", "Keybinds", "Potions", "CoolDowns", "Armor", "HotBar")) {
+      for (String name : List.of("Watermark", "Keybinds", "Potions", "CoolDowns", "Armor", "HotBar", "DynamicIsland")) {
          AbstractDraggable widget = get(name);
          if (enable) modules.get(name).setStateSilent(true);
          widget.setCustomScale(scale);

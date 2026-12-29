@@ -198,13 +198,16 @@ public class NeverTitleScreen extends Screen implements QuickImports {
    }
 
    @Override
+   protected void init() {
+      super.init();
+      this.newMode = MainMenuStore.isNewMode();
+   }
+
+   @Override
    public void removed() {
       super.removed();
       try {
          if (mc != null && mc.getTextureManager() != null) {
-            if (this.shownTheme != null) {
-               mc.getTextureManager().release(this.shownTheme.bgTex);
-            }
             if (this.prevTheme != null && this.prevTheme != this.shownTheme) {
                mc.getTextureManager().release(this.prevTheme.bgTex);
             }
