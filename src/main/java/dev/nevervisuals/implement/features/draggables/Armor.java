@@ -131,7 +131,7 @@ public class Armor extends AbstractDraggable {
                   float barX = sx + 1.5F;
                   float barY = y + h - 3.6F;
                   float barH = 1.8F;
-                  rectangle.render(ShapeProperties.create(matrix, barX, barY, barW, barH).round(0.9F).color(0x2AFFFFFF).build());
+                  rectangle.render(ShapeProperties.create(matrix, barX, barY, barW, barH).round(0.9F).color(ModernHudStyle.BAR_TRACK).build());
                   rectangle.render(ShapeProperties.create(matrix, barX, barY, Math.max(barH, barW * frac), barH).round(0.9F).color(durCol).build());
                }
 
@@ -193,7 +193,7 @@ public class Armor extends AbstractDraggable {
          float pBarX = bannerX + 5.0F;
          float pBarW = bannerW - 10.0F;
          float pBarY = bannerY + bannerH - 3.0F;
-         rectangle.render(ShapeProperties.create(matrix, pBarX, pBarY, pBarW, 1.8F).round(0.9F).color(0x28FFFFFF).build());
+         rectangle.render(ShapeProperties.create(matrix, pBarX, pBarY, pBarW, 1.8F).round(0.9F).color(ModernHudStyle.BAR_TRACK).build());
          rectangle.render(ShapeProperties.create(matrix, pBarX, pBarY, Math.max(1.8F, pBarW * frac), 1.8F).round(0.9F).color(eCol).build());
       }
    }

@@ -12,21 +12,22 @@ import dev.nevervisuals.implement.features.modules.client.holyworld.HolyWorldApi
 import dev.nevervisuals.implement.features.modules.client.holyworld.HolyWorldApiManager.LiteVoting;
 import dev.nevervisuals.implement.features.modules.client.holyworld.HolyWorldApiManager.Snapshot;
 import dev.nevervisuals.implement.menu.styled.UiIcons;
+import dev.nevervisuals.implement.menu.styled.UiPalette;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
- * Draggable HUD list showing live HolyWorld Lite events, death mines, votings and AutoMine timer.
+ * Unified 1:1 obsidian Events HUD showing live HolyWorld Lite events, death mines, votings and AutoMine timer.
  */
 public final class HolyWorldEvents extends AbstractDraggable {
-   private record Row(String left, String right, int dotColor) {
+   private record Row(String left, String sub, String right, int dotColor) {
    }
 
    private final List<Row> rows = new ArrayList<>();
 
    public HolyWorldEvents() {
-      super("HolyWorldEvents", 10, 78, 152, 48, true);
+      super("HolyWorldEvents", 10, 78, 166, 56, true);
    }
 
    @Override
@@ -52,8 +53,7 @@ public final class HolyWorldEvents extends AbstractDraggable {
       if (mod.showAutoMine.isValue()) {
          AutoMineState mine = api.getAutoMineState();
          if (mine != null) {
-            String left = mine.dimension() + " · " + mine.rarity();
-            this.rows.add(new Row(left, HolyWorldApiManager.formatCountdown(mine.nextResetMs()), HudStyleRenderer.getAccentColor()));
+            this.rows.add(new Row(mine.dimension(), mine.rarity(), HolyWorldApiManager.formatCountdown(mine.nextResetMs()), HudStyleRenderer.getAccentColor()));
          }
       }
 
@@ -68,12 +68,9 @@ public final class HolyWorldEvents extends AbstractDraggable {
             if (!HolyWorldApiManager.matchesEventFilter(ev, filter)) {
                continue;
             }
-            String label = ev.displayName();
-            if (!ev.isMine() && ev.rarity() != HolyWorldApiManager.Rarity.NORMAL) {
-               label += " · " + ev.rareLabel();
-            }
+            String sub = (!ev.isMine() && ev.rarity() != HolyWorldApiManager.Rarity.NORMAL) ? ev.rareLabel() : "";
             int color = ev.isMine() ? 0xFFFF5E6C : ev.rarity().color;
-            this.rows.add(new Row(label, ev.shortServer(), color));
+            this.rows.add(new Row(ev.displayName(), sub, ev.shortServer(), color));
          }
       }
 
@@ -86,7 +83,7 @@ public final class HolyWorldEvents extends AbstractDraggable {
                continue;
             }
             var top = v.candidates().getFirst();
-            this.rows.add(new Row("Голос: " + top.name() + " (" + top.votes() + ")", v.shortServer(), 0xFFA78BFA));
+            this.rows.add(new Row("Голос: " + top.name(), "(" + top.votes() + ")", v.shortServer(), 0xFFA78BFA));
          }
       }
    }
@@ -94,49 +91,65 @@ public final class HolyWorldEvents extends AbstractDraggable {
    @Override
    public void drawDraggable(GuiGraphics context) {
       var matrix = context.pose();
-      FontRenderer font = Fonts.getSize(13, Fonts.Type.INTER_DEFAULT);
-      FontRenderer rightFont = Fonts.getSize(12, Fonts.Type.INTER_BOLD);
+      FontRenderer font = Fonts.getSize(12, Fonts.Type.INTER_DEFAULT);
+      FontRenderer badgeFont = Fonts.getSize(10, Fonts.Type.INTER_BOLD);
 
       List<Row> drawRows = this.rows;
       if (drawRows.isEmpty() && PlayerIntersectionUtil.isChatOrMenu(mc.screen)) {
          Snapshot snap = HolyWorldApiManager.getInstance().getSnapshot();
          if (snap.loading()) {
-            drawRows = List.of(new Row("Загрузка API...", "", HudStyleRenderer.getAccentColor()));
+            drawRows = List.of(new Row("Загрузка API...", "", "...", HudStyleRenderer.getAccentColor()));
          } else {
             drawRows = List.of(
-               new Row("Смертельная шахта", "Дуо #22", 0xFFFF5E6C),
-               new Row("Ценный груз · Взрывной", "Трио #14", 0xFFFFC145)
+               new Row("Смертельная шахта", "15:00", "Дуо #22", 0xFFFF5E6C),
+               new Row("Ценный груз", "16:45", "Трио #14", 0xFFFFC145),
+               new Row("Шахта", "17:30", "Соло #5", HudStyleRenderer.getAccentColor())
             );
          }
       }
 
-      float width = 148.0F;
+      float headerH = HudStyleRenderer.getFramedHeaderHeight();
+      float rowH = 16.5F;
+      float width = 160.0F;
       for (Row r : drawRows) {
          float lw = font.getStringWidth(r.left());
-         float rw = rightFont.getStringWidth(r.right());
-         width = Math.max(width, 28.0F + lw + (rw > 0.0F ? rw + 12.0F : 0.0F));
+         float sw = r.sub().isEmpty() ? 0.0F : font.getStringWidth(" " + r.sub());
+         float rw = r.right().isEmpty() ? 0.0F : Math.max(28.0F, badgeFont.getStringWidth(r.right()) + 10.0F);
+         width = Math.max(width, 22.0F + lw + sw + (rw > 0.0F ? rw + 14.0F : 8.0F));
       }
       width = Math.min(260.0F, width);
-      float rowH = 14.5F;
+      float height = drawRows.isEmpty() ? headerH + 4.0F : headerH + 4.0F + rowH * drawRows.size() + 3.0F;
       this.setWidth((int) Math.ceil(width));
-      this.setHeight(drawRows.isEmpty() ? 19 : Math.round(25.0F + rowH * drawRows.size()));
+      this.setHeight((int) Math.ceil(height));
 
-      HudStyleRenderer.drawList(matrix, this.getX(), this.getY(), width, this.getHeight(), "HolyWorld Lite", UiIcons.SERVER_HOLYWORLD);
-      float y = this.getY() + 22.0F;
-      int textCol = HudStyleRenderer.getTextColor();
+      HudStyleRenderer.drawList(matrix, this.getX(), this.getY(), width, height, "Events", UiIcons.MENU_STAR);
+      float y = this.getY() + headerH + 3.5F;
+      int textCol = 0xFFF0F2F6;
+      int subCol = 0xFF7A7E8B;
       int accentCol = HudStyleRenderer.getAccentColor();
-      for (Row r : drawRows) {
+
+      for (int i = 0; i < drawRows.size(); i++) {
+         Row r = drawRows.get(i);
          rectangle.render(
-            ShapeProperties.create(matrix, this.getX() + 7.5F, y + (rowH - 5.0F) * 0.5F, 5.0F, 5.0F)
+            ShapeProperties.create(matrix, this.getX() + 8.0F, y + (rowH - 5.0F) * 0.5F, 5.0F, 5.0F)
                .round(2.5F)
                .color(r.dotColor())
                .build()
          );
-         float rw = rightFont.getStringWidth(r.right());
-         float maxLeft = Math.max(30.0F, width - 24.0F - (rw > 0.0F ? rw + 8.0F : 0.0F));
-         font.drawStringWithScroll(matrix, r.left(), this.getX() + 16.0F, y + 3.5F, maxLeft, textCol);
-         if (!r.right().isEmpty()) {
-            rightFont.drawLeftInRow(matrix, r.right(), this.getX() + width - 7.0F - rw, y, rowH, accentCol);
+         float pillW = r.right().isEmpty() ? 0.0F : Math.max(28.0F, badgeFont.getStringWidth(r.right()) + 10.0F);
+         float maxLeft = Math.max(30.0F, width - 22.0F - (pillW > 0.0F ? pillW + 10.0F : 4.0F));
+         float lw = font.getStringWidth(r.left());
+         font.drawStringWithScroll(matrix, r.left(), this.getX() + 17.0F, y + 4.0F, Math.min(maxLeft, lw + 2.0F), textCol);
+         if (!r.sub().isEmpty() && lw + 8.0F < maxLeft) {
+            font.drawLeftInRow(matrix, " " + r.sub(), this.getX() + 17.0F + lw, y, rowH, subCol);
+         }
+         if (pillW > 0.0F) {
+            float pillH = 12.5F;
+            float px = this.getX() + width - 7.5F - pillW;
+            float py = y + (rowH - pillH) * 0.5F;
+            boolean isFirst = (i == 0);
+            HudStyleRenderer.drawBadge(matrix, px, py, pillW, pillH, 4.0F, isFirst);
+            badgeFont.drawCenteredInRow(matrix, r.right(), px, py, pillW, pillH, isFirst ? UiPalette.contrastText(accentCol) : 0xFFE4E6ED);
          }
          y += rowH;
       }

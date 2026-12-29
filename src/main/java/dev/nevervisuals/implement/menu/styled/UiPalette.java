@@ -42,24 +42,24 @@ public final class UiPalette implements QuickImports {
       this.accent = ColorUtil.getClientColor();
       this.accent2 = this.accent;
 
-      this.windowBgTop = lerp(0xF0111218, this.accent, 0.045F);
-      this.windowBgBot = this.windowBgTop;
-      this.windowOutline = lerp(0x22FFFFFF, withAlpha(this.accent, 0.44F), 0.50F);
-      this.windowOutlineThickness = 0.9F;
-      this.windowRound = 14.0F;
+      this.windowBgTop = 0xFA0D0E12;
+      this.windowBgBot = 0xFA0D0E12;
+      this.windowOutline = 0xFF1F2028;
+      this.windowOutlineThickness = 0.85F;
+      this.windowRound = 12.0F;
 
-      this.sidebarBg = lerp(0xF40C0D12, this.accent, 0.035F);
-      this.divider = lerp(0x1CFFFFFF, withAlpha(this.accent, 0.24F), 0.30F);
-      this.cardBg = lerp(0xD8181A22, this.accent, 0.03F);
-      this.cardActiveBg = lerp(0xE81F212B, this.accent, 0.13F);
-      this.cardBorder = lerp(0x1CFFFFFF, withAlpha(this.accent, 0.26F), 0.35F);
-      this.cardRound = 8.5F;
+      this.sidebarBg = 0xFC0B0C0F;
+      this.divider = 0xFF1B1C23;
+      this.cardBg = 0xFF121318;
+      this.cardActiveBg = 0xFF17181F;
+      this.cardBorder = 0xFF1D1E26;
+      this.cardRound = 8.0F;
 
-      this.ctrlBg = lerp(0xE01B1D26, this.accent, 0.045F);
-      this.ctrlBorder = lerp(0x22FFFFFF, withAlpha(this.accent, 0.36F), 0.42F);
-      this.textPrimary = 0xFFF5F6FA;
-      this.textSecondary = 0xFFC8CAD5;
-      this.textMuted = 0xFF818496;
+      this.ctrlBg = 0xFF1A1B23;
+      this.ctrlBorder = 0xFF262832;
+      this.textPrimary = 0xFFF2F3F7;
+      this.textSecondary = 0xFF8C8F9B;
+      this.textMuted = 0xFF5D606D;
    }
 
    public static int contrastText(int bgArgb) {
@@ -79,13 +79,13 @@ public final class UiPalette implements QuickImports {
    }
 
    public void drawCard(Object matrix, float x, float y, float w, float h, boolean active, boolean hovered) {
-      int fill = active ? this.cardActiveBg : (hovered ? ColorUtil.overCol(this.cardBg, 0xFFFFFFFF, 0.08F) : this.cardBg);
-      int border = active ? withAlpha(this.accent, 0.24F) : (hovered ? 0x48FFFFFF : this.cardBorder);
+      int fill = active ? this.cardActiveBg : (hovered ? 0xFF15161D : this.cardBg);
+      int border = active ? 0xFF23252F : (hovered ? 0xFF2A2C37 : this.cardBorder);
       rectangle.render(
          ShapeProperties.create(matrix, x, y, w, h)
             .round(this.cardRound)
-            .thickness(0.85F)
-            .softness(0.4F)
+            .thickness(0.75F)
+            .softness(0.35F)
             .outlineColor(border)
             .color(fill)
             .build()
@@ -93,13 +93,13 @@ public final class UiPalette implements QuickImports {
    }
 
    public void drawControl(Object matrix, float x, float y, float w, float h, float round, boolean highlighted) {
-      int fill = highlighted ? lerp(this.ctrlBg, this.accent, 0.28F) : this.ctrlBg;
-      int border = highlighted ? lerp(this.ctrlBorder, withAlpha(this.accent, 0.85F), 0.78F) : this.ctrlBorder;
+      int fill = highlighted ? lerp(this.ctrlBg, this.accent, 0.16F) : this.ctrlBg;
+      int border = highlighted ? lerp(this.ctrlBorder, withAlpha(this.accent, 0.65F), 0.60F) : this.ctrlBorder;
       rectangle.render(
          ShapeProperties.create(matrix, x, y, w, h)
             .round(round)
             .thickness(0.7F)
-            .softness(0.35F)
+            .softness(0.3F)
             .outlineColor(border)
             .color(fill)
             .build()
@@ -113,13 +113,12 @@ public final class UiPalette implements QuickImports {
    public void drawSwitchAnimated(Object matrix, float x, float y, float progress) {
       float p = Mth.clamp(progress, 0.0F, 1.0F);
       float w = 24.0F;
-      float h = 13.5F;
+      float h = 12.5F;
       float r = h * 0.5F;
-      int offTrack = 0x32FFFFFF;
+      int offTrack = 0xFF22242C;
       int track = lerp(offTrack, this.accent, p);
-      int offBorder = 0x2EFFFFFF;
-      int onBorder = ColorUtil.overCol(this.accent, 0xFFFFFFFF, 0.25F);
-      int border = lerp(offBorder, onBorder, p);
+      int offBorder = 0xFF2D303A;
+      int border = lerp(offBorder, this.accent, p);
       rectangle.render(
          ShapeProperties.create(matrix, x, y, w, h)
             .round(r)
@@ -128,11 +127,10 @@ public final class UiPalette implements QuickImports {
             .color(track)
             .build()
       );
-      float knob = 9.5F;
+      float knob = 8.5F;
       float kx = x + 2.0F + (w - 4.0F - knob) * p;
       float ky = y + (h - knob) * 0.5F;
-      int knobCol = p > 0.5F ? contrastText(this.accent) : 0xFFE5E7EE;
-      rectangle.render(ShapeProperties.create(matrix, kx, ky + 0.5F, knob, knob).round(knob * 0.5F).color(0x30000000).build());
+      int knobCol = lerp(0xFF4D505E, contrastText(this.accent), p);
       rectangle.render(ShapeProperties.create(matrix, kx, ky, knob, knob).round(knob * 0.5F).color(knobCol).build());
    }
 

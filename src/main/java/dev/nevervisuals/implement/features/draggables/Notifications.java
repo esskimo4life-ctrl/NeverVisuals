@@ -1,5 +1,4 @@
 package dev.nevervisuals.implement.features.draggables;
-import dev.nevervisuals.base.util.render.ModernHudStyle;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -24,10 +23,11 @@ import dev.nevervisuals.base.util.entity.PlayerIntersectionUtil;
 import dev.nevervisuals.base.util.math.MathUtil;
 import dev.nevervisuals.base.util.other.Instance;
 import dev.nevervisuals.base.util.render.HudStyleRenderer;
+import dev.nevervisuals.base.util.render.ModernHudStyle;
 import dev.nevervisuals.implement.menu.styled.UiIcons;
 
 /**
- * Unified modern Pill Notifications HUD with smooth draining lifetime bar (identical across Static & Liquid Glass).
+ * Unified 1:1 obsidian Notification pill HUD.
  */
 public class Notifications extends AbstractDraggable implements NotificationService {
    private final List<Notification> list = new ArrayList<>();
@@ -38,7 +38,7 @@ public class Notifications extends AbstractDraggable implements NotificationServ
    }
 
    public Notifications() {
-      super("Notifications", 0, 50, 148, 18, true);
+      super("Notifications", 0, 50, 148, 20, true);
       NotificationService.Registry.set(this);
    }
 
@@ -46,7 +46,7 @@ public class Notifications extends AbstractDraggable implements NotificationServ
    public void tick() {
       this.list.forEach(notif -> {
          if (System.currentTimeMillis() > notif.removeTime
-            || notif.text.getString().contains("Пример Уведомления") && !PlayerIntersectionUtil.isChat(mc.screen)) {
+            || notif.text.getString().contains("Notification Preview") && !PlayerIntersectionUtil.isChat(mc.screen)) {
             notif.anim.setDirection(Direction.BACKWARDS);
          }
       });
@@ -62,7 +62,7 @@ public class Notifications extends AbstractDraggable implements NotificationServ
    @Override
    public void setScreen(SetScreenEvent e) {
       if (e.getScreen() instanceof ChatScreen) {
-         this.addList("Пример Уведомления", 2147483647L);
+         this.addList("Notification Preview", 2147483647L);
       }
    }
 
@@ -72,12 +72,14 @@ public class Notifications extends AbstractDraggable implements NotificationServ
       FontRenderer font = Fonts.getSize(11, Fonts.Type.INTER_BOLD);
       this.setX((window.getGuiScaledWidth() - this.getWidth()) / 2);
 
-      float pillH = 18.0F;
-      float pad = 8.0F;
+      boolean editing = PlayerIntersectionUtil.isChatOrMenu(mc.screen);
+      float pillH = 20.0F;
+      float padL = 8.0F;
+      float padR = editing ? 20.0F : 16.0F;
       float offsetY = 0.0F;
-      float maxW = 148.0F;
+      float maxW = 136.0F;
       for (Notification n : this.list) {
-         maxW = Math.max(maxW, 20.0F + font.getStringWidth(n.text) + pad * 2.0F);
+         maxW = Math.max(maxW, 18.0F + font.getStringWidth(n.text) + padL + padR);
       }
       this.setWidth(Math.round(maxW));
       this.setHeight(Math.round(pillH));
@@ -88,43 +90,41 @@ public class Notifications extends AbstractDraggable implements NotificationServ
       for (Notification notif : this.list) {
          float anim = notif.anim.getOutput().floatValue();
          String raw = notif.text.getString();
-         float width = (ModernHudStyle.active() ? 32 : 20) + font.getStringWidth(notif.text) + pad * 2.0F;
+         float width = 18.0F + font.getStringWidth(notif.text) + padL + padR;
          float startY = this.getY() + offsetY;
          float startX = this.getX() + (this.getWidth() - width) * 0.5F;
          String low = raw.toLowerCase();
          boolean isEnable = low.contains("включ") || low.contains("enabled") || low.endsWith(" on");
          boolean isDisable = low.contains("выключ") || low.contains("disabled") || low.endsWith(" off");
+         boolean isPreview = raw.contains("Notification Preview");
          float lifeFrac = notif.totalDurationMs > 60_000_000L
             ? 1.0F
             : Math.max(0.0F, Math.min(1.0F, (float)(notif.removeTime - now) / Math.max(1L, notif.totalDurationMs)));
 
          MathUtil.setAlpha(anim, () -> {
-            float round = pillH * 0.5F;
-            HudStyleRenderer.drawPanel(matrix, startX, startY, width, pillH, round);
+            HudStyleRenderer.drawPanel(matrix, startX, startY, width, pillH, 7.5F);
 
-            float cy = startY + pillH * 0.5F - 0.5F;
-            float ix = startX + pad;
+            float cy = startY + pillH * 0.5F;
+            float ix = startX + padL;
             int barCol = acc;
             if (isEnable || isDisable) {
-               int track = isEnable ? acc : 0x2FFFFFFF;
-               int knob = isEnable ? 0xFFFFFFFF : 0xFFB0B0BA;
+               int track = isEnable ? acc : 0xFF23262D;
+               int knob = isEnable ? 0xFFFFFFFF : 0xFF6B707E;
                barCol = isEnable ? acc : 0xFFFF6868;
                rectangle.render(ShapeProperties.create(matrix, ix, cy - 3.2F, 11.0F, 6.4F).round(3.2F).color(track).build());
                float kx = ix + (isEnable ? 5.6F : 1.0F);
                rectangle.render(ShapeProperties.create(matrix, kx, cy - 2.2F, 4.4F, 4.4F).round(2.2F).color(knob).build());
             } else {
-               HudStyleRenderer.drawIcon(matrix, UiIcons.HUD_CHECK, ix, cy - 4.5F, 9.0F, 9.0F, acc);
+               HudStyleRenderer.drawIcon(matrix, isPreview ? UiIcons.ICON_INFO : UiIcons.HUD_CHECK, ix, cy - 4.5F, 9.0F, 9.0F, acc);
             }
 
-            font.drawLeftInRow(matrix, notif.text, ix + 15.0F, startY, pillH - 1.5F, HudStyleRenderer.getTextColor());
+            font.drawLeftInRow(matrix, notif.text, ix + 14.5F, startY, pillH, HudStyleRenderer.getTextColor());
 
-            if (ModernHudStyle.active()) {
-               ModernHudStyle.drawRing(matrix, startX + width - 9, cy, 3.5F, lifeFrac, barCol);
-               return;
+            if (editing && isPreview) {
+               HudStyleRenderer.drawDragHandle(matrix, startX + width - 10.5F, cy);
+            } else if (notif.totalDurationMs <= 60_000_000L) {
+               ModernHudStyle.drawRing(matrix, startX + width - 9.0F, cy, 3.2F, lifeFrac, barCol);
             }
-            float bw = Math.max(16.0F, width - 16.0F);
-            rectangle.render(ShapeProperties.create(matrix, startX + 8.0F, startY + pillH - 2.6F, bw, 1.4F).round(0.7F).color(0x20FFFFFF).build());
-            rectangle.render(ShapeProperties.create(matrix, startX + 8.0F, startY + pillH - 2.6F, Math.max(2.0F, bw * lifeFrac), 1.4F).round(0.7F).color(barCol).build());
          });
          offsetY += (pillH + 3.5F) * anim;
       }

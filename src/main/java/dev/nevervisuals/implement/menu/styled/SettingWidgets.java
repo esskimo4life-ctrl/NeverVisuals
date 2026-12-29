@@ -148,7 +148,7 @@ public final class SettingWidgets implements QuickImports {
          return 18.0F;
       }
       if (s instanceof ValueSetting) {
-         return 22.0F;
+         return 24.0F;
       }
       if (s instanceof TextSetting) {
          return 26.0F;
@@ -232,34 +232,36 @@ public final class SettingWidgets implements QuickImports {
          if (valStr.isEmpty()) {
             valStr = "0";
          }
-         float valW = smallFont.getStringWidth(valStr);
-         labelFont.drawStringWithScroll(matrix, name, x, y + 2.5F, Math.max(20.0F, w - valW - 8.0F), p.textSecondary);
-         smallFont.drawString(matrix, valStr, x + w - valW, y + 3.0F, p.textPrimary);
-
+         float trackW = Math.max(64.0F, w * 0.48F);
+         float trackX = x + w - trackW;
          float trackY = y + 14.5F;
-         float trackH = 3.0F;
+         float trackH = 2.6F;
+         float valW = smallFont.getStringWidth(valStr);
+         labelFont.drawStringWithScroll(matrix, name, x, y + 7.0F, Math.max(20.0F, trackX - x - 6.0F), p.textSecondary);
+         Fonts.getSize(10, Fonts.Type.INTER_BOLD).drawString(matrix, valStr, x + w - valW, y + 1.5F, p.textPrimary);
+
          float ratio = vs.getMax() > vs.getMin() ? Math.max(0.0F, Math.min(1.0F, (vs.getValue() - vs.getMin()) / (vs.getMax() - vs.getMin()))) : 0.0F;
-         rectangle.render(ShapeProperties.create(matrix, x, trackY, w, trackH).round(trackH * 0.5F).color(0x2EFFFFFF).build());
-         float fillW = Math.max(trackH, w * ratio);
+         rectangle.render(ShapeProperties.create(matrix, trackX, trackY, trackW, trackH).round(trackH * 0.5F).color(0xFF23252E).build());
+         float fillW = Math.max(trackH, trackW * ratio);
          rectangle.render(
-            ShapeProperties.create(matrix, x, trackY, fillW, trackH)
+            ShapeProperties.create(matrix, trackX, trackY, fillW, trackH)
                .round(trackH * 0.5F)
                .color(p.accent)
                .build()
          );
-         float knobS = 7.0F;
-         float knobX = x + Math.max(0.0F, Math.min(w - knobS, w * ratio - knobS * 0.5F));
+         float knobS = 6.5F;
+         float knobX = trackX + Math.max(0.0F, Math.min(trackW - knobS, trackW * ratio - knobS * 0.5F));
          float knobY = trackY + trackH * 0.5F - knobS * 0.5F;
          rectangle.render(
             ShapeProperties.create(matrix, knobX, knobY, knobS, knobS)
                .round(knobS * 0.5F)
-               .thickness(1.25F)
+               .thickness(1.4F)
                .outlineColor(p.accent)
-               .color(UiPalette.contrastText(p.accent))
+               .color(0xFF131419)
                .build()
          );
-         this.hitAreas.add(new HitArea(x - 2.0F, y + 8.0F, w + 4.0F, 14.0F, ACT_SLIDER, vs, new float[]{x, w}));
-         return 22.0F;
+         this.hitAreas.add(new HitArea(trackX - 4.0F, y + 4.0F, trackW + 8.0F, 18.0F, ACT_SLIDER, vs, new float[]{trackX, trackW}));
+         return 24.0F;
       }
 
       if (s instanceof SelectSetting sel) {
@@ -280,10 +282,10 @@ public final class SettingWidgets implements QuickImports {
             labelFont.drawStringWithScroll(matrix, name, x, y + 4.5F, Math.max(20.0F, boxX - x - 6.0F), p.textSecondary);
             rectangle.render(
                ShapeProperties.create(matrix, boxX, boxY, totalW, boxH)
-                  .round(7.0F)
+                  .round(5.5F)
                   .thickness(0.6F)
-                  .outlineColor(p.ctrlBorder)
-                  .color(p.ctrlBg)
+                  .outlineColor(0xFF252731)
+                  .color(0xFF1A1B22)
                   .build()
             );
             float sx = boxX + 2.0F;
@@ -294,12 +296,12 @@ public final class SettingWidgets implements QuickImports {
                if (active) {
                   rectangle.render(
                      ShapeProperties.create(matrix, sx, boxY + 1.5F, segWs[i], boxH - 3.0F)
-                        .round(5.5F)
+                        .round(4.0F)
                         .color(p.accent)
                         .build()
                   );
                }
-               segFont.drawCenteredInRow(matrix, label, sx, boxY + 1.5F, segWs[i], boxH - 3.0F, active ? UiPalette.contrastText(p.accent) : p.textSecondary);
+               segFont.drawCenteredInRow(matrix, label, sx, boxY + 1.5F, segWs[i], boxH - 3.0F, active ? UiPalette.contrastText(p.accent) : 0xFF7A7D8A);
                this.hitAreas.add(new HitArea(sx, boxY, segWs[i], boxH, ACT_SELECT_OPT, sel, opt));
                sx += segWs[i];
             }
@@ -487,7 +489,7 @@ public final class SettingWidgets implements QuickImports {
             labelFont.drawStringWithScroll(matrix, name, x, y + 4.5F, Math.max(20.0F, w - pillW - 8.0F), p.textSecondary);
             p.drawControl(matrix, pillX, y + 1.5F, pillW, 14.0F, 4.5F, true);
             if (hovered) {
-               rectangle.render(ShapeProperties.create(matrix, pillX, y + 1.5F, pillW, 14.0F).round(4.5F).color(0x1EFFFFFF).build());
+               rectangle.render(ShapeProperties.create(matrix, pillX, y + 1.5F, pillW, 14.0F).round(4.5F).color(0xFF20222C).build());
             }
             smallFont.drawCenteredInRow(matrix, btnLabel, pillX, y + 1.5F, pillW, 14.0F, hovered ? 0xFFFFFFFF : p.textPrimary);
             this.hitAreas.add(new HitArea(pillX, y + 1.0F, pillW, 15.0F, ACT_BUTTON, btn, null));

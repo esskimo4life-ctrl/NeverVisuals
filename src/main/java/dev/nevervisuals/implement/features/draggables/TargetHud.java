@@ -800,13 +800,8 @@ public class TargetHud extends AbstractDraggable {
 
    private void updateDimensions() {
       boolean hasGear = this.cachedShowItems && !this.cachedEquippedItems.isEmpty();
-      boolean hasStatus = this.cachedShowStatusLine;
-      if (ModernHudStyle.active()) {
-         this.setWidth(164);
-      } else {
-         this.setWidth(168);
-      }
-      this.setHeight(hasGear ? (hasStatus ? 58 : 48) : (hasStatus ? 44 : 38));
+      this.setWidth(148);
+      this.setHeight(hasGear ? 58 : 44);
    }
 
    public void setAttackedTarget(LivingEntity entity) {

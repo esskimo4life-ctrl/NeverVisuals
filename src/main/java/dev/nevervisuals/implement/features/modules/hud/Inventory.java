@@ -9,7 +9,7 @@ import dev.nevervisuals.api.feature.module.setting.implement.ValueSetting;
 import dev.nevervisuals.base.util.other.Instance;
 
 public class Inventory extends Module {
-   private final BooleanSetting showHeader = new BooleanSetting("setting.inventory.showheader.name", "setting.inventory.showheader.desc").setValue(true);
+   private final BooleanSetting showHeader = new BooleanSetting("setting.inventory.showheader.name", "setting.inventory.showheader.desc").setValue(false);
    private final BooleanSetting darkenHeader = new BooleanSetting("setting.inventory.darkenheader.name", "setting.inventory.darkenheader.desc")
       .setValue(true)
       .visible(this.showHeader::isValue);

@@ -31,11 +31,11 @@ public class Theme extends Module {
       .visible(() -> false);
 
    public final ColorSetting primaryColor = new ColorSetting("setting.theme.primary.name", "setting.theme.primary.desc")
-      .setColor(0xFFE8A6BC)
+      .setColor(0xFFF43F6E)
       .visible(() -> this.preset.isSelected("Custom"));
 
    public final ColorSetting secondaryColor = new ColorSetting("setting.theme.secondary.name", "setting.theme.secondary.desc")
-      .setColor(0xFFE8A6BC)
+      .setColor(0xFFF43F6E)
       .visible(() -> false);
 
    public final ValueSetting fadeSpeed = new ValueSetting("setting.theme.fadespeed.name", "setting.theme.fadespeed.desc")
@@ -134,11 +134,11 @@ public class Theme extends Module {
       int col = switch (presetName == null ? "" : presetName) {
          case "Red" -> 0xFFEF4444;
          case "Yellow" -> 0xFFEAB308;
-         case "Green" -> 0xFF22C55E;
+         case "Green" -> 0xFF45DF95;
          case "Blue" -> 0xFF3B82F6;
          case "Cyan" -> 0xFF06B6D4;
          case "White" -> 0xFFF4F4F7;
-         case "Pink" -> 0xFFE8A6BC;
+         case "Pink" -> 0xFFF43F6E;
          default -> 0xFF8B5CF6; // Purple
       };
       return new int[]{col, col};
@@ -178,27 +178,27 @@ public class Theme extends Module {
    }
 
    public int getSurfaceBg() {
-      return 0xF00A0B0E;
+      return 0xFA0D0E12;
    }
 
    public int getSurfaceSidebar() {
-      return 0xF20B0C10;
+      return 0xFC0B0C0F;
    }
 
    public int getSurfaceCard() {
-      return 0xEA121318;
+      return 0xFF121318;
    }
 
    public int getSurfaceCardActive() {
-      return 0xF2191B22;
+      return 0xFF17181F;
    }
 
    public int getSurfaceBorder() {
-      return 0x22FFFFFF;
+      return 0xFF1F2028;
    }
 
    public int getSurfaceControl() {
-      return 0xE6171920;
+      return 0xFF1A1B23;
    }
 
    @Generated

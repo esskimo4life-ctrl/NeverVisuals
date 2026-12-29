@@ -62,7 +62,6 @@ public final class BentoDockClickGui implements QuickImports {
    private static final int HIT_SETTINGS_TAB = 7;
    private static final int HIT_FAVORITE = 8;
    private static final int HIT_RESET_MODULE = 9;
-   private static final int HIT_HUD = 10;
    private static final int HIT_BIND_MODULE = 12;
 
    private record Hit(float x, float y, float w, float h, int kind, Object payload) {
@@ -279,8 +278,8 @@ public final class BentoDockClickGui implements QuickImports {
          ShapeProperties.create(matrix, tileX, tileY, tileS, tileS)
             .round(6.5F)
             .thickness(0.7F)
-            .outlineColor(UiPalette.withAlpha(p.accent, 0.55F))
-            .color(UiPalette.withAlpha(p.accent, 0.16F))
+            .outlineColor(UiPalette.withAlpha(p.accent, 0.38F))
+            .color(UiPalette.lerp(0xFF14151B, p.accent, 0.14F))
             .build()
       );
       UiPalette.drawIcon(matrix, UiIcons.NEVER_LOGO, tileX + 3.5F, tileY + 3.5F, 15.0F, 15.0F, p.accent);
@@ -301,7 +300,7 @@ public final class BentoDockClickGui implements QuickImports {
       }
 
       FontRenderer verFont = Fonts.getSize(9, Fonts.Type.INTER_DEFAULT);
-      String ver = "1.1.32";
+      String ver = "1.1.34";
       verFont.drawLeftInRow(matrix, ver, sx + SIDEBAR_W - 10.0F - verFont.getStringWidth(ver), sy + 0.5F, BRAND_H, p.textMuted);
 
       rectangle.render(ShapeProperties.create(matrix, sx + 10.0F, sy + BRAND_H, SIDEBAR_W - 20.0F, 0.65F).color(p.divider).build());
@@ -343,17 +342,26 @@ public final class BentoDockClickGui implements QuickImports {
       this.drawNavRow(matrix, p, navX, navY, navW, rowH, "Настройки", UiIcons.FIGMA_GEAR, this.viewMode == ViewMode.SETTINGS && this.state.searchText.isEmpty(), null, mx, my);
       this.hits.add(new Hit(navX, navY, navW, rowH, HIT_VIEW_MODE, ViewMode.SETTINGS));
 
-      // Bottom user profile + live session timer
-      float profY = sy + WIN_H - PROFILE_H;
-      rectangle.render(ShapeProperties.create(matrix, sx + 10.0F, profY, SIDEBAR_W - 20.0F, 0.65F).color(p.divider).build());
+      // Bottom user profile + live session timer (inset dark card)
+      float profX = sx + 8.0F;
+      float profW = SIDEBAR_W - 16.0F;
+      float profY = sy + WIN_H - PROFILE_H - 6.0F;
+      rectangle.render(
+         ShapeProperties.create(matrix, profX, profY, profW, PROFILE_H)
+            .round(8.0F)
+            .thickness(0.7F)
+            .outlineColor(0xFF1F2028)
+            .color(0xFF13141A)
+            .build()
+      );
 
       float avSize = 22.0F;
-      this.avatarX = sx + 11.0F;
+      this.avatarX = profX + 8.0F;
       this.avatarY = profY + (PROFILE_H - avSize) * 0.5F;
       rectangle.render(
          ShapeProperties.create(matrix, this.avatarX - 1.0F, this.avatarY - 1.0F, avSize + 2.0F, avSize + 2.0F)
             .round((avSize + 2.0F) * 0.5F)
-            .color(UiPalette.withAlpha(p.accent, 0.60F))
+            .color(UiPalette.withAlpha(p.accent, 0.65F))
             .build()
       );
       this.portrait(matrix, this.selectedAvatar(), this.avatarX, this.avatarY, avSize);
@@ -362,7 +370,7 @@ public final class BentoDockClickGui implements QuickImports {
       FontRenderer userFont = Fonts.getSize(11, Fonts.Type.INTER_BOLD);
       FontRenderer timeFont = Fonts.getSize(9, Fonts.Type.INTER_BOLD);
       float textX = this.avatarX + avSize + 7.0F;
-      float maxUserW = SIDEBAR_W - (textX - sx) - 8.0F;
+      float maxUserW = profX + profW - textX - 6.0F;
       userFont.drawStringWithScroll(matrix, username, textX, profY + 10.0F, Math.max(24.0F, maxUserW), p.textPrimary);
       timeFont.drawString(matrix, formatSessionTime(), textX, profY + 22.5F, p.accent);
    }
@@ -374,23 +382,31 @@ public final class BentoDockClickGui implements QuickImports {
             ShapeProperties.create(matrix, x, y, w, h)
                .round(7.0F)
                .thickness(0.7F)
-               .outlineColor(UiPalette.withAlpha(p.accent, 0.52F))
-               .color(UiPalette.lerp(p.cardBg, p.accent, 0.16F))
+               .outlineColor(0xFF2A2C37)
+               .color(0xFF181921)
+               .build()
+         );
+         // Subtle glowing accent halo behind active icon
+         float haloS = 15.0F;
+         rectangle.render(
+            ShapeProperties.create(matrix, x + 6.0F, y + (h - haloS) * 0.5F, haloS, haloS)
+               .round(haloS * 0.5F)
+               .color(UiPalette.withAlpha(p.accent, 0.22F))
                .build()
          );
       } else if (hov) {
          rectangle.render(
             ShapeProperties.create(matrix, x, y, w, h)
                .round(7.0F)
-               .color(0x12FFFFFF)
+               .color(0xFF13141A)
                .build()
          );
       }
       boolean untinted = icon == UiIcons.SERVER_HOLYWORLD;
-      int iconCol = untinted ? 0xFFFFFFFF : (active ? p.accent : (hov ? p.textPrimary : p.textMuted));
+      int iconCol = untinted ? 0xFFFFFFFF : (active ? p.accent : (hov ? p.textSecondary : 0xFF5D606D));
       UiPalette.drawIcon(matrix, icon, x + 8.0F, y + (h - 11.0F) * 0.5F, 11.0F, 11.0F, iconCol);
       FontRenderer f = Fonts.getSize(11, Fonts.Type.INTER_BOLD);
-      f.drawLeftInRow(matrix, label, x + 25.0F, y, h, active ? p.textPrimary : (hov ? p.textPrimary : p.textSecondary));
+      f.drawLeftInRow(matrix, label, x + 25.0F, y, h, active ? p.textPrimary : (hov ? p.textPrimary : 0xFF757885));
       if (badge != null) {
          FontRenderer bf = Fonts.getSize(9, Fonts.Type.INTER_BOLD);
          float bw = Math.max(13.0F, bf.getStringWidth(badge) + 6.0F);
@@ -398,7 +414,7 @@ public final class BentoDockClickGui implements QuickImports {
          rectangle.render(
             ShapeProperties.create(matrix, bx, y + (h - 12.0F) * 0.5F, bw, 12.0F)
                .round(4.0F)
-               .color(active ? UiPalette.withAlpha(p.accent, 0.30F) : 0x1AFFFFFF)
+               .color(active ? UiPalette.withAlpha(p.accent, 0.22F) : 0xFF1C1E26)
                .build()
          );
          bf.drawCenteredInRow(matrix, badge, bx, y + (h - 12.0F) * 0.5F, bw, 12.0F, active ? p.accent : p.textMuted);
@@ -414,10 +430,10 @@ public final class BentoDockClickGui implements QuickImports {
       // Left title card (draggable handle)
       rectangle.render(
          ShapeProperties.create(matrix, this.rightX, ty, titleW, TOP_BAR_H)
-            .round(9.0F)
+            .round(8.0F)
             .thickness(0.7F)
-            .outlineColor(p.cardBorder)
-            .color(p.cardBg)
+            .outlineColor(0xFF1F2028)
+            .color(0xFF13141A)
             .build()
       );
 
@@ -459,34 +475,23 @@ public final class BentoDockClickGui implements QuickImports {
       }
 
       boolean untinted = icon == UiIcons.SERVER_HOLYWORLD;
-      UiPalette.drawIcon(matrix, icon, this.rightX + 10.0F, ty + (TOP_BAR_H - 13.0F) * 0.5F, 13.0F, 13.0F, untinted ? 0xFFFFFFFF : p.accent);
+      float haloSize = 18.0F;
+      if (!untinted) {
+         rectangle.render(
+            ShapeProperties.create(matrix, this.rightX + 8.0F, ty + (TOP_BAR_H - haloSize) * 0.5F, haloSize, haloSize)
+               .round(haloSize * 0.5F)
+               .color(UiPalette.withAlpha(p.accent, 0.20F))
+               .build()
+         );
+      }
+      UiPalette.drawIcon(matrix, icon, this.rightX + 11.0F, ty + (TOP_BAR_H - 12.0F) * 0.5F, 12.0F, 12.0F, untinted ? 0xFFFFFFFF : p.accent);
       FontRenderer titleFont = Fonts.getSize(12, Fonts.Type.INTER_BOLD);
       FontRenderer subFont = Fonts.getSize(10, Fonts.Type.INTER_DEFAULT);
-      float tx = this.rightX + 28.0F;
+      float tx = this.rightX + 31.0F;
       titleFont.drawLeftInRow(matrix, title, tx, ty, TOP_BAR_H, p.textPrimary);
 
-      // Compact HUD mode pill (Modern / Never) on right of title card
-      boolean isModern = dev.nevervisuals.implement.features.modules.hud.Watermark.isModernHud();
-      String hudLabel = isModern ? "Modern" : "Never";
-      float hudW = 48.0F;
-      float hudH = 19.0F;
-      float hudX = this.rightX + titleW - hudW - 8.0F;
-      float hudY = ty + (TOP_BAR_H - hudH) * 0.5F;
-      Hit hudHit = new Hit(hudX, hudY, hudW, hudH, HIT_HUD, null);
-      boolean hudHov = hudHit.contains(mx, my);
-      rectangle.render(
-         ShapeProperties.create(matrix, hudX, hudY, hudW, hudH)
-            .round(6.0F)
-            .thickness(0.65F)
-            .outlineColor(hudHov ? p.accent : UiPalette.withAlpha(p.accent, 0.45F))
-            .color(isModern ? UiPalette.withAlpha(p.accent, 0.22F) : p.ctrlBg)
-            .build()
-      );
-      Fonts.getSize(10, Fonts.Type.INTER_BOLD).drawCenteredInRow(matrix, hudLabel, hudX, hudY, hudW, hudH, isModern ? p.accent : p.textPrimary);
-      this.hits.add(hudHit);
-
       float subX = tx + titleFont.getStringWidth(title) + 8.0F;
-      float subMaxW = hudX - subX - 8.0F;
+      float subMaxW = this.rightX + titleW - subX - 10.0F;
       if (subMaxW > 36.0F && !subtitle.isEmpty()) {
          subFont.drawStringWithScroll(matrix, subtitle, subX, ty + (TOP_BAR_H - 9.0F) * 0.5F + 0.5F, subMaxW, p.textMuted);
       }
@@ -495,10 +500,10 @@ public final class BentoDockClickGui implements QuickImports {
       float searchX = this.rightX + titleW + gap;
       rectangle.render(
          ShapeProperties.create(matrix, searchX, ty, searchW, TOP_BAR_H)
-            .round(9.0F)
+            .round(8.0F)
             .thickness(0.75F)
-            .outlineColor(this.state.searchFocused ? p.accent : p.cardBorder)
-            .color(p.cardBg)
+            .outlineColor(this.state.searchFocused ? p.accent : 0xFF1F2028)
+            .color(0xFF13141A)
             .build()
       );
       UiPalette.drawIcon(matrix, UiIcons.FIGMA_SEARCH, searchX + 10.0F, ty + (TOP_BAR_H - 11.0F) * 0.5F, 11.0F, 11.0F, this.state.searchFocused ? p.accent : p.textMuted);
@@ -524,7 +529,14 @@ public final class BentoDockClickGui implements QuickImports {
          this.hits.add(new Hit(clrX, ty, 18.0F, TOP_BAR_H, HIT_SEARCH_CLEAR, null));
       } else {
          float kbdX = searchX + searchW - 39.0F;
-         rectangle.render(ShapeProperties.create(matrix, kbdX, ty + (TOP_BAR_H - 14.0F) * 0.5F, 32.0F, 14.0F).round(4.0F).color(0x14FFFFFF).build());
+         rectangle.render(
+            ShapeProperties.create(matrix, kbdX, ty + (TOP_BAR_H - 14.0F) * 0.5F, 32.0F, 14.0F)
+               .round(4.0F)
+               .thickness(0.6F)
+               .outlineColor(0xFF282A35)
+               .color(0xFF1C1D25)
+               .build()
+         );
          Fonts.getSize(8, Fonts.Type.INTER_BOLD).drawCenteredInRow(matrix, "CTRL+F", kbdX, ty + (TOP_BAR_H - 14.0F) * 0.5F, 32.0F, 14.0F, p.textMuted);
       }
       this.hits.add(new Hit(searchX, ty, searchW, TOP_BAR_H, HIT_SEARCH, null));
@@ -595,7 +607,7 @@ public final class BentoDockClickGui implements QuickImports {
       int cols = 2;
       float gap = 6.0F;
       float cardW = (w - gap) / cols;
-      float headerH = 36.0F;
+      float headerH = 34.0F;
       float[] colY = new float[]{startY, startY};
 
       FontRenderer nameFont = Fonts.getSize(12, Fonts.Type.INTER_BOLD);
@@ -619,7 +631,7 @@ public final class BentoDockClickGui implements QuickImports {
          float innerW = cardW - 18.0F;
          List<Setting> settings = expandAnim > 0.01F ? m.settings() : List.of();
          float settingsH = expandAnim > 0.01F ? this.state.widgets.measureSettingsHeight(settings, innerW) : 0.0F;
-         float footerH = 20.0F;
+         float footerH = 22.0F;
          float rawInsetH = expandAnim > 0.01F ? settingsH + 8.0F + footerH : 0.0F;
          float insetH = rawInsetH * expandAnim;
          float cardH = headerH + (insetH > 0.5F ? insetH + 4.0F : 0.0F);
@@ -627,24 +639,24 @@ public final class BentoDockClickGui implements QuickImports {
          boolean enabled = m.isEnabled();
          boolean hovered = mx >= cx && mx <= cx + cardW && my >= cy && my <= cy + headerH;
 
-         int fill = enabled
-            ? p.cardActiveBg
-            : (hovered ? UiPalette.lerp(p.cardBg, 0xFFFFFFFF, 0.045F) : p.cardBg);
+         int fill = isExpanded
+            ? 0xFF131419
+            : (enabled ? 0xFF16171E : (hovered ? 0xFF15161D : 0xFF121318));
          int border = isExpanded
-            ? UiPalette.withAlpha(p.accent, 0.65F)
-            : (enabled ? UiPalette.withAlpha(p.accent, 0.36F) : (hovered ? 0x2EFFFFFF : p.cardBorder));
+            ? 0xFF252731
+            : (enabled ? 0xFF23252F : (hovered ? 0xFF262832 : 0xFF1C1D24));
 
          rectangle.render(
             ShapeProperties.create(matrix, cx, cy, cardW, cardH)
                .round(p.cardRound)
-               .thickness(isExpanded ? 0.9F : 0.7F)
-               .softness(0.35F)
+               .thickness(0.75F)
+               .softness(0.3F)
                .outlineColor(border)
                .color(fill)
                .build()
          );
 
-         // Compact left icon badge (theme accent when enabled, muted when off)
+         // Compact left icon badge (subtle circular accent glow when enabled, muted when off)
          float iconX = cx + 9.0F;
          List<Identifier> icons = m.getMenuIcons();
          if (icons != null && !icons.isEmpty()) {
@@ -653,7 +665,16 @@ public final class BentoDockClickGui implements QuickImports {
                iconX += 15.0F;
             }
          } else {
-            UiPalette.drawIcon(matrix, UiIcons.OUTLINE_LAYERS, iconX, cy + (headerH - 11.0F) * 0.5F, 11.0F, 11.0F, enabled ? p.accent : p.textMuted);
+            if (enabled) {
+               float haloS = 16.0F;
+               rectangle.render(
+                  ShapeProperties.create(matrix, iconX - 2.5F, cy + (headerH - haloS) * 0.5F, haloS, haloS)
+                     .round(haloS * 0.5F)
+                     .color(UiPalette.withAlpha(p.accent, 0.18F))
+                     .build()
+               );
+            }
+            UiPalette.drawIcon(matrix, UiIcons.OUTLINE_LAYERS, iconX, cy + (headerH - 11.0F) * 0.5F, 11.0F, 11.0F, enabled ? p.accent : 0xFF4F525E);
             iconX += 15.0F;
          }
 
@@ -671,7 +692,7 @@ public final class BentoDockClickGui implements QuickImports {
             iconX,
             cy + (headerH - 10.0F) * 0.5F + 0.5F,
             Math.max(24.0F, titleMaxW),
-            listening ? p.accent : (enabled ? p.textPrimary : p.textSecondary)
+            listening ? p.accent : (enabled ? p.textPrimary : 0xFF6C6F7C)
          );
 
          // Subtle expand chevron for modules with settings
@@ -679,13 +700,13 @@ public final class BentoDockClickGui implements QuickImports {
             float exX = cx + cardW - (showSwitch ? 48.0F : 20.0F);
             float exY = cy + (headerH - 16.0F) * 0.5F;
             boolean eHov = mx >= exX && mx <= exX + 14.0F && my >= exY && my <= exY + 16.0F;
-            UiPalette.drawIcon(matrix, UiIcons.FIGMA_CHEV, exX + 3.0F, exY + 4.0F, 8.0F, 8.0F, isExpanded || eHov ? p.accent : p.textMuted);
+            UiPalette.drawIcon(matrix, UiIcons.FIGMA_CHEV, exX + 3.0F, exY + 4.0F, 8.0F, 8.0F, isExpanded || eHov ? p.accent : 0xFF4F525E);
             this.hits.add(new Hit(exX, exY, 14.0F, 16.0F, HIT_EXPAND, m));
          }
 
          if (showSwitch) {
             float anim = this.state.anims.get("gui:sw:" + m.getIdentifier(), enabled ? 1.0F : 0.0F, 18.0F);
-            p.drawSwitchAnimated(matrix, cx + cardW - 32.0F, cy + (headerH - 13.5F) * 0.5F, anim);
+            p.drawSwitchAnimated(matrix, cx + cardW - 32.0F, cy + (headerH - 12.5F) * 0.5F, anim);
          }
 
          this.hits.add(new Hit(cx, cy, cardW, headerH, HIT_MODULE, m));
@@ -697,44 +718,51 @@ public final class BentoDockClickGui implements QuickImports {
             var sc = Main.getInstance().getScissorManager();
             sc.push(GuiMatrixCompat.positionMatrix(matrix), cx + 2.0F, sy, cardW - 4.0F, insetH);
 
-            rectangle.render(ShapeProperties.create(matrix, sx, sy, innerW, 0.6F).color(p.divider).build());
+            rectangle.render(ShapeProperties.create(matrix, sx, sy, innerW, 0.6F).color(0xFF1C1D24).build());
             if (settingsH > 0.0F) {
                this.state.widgets.renderSettings(matrix, settings, sx, sy + 4.0F, innerW, p, (int) mx, (int) my);
             }
 
             if (expandAnim > 0.72F) {
                float fy = sy + settingsH + 6.0F;
-               rectangle.render(ShapeProperties.create(matrix, sx, fy - 2.0F, innerW, 0.55F).color(p.divider).build());
+               rectangle.render(ShapeProperties.create(matrix, sx, fy - 2.0F, innerW, 0.6F).color(0xFF1C1D24).build());
 
-               // Favorite star
+               // Favorite star + label
                boolean fav = this.state.favoriteModules.contains(m);
-               UiPalette.drawIcon(matrix, UiIcons.MENU_STAR, sx + 1.0F, fy + 3.0F, 10.0F, 10.0F, fav ? p.accent : p.textMuted);
-               this.hits.add(new Hit(sx - 2.0F, fy, 16.0F, 16.0F, HIT_FAVORITE, m));
+               UiPalette.drawIcon(matrix, UiIcons.MENU_STAR, sx + 1.0F, fy + 4.0F, 10.0F, 10.0F, fav ? p.accent : 0xFF4F525E);
+               this.hits.add(new Hit(sx - 2.0F, fy + 1.0F, 16.0F, 16.0F, HIT_FAVORITE, m));
+               metaFont.drawLeftInRow(matrix, "Клавиша", sx + 16.0F, fy + 2.0F, 14.0F, p.textSecondary);
 
-               // Bind chip
+               // Right-aligned reset + bind chips
+               float rw = 42.0F;
+               float rx = sx + innerW - rw;
+               boolean rhov = mx >= rx && mx <= rx + rw && my >= fy + 2.0F && my <= fy + 16.0F;
+               rectangle.render(
+                  ShapeProperties.create(matrix, rx, fy + 2.0F, rw, 14.0F)
+                     .round(4.5F)
+                     .thickness(0.6F)
+                     .outlineColor(rhov ? 0xAAFF5A5A : 0xFF262832)
+                     .color(rhov ? 0x33FF5A5A : 0xFF1B1C24)
+                     .build()
+               );
+               metaFont.drawCenteredInRow(matrix, "Сброс", rx, fy + 2.0F, rw, 14.0F, rhov ? 0xFFFF8888 : p.textSecondary);
+               this.hits.add(new Hit(rx, fy + 2.0F, rw, 14.0F, HIT_RESET_MODULE, m));
+
                if (m.isCanBind()) {
                   String bindText = listening ? "..." : (m.getKey() > 0 ? StringUtil.getBindName(m.getKey()) : "Нет");
                   float bw = Math.max(30.0F, metaFont.getStringWidth(bindText) + 12.0F);
-                  float bx = sx + 19.0F;
-                  p.drawControl(matrix, bx, fy + 1.0F, bw, 14.0F, 4.5F, listening);
-                  metaFont.drawCenteredInRow(matrix, bindText, bx, fy + 1.0F, bw, 14.0F, listening ? p.accent : p.textSecondary);
-                  this.hits.add(new Hit(bx, fy + 1.0F, bw, 14.0F, HIT_BIND_MODULE, m));
+                  float bx = rx - bw - 4.0F;
+                  rectangle.render(
+                     ShapeProperties.create(matrix, bx, fy + 2.0F, bw, 14.0F)
+                        .round(4.5F)
+                        .thickness(0.6F)
+                        .outlineColor(listening ? p.accent : 0xFF262832)
+                        .color(listening ? UiPalette.withAlpha(p.accent, 0.16F) : 0xFF1B1C24)
+                        .build()
+                  );
+                  metaFont.drawCenteredInRow(matrix, bindText, bx, fy + 2.0F, bw, 14.0F, listening ? p.accent : p.textSecondary);
+                  this.hits.add(new Hit(bx, fy + 2.0F, bw, 14.0F, HIT_BIND_MODULE, m));
                }
-
-               // Reset button
-               float rw = 46.0F;
-               float rx = sx + innerW - rw;
-               boolean rhov = mx >= rx && mx <= rx + rw && my >= fy + 1.0F && my <= fy + 15.0F;
-               rectangle.render(
-                  ShapeProperties.create(matrix, rx, fy + 1.0F, rw, 14.0F)
-                     .round(4.5F)
-                     .thickness(0.55F)
-                     .outlineColor(rhov ? 0xAAFF5A5A : p.ctrlBorder)
-                     .color(rhov ? 0x33FF5A5A : p.ctrlBg)
-                     .build()
-               );
-               metaFont.drawCenteredInRow(matrix, "Сброс", rx, fy + 1.0F, rw, 14.0F, rhov ? 0xFFFF8888 : p.textSecondary);
-               this.hits.add(new Hit(rx, fy + 1.0F, rw, 14.0F, HIT_RESET_MODULE, m));
             }
             sc.pop();
          }
@@ -949,12 +977,6 @@ public final class BentoDockClickGui implements QuickImports {
                this.tabAnim = 0.0F;
                this.state.subPages.clearFocus();
                this.state.widgets.clearTransientFocus();
-               return true;
-            }
-            case HIT_HUD -> {
-               var layout = dev.nevervisuals.implement.features.modules.hud.Watermark.getInstance().layout;
-               layout.setSelected(layout.isSelected("Modern") ? "Never" : "Modern");
-               dev.nevervisuals.api.feature.draggable.AbstractDraggable.triggerSave();
                return true;
             }
             case HIT_FAVORITE -> {

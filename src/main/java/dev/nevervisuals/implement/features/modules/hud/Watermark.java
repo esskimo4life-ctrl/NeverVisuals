@@ -14,22 +14,8 @@ import dev.nevervisuals.base.util.other.Instance;
 
 public class Watermark extends Module {
    private static Watermark current;
-   public final SelectSetting layout = new SelectSetting("setting.watermark.hudmode.name", "setting.watermark.hudmode.desc")
-      .value("Never", "Modern")
-      .selected("Modern");
-   public final SelectSetting modernHudStyle = new SelectSetting("setting.watermark.modernstyle.name", "setting.watermark.modernstyle.desc")
-      .value("Classic", "Neo-Glass")
-      .selected("Neo-Glass")
-      .visible(() -> this.layout.isSelected("Modern"));
-   public final BooleanSetting modernHudBlur = new BooleanSetting("setting.watermark.modernblur.name", "setting.watermark.modernblur.desc")
-      .setValue(true)
-      .visible(() -> this.layout.isSelected("Modern"));
-   public final BooleanSetting modernDarkTheme = new BooleanSetting("setting.watermark.moderndark.name", "setting.watermark.moderndark.desc")
-      .setValue(true)
-      .visible(() -> this.layout.isSelected("Modern"));
-
    public static boolean isModernHud() {
-      return current != null && current.layout.isSelected("Modern");
+      return true;
    }
 
    public final BooleanSetting showBackground = new BooleanSetting("setting.watermark.showbackground.name", "setting.watermark.showbackground.desc")
@@ -39,7 +25,7 @@ public class Watermark extends Module {
       .selected("Icon", "Client Name");
    private final MultiSelectSetting systemInfo = new MultiSelectSetting("setting.watermark.systeminfo.name", "setting.watermark.systeminfo.desc")
       .value("FPS", "Server IP", "Ping", "Memory", "CPU", "Speed", "Time", "Coords")
-      .selected("FPS", "Ping", "Speed", "Time", "Coords");
+      .selected("FPS", "Ping");
    public final MultiSelectSetting watermarkComponents = new Watermark.CombinedMultiSelectSetting();
    public final ValueSetting draggableScale = new ValueSetting("setting.watermark.draggablescale.name", "setting.watermark.draggablescale.desc")
       .setValue(0.85F)
@@ -47,7 +33,7 @@ public class Watermark extends Module {
 
    public void useDefaultHud() {
       clientInfo.setSelected(new ArrayList<>(List.of("Icon", "Client Name")));
-      systemInfo.setSelected(new ArrayList<>(List.of("FPS", "Ping", "Speed", "Time", "Coords")));
+      systemInfo.setSelected(new ArrayList<>(List.of("FPS", "Ping")));
       showBackground.setValue(true);
    }
 
@@ -60,18 +46,7 @@ public class Watermark extends Module {
       GroupSetting appearanceGroup = new GroupSetting("group.watermark.appearance.name", "group.watermark.appearance.desc", false)
          .settings(this.showBackground);
       current = this;
-      var preset = new dev.nevervisuals.api.feature.module.setting.implement.ButtonSetting(
-         "Включить Modern HUD", "Переключает на стиль Modern и включает все основные виджеты").onClick(() -> {
-            layout.setSelected("Modern");
-            useDefaultHud();
-            var provider = dev.nevervisuals.api.feature.module.ModuleProvider.getInstance();
-            for (String key : List.of("Watermark", "Potions", "Keybinds", "CoolDowns", "Notifications", "Inventory",
-               "Armor", "HotBar", "TargetHud", "ScoreBoard", "DynamicIsland")) {
-               var module = provider.get(key);
-               if (module != null) module.setState(true);
-            }
-         });
-      this.setup(layout, modernHudStyle, modernHudBlur, modernDarkTheme, preset, appearanceGroup, this.clientInfo, this.systemInfo, this.draggableScale);
+      this.setup(appearanceGroup, this.clientInfo, this.systemInfo, this.draggableScale);
    }
 
    @Generated

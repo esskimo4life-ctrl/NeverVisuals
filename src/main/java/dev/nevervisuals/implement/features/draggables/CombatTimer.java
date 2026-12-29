@@ -74,7 +74,7 @@ public class CombatTimer extends AbstractDraggable {
       float barH = 3.6F;
       float barY = y + h - barH - (compact ? 5.0F : 5.5F);
       float barR = barH * 0.5F;
-      rectangle.render(ShapeProperties.create(matrix, tx, barY, contentW, barH).round(barR).color(0x28FFFFFF).build());
+      rectangle.render(ShapeProperties.create(matrix, tx, barY, contentW, barH).round(barR).color(ModernHudStyle.BAR_TRACK).build());
       float fillW = contentW * Mth.clamp(progress, 0.0F, 1.0F);
       if (fillW > 0.5F) {
          rectangle.render(ShapeProperties.create(matrix, tx, barY, Math.max(barH, fillW), barH).round(barR).color(barColor).build());

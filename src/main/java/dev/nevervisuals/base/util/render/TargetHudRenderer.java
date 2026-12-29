@@ -191,20 +191,20 @@ public final class TargetHudRenderer implements QuickImports {
       float round = HudStyleRenderer.getDefaultRound();
       HudStyleRenderer.drawPanel(matrix, x, y, width, height, round);
 
-      float faceSize = height >= 52.0F ? 34.0F : 28.0F;
-      float faceX = x + 7.5F;
-      float faceY = y + (height - faceSize) * 0.5F;
-      float faceRound = 6.5F;
+      float faceSize = 22.0F;
+      float faceX = x + 8.0F;
+      float faceY = y + 7.5F;
+      float faceRound = 4.5F;
 
-      int frameColor = (target != null && target.hurtTime > 0)
-         ? ColorUtil.overCol(0x28FFFFFF, 0xA8FF4D4D, Mth.clamp(target.hurtTime / 10.0F, 0.0F, 1.0F))
-         : 0x28FFFFFF;
-      rectangle.render(
-         ShapeProperties.create(matrix, faceX - 0.8F, faceY - 0.8F, faceSize + 1.6F, faceSize + 1.6F)
-            .round(faceRound + 0.6F)
-            .color(frameColor)
-            .build()
-      );
+      if (target != null && target.hurtTime > 0) {
+         int frameColor = ColorUtil.overCol(0x00000000, 0xA8FF4D4D, Mth.clamp(target.hurtTime / 10.0F, 0.0F, 1.0F));
+         rectangle.render(
+            ShapeProperties.create(matrix, faceX - 0.8F, faceY - 0.8F, faceSize + 1.6F, faceSize + 1.6F)
+               .round(faceRound + 0.6F)
+               .color(frameColor)
+               .build()
+         );
+      }
 
       if (shouldShowSkin || isPartiallyVisible) {
          Matrix3x2f captured = new Matrix3x2f(matrix);
@@ -222,95 +222,63 @@ public final class TargetHudRenderer implements QuickImports {
          rectangle.render(
             ShapeProperties.create(matrix, faceX, faceY, faceSize, faceSize)
                .round(faceRound)
-               .color(0x1EFFFFFF)
+               .color(ModernHudStyle.SLOT_BG)
                .build()
          );
-         Fonts.getSize(13, Fonts.Type.INTER_BOLD).drawCenteredInRow(matrix, "?", faceX, faceY, faceSize, faceSize, HudStyleRenderer.getTextColor());
+         Fonts.getSize(12, Fonts.Type.INTER_BOLD).drawCenteredInRow(matrix, "?", faceX, faceY, faceSize, faceSize, HudStyleRenderer.getTextColor());
       }
 
-      boolean modern = ModernHudStyle.active();
-      float tx = faceX + faceSize + (modern ? 7.0F : 7.5F);
-      float right = x + width - (modern ? 7.0F : 7.5F);
+      boolean editing = PlayerIntersectionUtil.isChatOrMenu(mc.screen);
+      float tx = faceX + faceSize + 7.5F;
+      float right = x + width - (editing ? 20.0F : 8.5F);
       float rawHp = target != null ? Math.max(0.0F, target.getHealth()) : 0.0F;
       float abs = target != null ? Math.max(0.0F, target.getAbsorptionAmount()) : 0.0F;
       int absInt = abs > 0.4F ? Math.round(abs) : 0;
-      int armorVal = target != null ? target.getArmorValue() : 0;
-      int ping = showPing ? resolvePing(target) : -1;
-      String actionTag = resolveActionTag(target);
 
-      FontRenderer nameFont = Fonts.getSize(14, Fonts.Type.INTER_BOLD);
-      FontRenderer hpFont = Fonts.getSize(11, Fonts.Type.INTER_BOLD);
+      FontRenderer nameFont = Fonts.getSize(12, Fonts.Type.INTER_BOLD);
       FontRenderer subFont = Fonts.getSize(10, Fonts.Type.INTER_DEFAULT);
-      FontRenderer tinyFont = Fonts.getSize(9, Fonts.Type.INTER_BOLD);
+      FontRenderer hpValFont = Fonts.getSize(10, Fonts.Type.INTER_BOLD);
 
-      if (modern) {
-         float ringR = 9.5F;
-         float cx = right - 10.5F;
-         float cy = y + 15.5F;
-         int ringColor = hpRatio > 0.65F ? ModernHudStyle.getAccentColor() : healthColor(hpRatio);
-         ModernHudStyle.drawRing(matrix, cx, cy, ringR, hpRatio, ringColor);
-         hpFont.drawCenteredInRow(matrix, String.valueOf(Math.round(rawHp)), cx - ringR, cy - ringR, ringR * 2.0F, ringR * 2.0F, ModernHudStyle.getTextColor());
-         if (absInt > 0) {
-            tinyFont.drawCenteredInRow(matrix, "+" + absInt, cx - 12.0F, cy + ringR + 1.0F, 24.0F, 8.0F, 0xFFFFD23A);
-         }
-
-         float nameMaxW = Math.max(24.0F, cx - ringR - 5.0F - tx);
-         float nameRowY = y + 5.0F;
-         if (nameFont.getStringWidth(displayName) > nameMaxW) {
-            nameFont.drawStringWithFadeout(matrix, displayName, tx, nameRowY + 1.5F, nameMaxW, nameMaxW * 0.65F, HudStyleRenderer.getTextColor());
-         } else {
-            nameFont.drawLeftInRow(matrix, displayName, tx, nameRowY, 12.0F, HudStyleRenderer.getTextColor());
-         }
-
-         if (showStatusLine) {
-            drawStatusSegments(matrix, subFont, target, rawHp, abs, tx, y + 17.5F, Math.max(24.0F, cx - ringR - 4.0F - tx), actionTag, ping, 0);
-         }
-
-         if (showItems && items != null && !items.isEmpty()) {
-            float iy = y + (showStatusLine ? 29.0F : 19.0F);
-            drawGearStrip(context, matrix, items, tx, iy, 13.5F, 15.0F, 0.66F, 10.5F, showItemsOverlay);
-         }
-
-         float barY = y + height - 7.5F;
-         float barW = Math.max(24.0F, right - tx);
-         drawSleekHealthBar(matrix, target, tx, barY, barW, 4.0F, hpRatio, ghostRatio);
-         return;
-      }
-
-      // HUD 1
-      String absSuffix = absInt > 0 ? (" +" + absInt) : "";
-      String hpBaseText = hpString;
-      float baseW = hpFont.getStringWidth(hpBaseText);
-      float absW = absSuffix.isEmpty() ? 0.0F : hpFont.getStringWidth(absSuffix);
-      float badgeW = baseW + absW + 9.0F;
-      float nameRowY = y + 5.5F;
-      float nameMaxW = Math.max(24.0F, right - tx - badgeW - 5.0F);
-
+      // Line 1: target name
+      float nameMaxW = Math.max(24.0F, right - tx);
+      float nameRowY = y + 7.0F;
       if (nameFont.getStringWidth(displayName) > nameMaxW) {
-         nameFont.drawStringWithFadeout(matrix, displayName, tx, nameRowY + 1.5F, nameMaxW, nameMaxW * 0.65F, HudStyleRenderer.getTextColor());
+         nameFont.drawStringWithFadeout(matrix, displayName, tx, nameRowY + 1.0F, nameMaxW, nameMaxW * 0.65F, HudStyleRenderer.getTextColor());
       } else {
-         nameFont.drawLeftInRow(matrix, displayName, tx, nameRowY, 12.0F, HudStyleRenderer.getTextColor());
+         nameFont.drawLeftInRow(matrix, displayName, tx, nameRowY, 11.5F, HudStyleRenderer.getTextColor());
       }
 
-      float badgeX = right - badgeW;
-      HudStyleRenderer.drawBadge(matrix, badgeX, nameRowY, badgeW, 12.0F, 5.5F, true);
-      hpFont.drawLeftInRow(matrix, hpBaseText, badgeX + 4.5F, nameRowY, 12.0F, HudStyleRenderer.getTextColor());
-      if (!absSuffix.isEmpty()) {
-         hpFont.drawLeftInRow(matrix, absSuffix, badgeX + 4.5F + baseW, nameRowY, 12.0F, 0xFFFFD23A);
+      // Line 2: "HP • 20" (+ optional absorption)
+      float line2Y = y + 18.5F;
+      float cx = tx;
+      subFont.drawLeftInRow(matrix, "HP", cx, line2Y, 10.0F, ModernHudStyle.SUB_TEXT_COLOR);
+      cx += subFont.getStringWidth("HP");
+      String dot = " • ";
+      subFont.drawLeftInRow(matrix, dot, cx, line2Y, 10.0F, HudStyleRenderer.getAccentColor());
+      cx += subFont.getStringWidth(dot);
+      String hpNum = String.valueOf(Math.round(rawHp));
+      hpValFont.drawLeftInRow(matrix, hpNum, cx, line2Y, 10.0F, 0xFFEEF0F5);
+      cx += hpValFont.getStringWidth(hpNum);
+      if (absInt > 0) {
+         String absStr = " +" + absInt;
+         hpValFont.drawLeftInRow(matrix, absStr, cx, line2Y, 10.0F, 0xFFFFD23A);
+         cx += hpValFont.getStringWidth(absStr);
       }
 
-      if (showStatusLine) {
-         drawStatusSegments(matrix, subFont, target, rawHp, abs, tx, y + 18.5F, Math.max(24.0F, right - tx), actionTag, ping, armorVal);
+      if (editing) {
+         HudStyleRenderer.drawDragHandle(matrix, x + width - 11.0F, y + 18.5F);
       }
 
       if (showItems && items != null && !items.isEmpty()) {
-         float iy = y + (showStatusLine ? 30.5F : 20.0F);
-         drawGearStrip(context, matrix, items, tx, iy, 14.0F, 15.5F, 0.68F, 11.0F, showItemsOverlay);
+         float iy = y + 32.5F;
+         drawGearStrip(context, matrix, items, x + 8.0F, iy, 13.0F, 15.0F, 0.62F, 10.0F, showItemsOverlay);
       }
 
-      float barY = y + height - 8.5F;
-      float barW = Math.max(24.0F, right - tx);
-      drawSleekHealthBar(matrix, target, tx, barY, barW, 4.8F, hpRatio, ghostRatio);
+      // Full-width sleek rounded HP bar at bottom
+      float barX = x + 8.0F;
+      float barY = y + height - 9.0F;
+      float barW = Math.max(24.0F, width - 16.0F);
+      drawSleekHealthBar(matrix, target, barX, barY, barW, 4.2F, hpRatio, ghostRatio);
    }
 
    private static void drawGearStrip(

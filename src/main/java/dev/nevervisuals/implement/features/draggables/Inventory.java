@@ -10,19 +10,24 @@ import dev.nevervisuals.api.system.pipeline.HudRenderPipeline;
 import dev.nevervisuals.api.system.shape.ShapeProperties;
 import dev.nevervisuals.base.util.entity.PlayerIntersectionUtil;
 import dev.nevervisuals.base.util.render.HudStyleRenderer;
+import dev.nevervisuals.base.util.render.ModernHudStyle;
 import dev.nevervisuals.implement.menu.styled.UiIcons;
 
 /**
- * Multi-style Inventory HUD with rounded slots and used/27 badge.
+ * Unified 1:1 obsidian 9x3 Inventory HUD with sleek rounded dark slots.
  */
 public class Inventory extends AbstractDraggable {
-   private static final float SLOT = 18.0F;
-   private final List<ItemStack> stacks = new ArrayList<>(36);
+   private static final int COLS = 9;
+   private static final int ROWS = 3;
+   private static final float SLOT = 16.5F;
+   private static final float GAP = 2.0F;
+
+   private final List<ItemStack> stacks = new ArrayList<>(27);
    private int usedCount = 0;
-   private boolean cachedShowHeader = true;
+   private boolean cachedShowHeader = false;
 
    public Inventory() {
-      super("Inventory", 390, 10, 172, 79, true);
+      super("Inventory", 390, 10, 174, 64, true);
    }
 
    @Override
@@ -42,9 +47,6 @@ public class Inventory extends AbstractDraggable {
                this.usedCount++;
             }
          }
-         {
-            for (int i = 0; i < 9; i++) this.stacks.add(mc.player.getInventory().getItem(i));
-         }
          this.cachedShowHeader = dev.nevervisuals.implement.features.modules.hud.Inventory.getInstance().getShowHeader().isValue();
       }
    }
@@ -53,10 +55,13 @@ public class Inventory extends AbstractDraggable {
    public void drawDraggable(GuiGraphics context) {
       Matrix3x2fStack matrix = context.pose();
       boolean showHeader = this.cachedShowHeader;
-      float headerH = showHeader ? HudStyleRenderer.getFramedHeaderHeight() + 3.0F : 5.0F;
-      float w = 172.0F;
-      int rows = dev.nevervisuals.base.util.render.ModernHudStyle.active() ? 3 : 4;
-      float h = headerH + rows * SLOT + 8;
+      boolean editing = PlayerIntersectionUtil.isChatOrMenu(mc.screen);
+      float pad = 5.0F;
+      float headerH = showHeader ? HudStyleRenderer.getFramedHeaderHeight() : 0.0F;
+      float gridW = COLS * SLOT + (COLS - 1) * GAP;
+      float gridH = ROWS * SLOT + (ROWS - 1) * GAP;
+      float w = gridW + pad * 2.0F;
+      float h = headerH + gridH + pad * 2.0F;
       this.setWidth(Math.round(w));
       this.setHeight(Math.round(h));
 
@@ -65,32 +70,46 @@ public class Inventory extends AbstractDraggable {
       if (showHeader) {
          HudStyleRenderer.drawFramedPanel(matrix, x, y, w, h, "Inventory", this.usedCount + "/27", UiIcons.HUD_INVENTORY);
       } else {
-         HudStyleRenderer.drawPanel(matrix, x, y, w, h, HudStyleRenderer.getDefaultRound());
+         HudStyleRenderer.drawPanel(matrix, x, y, w, h, 7.5F);
       }
 
-      for (int row = 0; row < rows; row++) {
-         for (int col = 0; col < 9; col++) {
-            float sx = x + 5.0F + col * SLOT;
-            float sy = y + headerH + row * SLOT + (row == 3 ? 3 : 0);
-            {
-               int idx = row * 9 + col;
-               int fill = idx < stacks.size() && !stacks.get(idx).isEmpty() ? 0x30FFFFFF : 0x42050A16;
-               rectangle.render(ShapeProperties.create(matrix, sx + 0.5F, sy + 0.5F, 17, 17).round(2).color(fill).build());
-            }
+      float gridY = y + headerH + pad;
+      for (int row = 0; row < ROWS; row++) {
+         for (int col = 0; col < COLS; col++) {
+            float sx = x + pad + col * (SLOT + GAP);
+            float sy = gridY + row * (SLOT + GAP);
+            int idx = row * COLS + col;
+            boolean occupied = idx < this.stacks.size() && !this.stacks.get(idx).isEmpty();
+            rectangle.render(
+               ShapeProperties.create(matrix, sx, sy, SLOT, SLOT)
+                  .round(3.5F)
+                  .thickness(0.55F)
+                  .outlineColor(occupied ? 0xFF2B2E38 : ModernHudStyle.SLOT_BORDER)
+                  .color(occupied ? 0xFF21242B : ModernHudStyle.SLOT_BG)
+                  .build()
+            );
          }
       }
 
+      if (!showHeader && editing) {
+         HudStyleRenderer.drawDragHandle(matrix, x + w - 10.0F, y + h * 0.5F);
+      }
+
       HudRenderPipeline.getInstance().recordVanilla(() -> {
-         for (int row = 0; row < rows; row++) {
-            for (int col = 0; col < 9; col++) {
-               int idx = row * 9 + col;
+         for (int row = 0; row < ROWS; row++) {
+            for (int col = 0; col < COLS; col++) {
+               int idx = row * COLS + col;
                if (idx < this.stacks.size()) {
                   ItemStack st = this.stacks.get(idx);
                   if (!st.isEmpty()) {
-                     int ix = Math.round(x + 6.0F + col * SLOT);
-                     int iy = Math.round(y + headerH + 1.0F + row * SLOT + (row == 3 ? 3 : 0));
-                     context.renderItem(st, ix, iy);
-                     context.renderItemDecorations(mc.font, st, ix, iy);
+                     float sx = x + pad + col * (SLOT + GAP);
+                     float sy = gridY + row * (SLOT + GAP);
+                     context.pose().pushMatrix();
+                     context.pose().translate(sx + 1.0F, sy + 1.0F);
+                     context.pose().scale(0.90F, 0.90F);
+                     context.renderItem(st, 0, 0);
+                     context.renderItemDecorations(mc.font, st, 0, 0);
+                     context.pose().popMatrix();
                   }
                }
             }

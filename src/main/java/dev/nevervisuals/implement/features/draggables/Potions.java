@@ -22,7 +22,6 @@ import dev.nevervisuals.api.system.animation.implement.DecelerateAnimation;
 import dev.nevervisuals.api.system.font.FontRenderer;
 import dev.nevervisuals.api.system.font.Fonts;
 import dev.nevervisuals.api.system.pipeline.HudRenderPipeline;
-import dev.nevervisuals.api.system.shape.ShapeProperties;
 import dev.nevervisuals.base.util.color.ColorUtil;
 import dev.nevervisuals.base.util.entity.PlayerIntersectionUtil;
 import dev.nevervisuals.base.util.math.MathUtil;
@@ -32,13 +31,13 @@ import dev.nevervisuals.base.util.render.Render2DUtil;
 import dev.nevervisuals.implement.menu.styled.UiIcons;
 
 /**
- * Unified modern Potions HUD (identical layout across Static & Liquid Glass).
+ * Unified 1:1 obsidian Potions HUD.
  */
 public class Potions extends AbstractDraggable {
    private final List<Potion> list = new ArrayList<>();
 
    public Potions() {
-      super("Potions", 210, 10, 128, 26, true);
+      super("Potions", 210, 10, 126, 42, true);
    }
 
    @Override
@@ -128,75 +127,77 @@ public class Potions extends AbstractDraggable {
    @Override
    public void drawDraggable(GuiGraphics context) {
       Matrix3x2fStack matrix = context.pose();
-      FontRenderer rowFont = Fonts.getSize(14, Fonts.Type.INTER_DEFAULT);
-      FontRenderer timeFont = Fonts.getSize(13, Fonts.Type.INTER_DEFAULT);
+      FontRenderer rowFont = Fonts.getSize(12, Fonts.Type.INTER_DEFAULT);
+      FontRenderer timeFont = Fonts.getSize(11, Fonts.Type.INTER_BOLD);
       dev.nevervisuals.implement.features.modules.hud.Potions mod = dev.nevervisuals.implement.features.modules.hud.Potions.getInstance();
 
       boolean showHeader = mod.getShowHeader().isValue();
       boolean coloredEffects = mod.getColoredEffects().isValue();
-      float rowH = 14.5F;
-      float rowGap = 0.0F;
+      float rowH = 16.0F;
       float headerH = showHeader ? HudStyleRenderer.getFramedHeaderHeight() : 0.0F;
+      boolean preview = this.list.isEmpty() && PlayerIntersectionUtil.isChatOrMenu(mc.screen);
 
-      float targetW = 110.0F;
+      float targetW = 124.0F;
       float rowsH = 0.0F;
-      for (int i = 0; i < this.list.size(); i++) {
-         Potion p = this.list.get(i);
-         float a = p.anim.getOutput().floatValue();
-         float rowW = 25.0F + rowFont.getStringWidth(p.cachedName + p.cachedLvl) + 4.0F + timeFont.getStringWidth(p.cachedDuration) + 14.0F;
-         targetW = Math.max(targetW, rowW);
-         rowsH += (rowH + (i + 1 < this.list.size() ? rowGap : 0.0F)) * a;
+      if (preview) {
+         targetW = Math.max(targetW, 24.0F + rowFont.getStringWidth("Potion Name") + 14.0F + timeFont.getStringWidth("0:00") + 12.0F);
+         rowsH = rowH;
+      } else {
+         for (Potion p : this.list) {
+            float a = p.anim.getOutput().floatValue();
+            float rowW = 24.0F + rowFont.getStringWidth(p.cachedName + p.cachedLvl) + 14.0F + timeFont.getStringWidth(p.cachedDuration) + 12.0F;
+            targetW = Math.max(targetW, rowW);
+            rowsH += rowH * a;
+         }
       }
-      float topPad = showHeader ? headerH + 4.5F : 5.0F;
-      float totalH = Math.max(showHeader ? headerH + 4.0F : 20.0F, topPad + rowsH + (this.list.isEmpty() ? 0.0F : 4.5F));
+      float topPad = showHeader ? headerH + 3.0F : 4.0F;
+      float totalH = Math.max(showHeader ? headerH + 4.0F : 22.0F, topPad + rowsH + (rowsH > 0.0F ? 4.0F : 0.0F));
       this.setWidth(Math.round(targetW));
       this.setHeight(Math.round(totalH));
 
       float x = this.getX();
       float y = this.getY();
       if (showHeader) {
-         HudStyleRenderer.drawList(matrix, x, y, targetW, totalH, "Effects", UiIcons.HUD_POTIONS);
+         HudStyleRenderer.drawList(matrix, x, y, targetW, totalH, "Potions", UiIcons.HUD_POTIONS);
       } else {
          HudStyleRenderer.drawPanel(matrix, x, y, targetW, totalH);
       }
 
-      final float panelW = targetW;
       float cy = y + topPad;
-      float cardInset = 2.0F;
+      if (preview) {
+         HudStyleRenderer.drawIcon(matrix, UiIcons.HUD_POTIONS, x + 8.0F, cy + 3.0F, 10.0F, 10.0F, HudStyleRenderer.getAccentColor());
+         rowFont.drawLeftInRow(matrix, "Potion Name", x + 22.0F, cy, rowH, HudStyleRenderer.getTextColor());
+         String dur = "0:00";
+         float tw = timeFont.getStringWidth(dur);
+         timeFont.drawLeftInRow(matrix, dur, x + targetW - 9.0F - tw, cy, rowH, 0xFFEEF0F5);
+         return;
+      }
 
-      for (int i = 0; i < this.list.size(); i++) {
-         Potion p = this.list.get(i);
+      final float panelW = targetW;
+      for (Potion p : this.list) {
          float anim = p.anim.getOutput().floatValue();
          if (anim > 0.02F) {
             float rowY = cy;
-            float cardW = panelW - cardInset * 2.0F;
-            float cardX = x + cardInset;
             MathUtil.setAlpha(anim, () -> {
                Identifier tex = this.getEffectTexture(p.effect);
                if (tex != null) {
                   HudRenderPipeline.getInstance().recordVanilla(
-                     () -> Render2DUtil.drawTexture(matrix, tex, (int)(cardX + 4.0F), (int)(rowY + 2.0F), 10.0F, 10.0F, 0.0F, 0.0F, 18, 18, 18, 18, -1),
+                     () -> Render2DUtil.drawTexture(matrix, tex, (int)(x + 7.5F), (int)(rowY + 3.0F), 10.0F, 10.0F, 0.0F, 0.0F, 18, 18, 18, 18, -1),
                      HudRenderPipeline.VanillaLayer.AFTER_RECT
                   );
                }
 
-               int nameCol = coloredEffects ? (p.cachedIsBeneficial ? 0xFF7BE88C : 0xFFFF7A7A) : HudStyleRenderer.getTextColor();
+               int nameCol = coloredEffects ? (p.cachedIsBeneficial ? 0xFF45DF95 : 0xFFFF7A7A) : HudStyleRenderer.getTextColor();
                int timeCol = p.cachedIsBlinking
-                  ? ColorUtil.overCol(HudStyleRenderer.getSubTextColor(), 0xFFFF6868, MathUtil.blinking(1000.0, 8.0F))
-                  : 0xFFB7ADB2;
+                  ? ColorUtil.overCol(0xFFEEF0F5, 0xFFFF6868, MathUtil.blinking(1000.0, 8.0F))
+                  : 0xFFEEF0F5;
 
-               float tx = cardX + 18.0F;
-               rowFont.drawLeftInRow(matrix, p.cachedName + p.cachedLvl, tx, rowY, rowH, nameCol);
-
+               rowFont.drawLeftInRow(matrix, p.cachedName + p.cachedLvl, x + 22.0F, rowY, rowH, nameCol);
                float tw = timeFont.getStringWidth(p.cachedDuration);
-               float bw = Math.max(24.0F, tw + 9.0F);
-               float bx = cardX + cardW - 4.0F - bw;
-               float by = rowY + 2.2F;
-               timeFont.drawCenteredInRow(matrix, p.cachedDuration, bx, by, bw, 11.0F, timeCol);
-
+               timeFont.drawLeftInRow(matrix, p.cachedDuration, x + panelW - 9.0F - tw, rowY, rowH, timeCol);
             });
          }
-         cy += (rowH + rowGap) * anim;
+         cy += rowH * anim;
       }
    }
 
@@ -210,7 +211,7 @@ public class Potions extends AbstractDraggable {
          return "inf";
       }
       int secs = pe.getDuration() / 20;
-      return secs >= 3600 ? String.format("%d:%02d:%02d", secs / 3600, (secs / 60) % 60, secs % 60) : String.format("%02d:%02d", secs / 60, secs % 60);
+      return secs >= 3600 ? String.format("%d:%02d:%02d", secs / 3600, (secs / 60) % 60, secs % 60) : String.format("%d:%02d", secs / 60, secs % 60);
    }
 
    private static class Potion {

@@ -15,6 +15,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2fStack;
 import org.lwjgl.glfw.GLFW;
 import dev.nevervisuals.api.system.font.FontRenderer;
@@ -32,9 +33,12 @@ import dev.nevervisuals.implement.menu.styled.UiAnim;
 import dev.nevervisuals.implement.menu.styled.UiIcons;
 import dev.nevervisuals.implement.menu.styled.UiPalette;
 
+/**
+ * Compact obsidian-black ESC pause menu matching the ClickGUI & HUD aesthetic.
+ */
 public final class NeverPauseScreen extends Screen implements QuickImports {
-   private static final float CARD_W = 276.0F;
-   private static final float CARD_H = 264.0F;
+   private static final float CARD_W = 236.0F;
+   private static final float CARD_H = 218.0F;
 
    private static final int ACT_RESUME = 1;
    private static final int ACT_CLICKGUI = 2;
@@ -80,7 +84,7 @@ public final class NeverPauseScreen extends Screen implements QuickImports {
       this.lastNanos = now;
       ClickGuiEditor editor = ClickGuiEditor.getInstance();
       float dt = Math.clamp(rawDt * (editor != null ? editor.getAnimSpeed() : 1.0F), 0.001F, 0.08F);
-      this.openAnim = UiAnim.approach(this.openAnim, 1.0F, dt, 15.0F);
+      this.openAnim = UiAnim.approach(this.openAnim, 1.0F, dt, 16.0F);
 
       float sw = Math.max(1.0F, window.getGuiScaledWidth());
       float sh = Math.max(1.0F, window.getGuiScaledHeight());
@@ -98,17 +102,16 @@ public final class NeverPauseScreen extends Screen implements QuickImports {
       float ease = UiAnim.outCubic(this.openAnim);
 
       ((GuiRenderFlusher) mc.gameRenderer).never$flushExtractedGui();
-      blur.setupMenu();
 
       Matrix3x2fStack stack = context.pose();
       MathUtil.setAlpha(ease, () -> {
-         rectangle.render(ShapeProperties.create(stack, 0.0F, 0.0F, sw, sh).color(UiPalette.withAlpha(0xFF000000, 0.42F)).build());
+         rectangle.render(ShapeProperties.create(stack, 0.0F, 0.0F, sw, sh).color(0x9E050609).build());
          if (editor != null) {
             this.decor.renderParticles(stack, sw, sh, dt, p, editor.getEffectiveParticles());
          }
       });
 
-      float popScale = this.totalScale * (0.94F + 0.06F * ease);
+      float popScale = this.totalScale * (0.95F + 0.05F * ease);
       stack.pushMatrix();
       stack.translate(this.pivotX, this.pivotY);
       stack.scale(popScale, popScale);
@@ -119,73 +122,120 @@ public final class NeverPauseScreen extends Screen implements QuickImports {
          float x = (sw - CARD_W) * 0.5F;
          float y = (sh - CARD_H) * 0.5F;
 
-         // Soft drop shadow + main glass card
+         // Soft drop shadow + main obsidian card
          rectangle.render(
-            ShapeProperties.create(matrix, x - 3.0F, y - 2.0F, CARD_W + 6.0F, CARD_H + 6.0F)
-               .round(16.0F)
-               .color(0x55000000)
+            ShapeProperties.create(matrix, x - 3.0F, y - 1.5F, CARD_W + 6.0F, CARD_H + 6.0F)
+               .round(14.0F)
+               .softness(1.2F)
+               .color(0x66000000)
                .build()
          );
          rectangle.render(
             ShapeProperties.create(matrix, x, y, CARD_W, CARD_H)
-               .round(14.0F)
-               .thickness(0.9F)
-               .outlineColor(0x22FFFFFF)
-               .color(p.windowBgTop)
+               .round(12.0F)
+               .thickness(0.85F)
+               .outlineColor(0xFF1F2028)
+               .color(0xFA0D0E12)
                .build()
          );
 
-         // Header with Never Visuals brand tile and live world/server status
-         float pad = 16.0F;
-         float logoX = x + pad;
-         float logoY = y + 16.0F;
-         p.drawControl(matrix, logoX, logoY, 32.0F, 32.0F, 9.0F, true);
-         UiPalette.drawIcon(matrix, UiIcons.NEVER_LOGO, logoX + 5.0F, logoY + 5.0F, 22.0F, 22.0F, p.accent);
+         // Elevated top header strip
+         float headerH = 38.0F;
+         rectangle.render(
+            ShapeProperties.create(matrix, x + 0.85F, y + 0.85F, CARD_W - 1.7F, headerH - 0.85F)
+               .round(11.2F, 11.2F, 0.0F, 0.0F)
+               .color(0xFF111218)
+               .build()
+         );
+         rectangle.render(
+            ShapeProperties.create(matrix, x + 0.85F, y + headerH, CARD_W - 1.7F, 0.7F)
+               .color(0xFF1C1D24)
+               .build()
+         );
+
+         float pad = 12.0F;
+         float tileS = 20.0F;
+         float tileX = x + pad;
+         float tileY = y + (headerH - tileS) * 0.5F;
+         rectangle.render(
+            ShapeProperties.create(matrix, tileX, tileY, tileS, tileS)
+               .round(6.0F)
+               .thickness(0.65F)
+               .outlineColor(UiPalette.withAlpha(p.accent, 0.38F))
+               .color(UiPalette.lerp(0xFF14151B, p.accent, 0.14F))
+               .build()
+         );
+         UiPalette.drawIcon(matrix, UiIcons.NEVER_LOGO, tileX + 3.5F, tileY + 3.5F, 13.0F, 13.0F, p.accent);
          if (ClickGuiEditor.isSantaHatEnabled()) {
-            ClickGuiDecorRenderer.renderSantaHat(matrix, logoX + 5.0F, logoY + 5.0F, 22.0F);
+            ClickGuiDecorRenderer.renderSantaHat(matrix, tileX + 3.5F, tileY + 3.5F, 13.0F);
          }
 
-         FontRenderer titleFont = Fonts.getSize(17, Fonts.Type.INTER_BOLD);
-         FontRenderer subFont = Fonts.getSize(11, Fonts.Type.INTER_DEFAULT);
-         titleFont.drawLeftInRow(matrix, UiIcons.BRAND, logoX + 42.0F, logoY + 1.0F, 16.0F, p.textPrimary);
-         subFont.drawStringWithScroll(matrix, this.buildSubtitle(), logoX + 42.0F, logoY + 19.0F, CARD_W - pad * 2.0F - 46.0F, p.textMuted);
+         FontRenderer brandFont = Fonts.getSize(12, Fonts.Type.INTER_BOLD);
+         float bx = tileX + tileS + 7.0F;
+         String first = "Never ";
+         brandFont.drawLeftInRow(matrix, first, bx, y, headerH, p.textPrimary);
+         brandFont.drawLeftInRow(matrix, "Visuals", bx + brandFont.getStringWidth(first), y, headerH, p.accent);
 
-         float sepY = y + 60.0F;
-         rectangle.render(ShapeProperties.create(matrix, x + pad, sepY, CARD_W - pad * 2.0F, 0.8F).color(p.divider).build());
+         // Compact status badge pill on right of header
+         String badgeText = this.buildStatusTag();
+         FontRenderer tagFont = Fonts.getSize(9, Fonts.Type.INTER_BOLD);
+         float tagW = Math.min(82.0F, tagFont.getStringWidth(badgeText) + 17.0F);
+         float tagH = 16.0F;
+         float tagX = x + CARD_W - pad - tagW;
+         float tagY = y + (headerH - tagH) * 0.5F;
+         rectangle.render(
+            ShapeProperties.create(matrix, tagX, tagY, tagW, tagH)
+               .round(5.0F)
+               .thickness(0.6F)
+               .outlineColor(0xFF232530)
+               .color(0xFF171820)
+               .build()
+         );
+         rectangle.render(
+            ShapeProperties.create(matrix, tagX + 5.5F, tagY + (tagH - 4.0F) * 0.5F, 4.0F, 4.0F)
+               .round(2.0F)
+               .color(p.accent)
+               .build()
+         );
+         tagFont.drawLeftInRow(matrix, badgeText, tagX + 12.5F, tagY, tagH, 0xFF9EA2B0);
 
          float bw = CARD_W - pad * 2.0F;
-         float halfW = (bw - 8.0F) * 0.5F;
-         float bh = 30.0F;
-         float curY = sepY + 12.0F;
+         float gap = 6.0F;
+         float halfW = (bw - gap) * 0.5F;
+         float bh = 23.0F;
+         float curY = y + headerH + 11.0F;
 
-         // Primary resume button
-         this.drawButton(matrix, p, x + pad, curY, bw, 32.0F, "Вернуться в игру", ACT_RESUME, mx, my, true, false);
-         curY += 40.0F;
+         // Primary solid accent Resume button
+         this.drawButton(matrix, p, x + pad, curY, bw, 25.0F, "Вернуться в игру", null, ACT_RESUME, mx, my, true, false);
+         curY += 25.0F + gap + 2.0F;
 
-         // Client quick buttons
-         this.drawButton(matrix, p, x + pad, curY, halfW, bh, "ClickGUI", ACT_CLICKGUI, mx, my, false, false);
-         this.drawButton(matrix, p, x + pad + halfW + 8.0F, curY, halfW, bh, "StyleHub", ACT_STYLEHUB, mx, my, false, false);
-         curY += 37.0F;
+         // Row 1: Client quick actions
+         this.drawButton(matrix, p, x + pad, curY, halfW, bh, "ClickGUI", UiIcons.OUTLINE_LAYERS, ACT_CLICKGUI, mx, my, false, false);
+         this.drawButton(matrix, p, x + pad + halfW + gap, curY, halfW, bh, "StyleHub", UiIcons.OUTLINE_SPARKS, ACT_STYLEHUB, mx, my, false, false);
+         curY += bh + gap;
 
-         // Game row 1
-         this.drawButton(matrix, p, x + pad, curY, halfW, bh, "Настройки", ACT_OPTIONS, mx, my, false, false);
-         this.drawButton(matrix, p, x + pad + halfW + 8.0F, curY, halfW, bh, "Достижения", ACT_ADVANCEMENTS, mx, my, false, false);
-         curY += 37.0F;
+         // Row 2: Options & Advancements
+         this.drawButton(matrix, p, x + pad, curY, halfW, bh, "Настройки", UiIcons.FIGMA_GEAR, ACT_OPTIONS, mx, my, false, false);
+         this.drawButton(matrix, p, x + pad + halfW + gap, curY, halfW, bh, "Достижения", UiIcons.MENU_STAR, ACT_ADVANCEMENTS, mx, my, false, false);
+         curY += bh + gap;
 
-         // Game row 2
+         // Row 3: Stats & LAN / Servers
          boolean canShareLan = mc.hasSingleplayerServer() && mc.getSingleplayerServer() != null && !mc.getSingleplayerServer().isPublished();
-         this.drawButton(matrix, p, x + pad, curY, halfW, bh, "Статистика", ACT_STATS, mx, my, false, false);
-         this.drawButton(matrix, p, x + pad + halfW + 8.0F, curY, halfW, bh, canShareLan ? "Открыть для сети" : "Серверы", ACT_LAN_OR_SERVERS, mx, my, false, false);
-         curY += 42.0F;
+         this.drawButton(matrix, p, x + pad, curY, halfW, bh, "Статистика", UiIcons.OUTLINE_DASHBOARD, ACT_STATS, mx, my, false, false);
+         this.drawButton(matrix, p, x + pad + halfW + gap, curY, halfW, bh, canShareLan ? "Для сети" : "Серверы", UiIcons.OUTLINE_SERVER, ACT_LAN_OR_SERVERS, mx, my, false, false);
+         curY += bh + 9.0F;
 
-         // Danger disconnect button
+         // Hairline divider before disconnect
+         rectangle.render(ShapeProperties.create(matrix, x + pad, curY, bw, 0.7F).color(0xFF1B1C23).build());
+         curY += 9.0F;
+
+         // Bottom danger disconnect button
          String quitLabel = mc.isLocalServer() ? "Сохранить и выйти" : "Отключиться";
-         this.drawButton(matrix, p, x + pad, curY, bw, 30.0F, quitLabel, ACT_DISCONNECT, mx, my, false, true);
+         this.drawButton(matrix, p, x + pad, curY, bw, bh, quitLabel, UiIcons.OUTLINE_CLOSE, ACT_DISCONNECT, mx, my, false, true);
       });
 
       stack.popMatrix();
       super.render(context, mouseX, mouseY, delta);
-      blur.endMenu();
    }
 
    private void drawButton(
@@ -196,6 +246,7 @@ public final class NeverPauseScreen extends Screen implements QuickImports {
       float w,
       float h,
       String label,
+      Identifier icon,
       int action,
       double mx,
       double my,
@@ -207,47 +258,60 @@ public final class NeverPauseScreen extends Screen implements QuickImports {
       int fill;
       int border;
       int textCol;
+      int iconCol;
       if (danger) {
-         fill = hov ? 0x45FF4D4D : 0x24FF4D4D;
-         border = hov ? 0xCCFF6B6B : 0x66FF4D4D;
-         textCol = hov ? 0xFFFFFFFF : 0xFFFF8A8A;
+         fill = hov ? 0xFF28141A : 0xFF181014;
+         border = hov ? 0xFFEF4444 : 0xFF3A1D24;
+         textCol = hov ? 0xFFFFFFFF : 0xFFFF6B73;
+         iconCol = hov ? 0xFFFFFFFF : 0xFFFF6B73;
       } else if (primary) {
-         fill = hov ? UiPalette.withAlpha(p.accent, 0.42F) : UiPalette.withAlpha(p.accent, 0.28F);
-         border = hov ? UiPalette.withAlpha(p.accent, 0.96F) : UiPalette.withAlpha(p.accent, 0.68F);
-         textCol = 0xFFFFFFFF;
+         fill = hov ? UiPalette.lerp(p.accent, 0xFFFFFFFF, 0.14F) : p.accent;
+         border = fill;
+         textCol = UiPalette.contrastText(p.accent);
+         iconCol = textCol;
       } else {
-         fill = hov ? 0x28FFFFFF : 0x16FFFFFF;
-         border = hov ? UiPalette.withAlpha(p.accent, 0.72F) : 0x22FFFFFF;
-         textCol = hov ? p.accent : p.textPrimary;
+         fill = hov ? 0xFF1B1D26 : 0xFF14151B;
+         border = hov ? UiPalette.withAlpha(p.accent, 0.70F) : 0xFF21232D;
+         textCol = hov ? 0xFFFFFFFF : 0xFFD8DAE3;
+         iconCol = hov ? p.accent : 0xFF6B6F7D;
       }
 
       rectangle.render(
          ShapeProperties.create(matrix, x, y, w, h)
-            .round(8.0F)
-            .thickness(0.8F)
+            .round(7.0F)
+            .thickness(0.75F)
             .outlineColor(border)
             .color(fill)
             .build()
       );
-      Fonts.getSize(12, Fonts.Type.INTER_BOLD).drawCenteredInRow(matrix, label, x, y, w, h, textCol);
+
+      FontRenderer f = Fonts.getSize(11, Fonts.Type.INTER_BOLD);
+      if (icon != null) {
+         float iconSize = 9.5F;
+         float textW = f.getStringWidth(label);
+         float totalW = iconSize + 5.5F + textW;
+         float startX = x + (w - totalW) * 0.5F;
+         UiPalette.drawIcon(matrix, icon, startX, y + (h - iconSize) * 0.5F, iconSize, iconSize, iconCol);
+         f.drawLeftInRow(matrix, label, startX + iconSize + 5.5F, y, h, textCol);
+      } else {
+         f.drawCenteredInRow(matrix, label, x, y, w, h, textCol);
+      }
       this.hits.add(hit);
    }
 
-   private String buildSubtitle() {
+   private String buildStatusTag() {
       ServerData server = mc.getCurrentServer();
-      if (server != null && server.ip != null) {
-         int ping = -1;
+      if (server != null) {
          if (mc.player != null && mc.getConnection() != null) {
             PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
-            if (info != null) {
-               ping = info.getLatency();
+            if (info != null && info.getLatency() > 0) {
+               return info.getLatency() + "ms";
             }
          }
-         return ping > 0 ? (server.ip + " · " + ping + "ms") : server.ip;
+         return "Онлайн";
       }
       if (mc.getSingleplayerServer() != null) {
-         String worldName = mc.getSingleplayerServer().getWorldData().getLevelName();
-         return "Одиночный мир · " + worldName;
+         return "Мир";
       }
       return "Пауза";
    }
