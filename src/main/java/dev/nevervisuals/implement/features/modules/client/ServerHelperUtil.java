@@ -269,6 +269,44 @@ public final class ServerHelperUtil implements QuickImports {
       return hasLoreOrCustomName(stack);
    }
 
+   public static String getCleanTitle(ItemStack stack) {
+      if (stack == null || stack.isEmpty()) {
+         return "";
+      }
+      StringBuilder sb = new StringBuilder();
+      Component custom = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+      if (custom != null) {
+         sb.append(custom.getString()).append(' ');
+      }
+      Component hover = stack.getHoverName();
+      if (hover != null) {
+         sb.append(hover.getString());
+      }
+      return sb.toString().replaceAll("[§&][0-9a-fA-Fk-oK-OrR]", "").toLowerCase(java.util.Locale.ROOT);
+   }
+
+   public static boolean titleContains(ItemStack stack, String... keywords) {
+      String clean = getCleanTitle(stack);
+      if (clean.isEmpty()) {
+         return false;
+      }
+      for (String kw : keywords) {
+         if (clean.contains(kw)) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   public static boolean titleContainsWord(ItemStack stack, String word) {
+      String clean = getCleanTitle(stack);
+      if (clean.isEmpty()) {
+         return false;
+      }
+      java.util.regex.Pattern p = java.util.regex.Pattern.compile("(?:^|[^\\p{L}])" + java.util.regex.Pattern.quote(word) + "(?:$|[^\\p{L}])");
+      return p.matcher(clean).find();
+   }
+
    public static boolean nameContains(ItemStack stack, String... keywords) {
       if (stack == null || stack.isEmpty()) {
          return false;

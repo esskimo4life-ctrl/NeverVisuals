@@ -30,7 +30,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /**
- * FiguraManager — bundles & extracts 17 Blockbench avatars into figura/avatars/,
+ * FiguraManager — bundles & extracts 16 Blockbench avatars into figura/avatars/,
  * loads & renders them natively via BbModelLoader + FiguraAvatarLayer (no external mod required),
  * and also notifies external Figura mod API if installed.
  */
@@ -40,8 +40,10 @@ public final class FiguraManager {
 
    private static final FiguraManager INSTANCE = new FiguraManager();
    private static final File CONFIG_FILE = new File("./NeverVisuals/files/figura.json");
+   private static final String PACK_VERSION_FILE = ".nevervisuals_pack_ver";
+   private static final int PACK_VERSION = 2;
    public static final String[] BUNDLED_AVATARS = {
-      "None", "Aria", "Cotton", "CustomStarhorn", "Hazel", "Howl Pendragon", "Kal'tsit",
+      "None", "Aria", "Cotton", "Hazel", "Howl Pendragon", "Kal'tsit",
       "Miku", "Mothi", "Peter Griffin", "Repo V2", "Spider man", "Starhorn",
       "Teto", "Vampire", "Wheelchair", "bacon", "hatsune_miku"
    };
@@ -117,6 +119,20 @@ public final class FiguraManager {
 
    public synchronized void extractBundledAvatars() {
       Path targetDir = this.getAvatarsDirectory();
+      Path marker = targetDir.resolve(PACK_VERSION_FILE);
+      int currentVer = 0;
+      if (Files.isRegularFile(marker)) {
+         try {
+            currentVer = Integer.parseInt(Files.readString(marker, StandardCharsets.UTF_8).trim());
+         } catch (Throwable ignored) {
+         }
+      }
+      boolean upgrade = currentVer < PACK_VERSION;
+
+      if (upgrade) {
+         deleteRecursive(targetDir.resolve("CustomStarhorn"));
+      }
+
       try (InputStream in = FiguraManager.class.getResourceAsStream("/assets/nevervisuals/avatars.zip")) {
          if (in == null) return;
          try (ZipInputStream zis = new ZipInputStream(in)) {
@@ -130,7 +146,9 @@ public final class FiguraManager {
                   Files.createDirectories(out);
                } else {
                   Files.createDirectories(out.getParent());
-                  if (!Files.exists(out)) {
+                  String lower = name.toLowerCase(Locale.ROOT);
+                  boolean refreshMeta = upgrade && (lower.endsWith("/avatar.png") || lower.endsWith("/avatar.json"));
+                  if (refreshMeta || !Files.exists(out)) {
                      Files.copy(zis, out, StandardCopyOption.REPLACE_EXISTING);
                   }
                }
@@ -138,6 +156,62 @@ public final class FiguraManager {
          }
       } catch (Throwable ignored) {
       }
+
+      if (upgrade) {
+         this.clearThumbnailCache();
+         try {
+            Files.writeString(marker, Integer.toString(PACK_VERSION), StandardCharsets.UTF_8);
+         } catch (Throwable ignored) {
+         }
+      }
+   }
+
+   private void clearThumbnailCache() {
+      if (this.thumbnailCache.isEmpty() && this.thumbnailAttempted.isEmpty()) {
+         return;
+      }
+      List<Identifier> toRelease = new ArrayList<>(this.thumbnailCache.values());
+      this.thumbnailCache.clear();
+      this.thumbnailAttempted.clear();
+      if (!toRelease.isEmpty()) {
+         Minecraft mc = Minecraft.getInstance();
+         if (mc != null && mc.getTextureManager() != null) {
+            Runnable rel = () -> {
+               for (Identifier id : toRelease) {
+                  try {
+                     mc.getTextureManager().release(id);
+                  } catch (Throwable ignored) {
+                  }
+               }
+            };
+            if (mc.isSameThread()) rel.run();
+            else mc.execute(rel);
+         }
+      }
+   }
+
+   private static void deleteRecursive(Path path) {
+      if (path == null || !Files.exists(path)) {
+         return;
+      }
+      try (var walk = Files.walk(path)) {
+         walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+            try {
+               Files.deleteIfExists(p);
+            } catch (Throwable ignored) {
+            }
+         });
+      } catch (Throwable ignored) {
+      }
+   }
+
+   private static String cleanLabel(String s) {
+      if (s == null) return "";
+      return s
+         .replaceAll("[§&][0-9a-fA-Fk-oK-OrR]", "")
+         .replaceAll(":[a-zA-Z0-9_]+:", "")
+         .replaceAll("\\s+", " ")
+         .trim();
    }
 
    public synchronized void scanAvatars() {
@@ -154,10 +228,16 @@ public final class FiguraManager {
             if (Files.exists(meta)) {
                try {
                   JsonObject obj = JsonParser.parseString(Files.readString(meta, StandardCharsets.UTF_8)).getAsJsonObject();
-                  if (obj.has("name")) dispName = obj.get("name").getAsString();
+                  if (obj.has("name")) {
+                     String cleaned = cleanLabel(obj.get("name").getAsString());
+                     if (!cleaned.isEmpty()) dispName = cleaned;
+                  }
                   if (obj.has("authors") && obj.get("authors").isJsonArray()) {
                      List<String> auth = new ArrayList<>();
-                     for (JsonElement el : obj.getAsJsonArray("authors")) auth.add(el.getAsString());
+                     for (JsonElement el : obj.getAsJsonArray("authors")) {
+                        String cleaned = cleanLabel(el.getAsString());
+                        if (!cleaned.isEmpty()) auth.add(cleaned);
+                     }
                      if (!auth.isEmpty()) author = String.join(", ", auth);
                   }
                } catch (Throwable ignored) {
@@ -213,6 +293,9 @@ public final class FiguraManager {
          this.clearAvatar();
          return true;
       }
+      if ("CustomStarhorn".equalsIgnoreCase(id)) {
+         id = "Starhorn";
+      }
       this.init();
       AvatarEntry found = findEntry(id);
       if (found == null) {
@@ -222,6 +305,11 @@ public final class FiguraManager {
       if (found == null) return false;
       this.equippedAvatarId = found.id;
       this.saveConfig();
+      if (this.activeBbModel != null
+         && this.activeBbModel.id.equalsIgnoreCase(found.id)
+         && this.activeBbModel.totalQuads > 0) {
+         return true;
+      }
       this.loadNativeAvatarOnRenderThread(found.id);
       if (this.isFiguraApiAvailable()) {
          try {
@@ -255,11 +343,13 @@ public final class FiguraManager {
          }
          BbModelAvatar prev = this.activeBbModel;
          BbModelAvatar loaded = BbModelLoader.load(found.id, found.folderPath);
-         if (loaded != null) {
+         if (loaded != null && loaded.totalQuads > 0) {
             this.activeBbModel = loaded;
             if (prev != null && prev != loaded) {
                prev.release();
             }
+         } else if (loaded != null) {
+            loaded.release();
          }
       };
       if (mc.isSameThread()) {
@@ -312,7 +402,13 @@ public final class FiguraManager {
       if (!CONFIG_FILE.exists()) return;
       try {
          JsonObject o = JsonParser.parseString(Files.readString(CONFIG_FILE.toPath(), StandardCharsets.UTF_8)).getAsJsonObject();
-         if (o.has("equipped")) this.equippedAvatarId = o.get("equipped").getAsString();
+         if (o.has("equipped")) {
+            String eq = o.get("equipped").getAsString();
+            if ("CustomStarhorn".equalsIgnoreCase(eq)) {
+               eq = "Starhorn";
+            }
+            this.equippedAvatarId = eq;
+         }
       } catch (Throwable ignored) {
       }
    }

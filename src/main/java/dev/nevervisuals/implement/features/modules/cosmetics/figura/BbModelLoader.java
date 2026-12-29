@@ -10,12 +10,16 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -31,8 +35,9 @@ import org.joml.Vector4f;
 public final class BbModelLoader {
    private static final Set<String> IGNORED_ROOT_NAMES = Set.of(
       "skull", "portrait", "firstpersonarm", "rightarm_fp", "leftarm_fp",
-      "itemleek", "monst3r", "misc", "head_destroyed", "cola"
+      "itemleek", "monst3r", "misc", "head_destroyed"
    );
+   private static final AtomicInteger TEX_GEN = new AtomicInteger(0);
 
    private BbModelLoader() {
    }
@@ -79,6 +84,7 @@ public final class BbModelLoader {
 
          String safeId = id.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
          if (safeId.isEmpty()) safeId = "avatar";
+         int gen = TEX_GEN.incrementAndGet();
 
          // 1. Decode textures
          Minecraft mc = Minecraft.getInstance();
@@ -104,9 +110,9 @@ public final class BbModelLoader {
                img = new NativeImage(1, 1, false);
                img.setPixel(0, 0, 0xFFFFFFFF);
             }
-            final String label = "nevervisuals_figura_" + safeId + "_" + i;
+            final String label = "nevervisuals_figura_" + safeId + "_g" + gen + "_" + i;
             DynamicTexture dyn = new DynamicTexture(() -> label, img);
-            Identifier texId = Identifier.fromNamespaceAndPath("nevervisuals", "figura/" + safeId + "_" + i);
+            Identifier texId = Identifier.fromNamespaceAndPath("nevervisuals", "figura/" + safeId + "_g" + gen + "_" + i);
             mc.getTextureManager().register(texId, dyn);
             avatar.textureIds.add(texId);
             avatar.ownedTextures.add(dyn);
@@ -115,8 +121,9 @@ public final class BbModelLoader {
          if (avatar.textureIds.isEmpty()) {
             NativeImage fallback = new NativeImage(1, 1, false);
             fallback.setPixel(0, 0, 0xFFFFFFFF);
-            DynamicTexture dyn = new DynamicTexture(() -> "nevervisuals_figura_fallback", fallback);
-            Identifier texId = Identifier.fromNamespaceAndPath("nevervisuals", "figura/" + safeId + "_fallback");
+            final String label = "nevervisuals_figura_" + safeId + "_g" + gen + "_fallback";
+            DynamicTexture dyn = new DynamicTexture(() -> label, fallback);
+            Identifier texId = Identifier.fromNamespaceAndPath("nevervisuals", "figura/" + safeId + "_g" + gen + "_fallback");
             mc.getTextureManager().register(texId, dyn);
             avatar.textureIds.add(texId);
             avatar.ownedTextures.add(dyn);
@@ -153,7 +160,7 @@ public final class BbModelLoader {
                if (node.isJsonObject()) {
                   BbModelAvatar.Bone b = parseGroupNode(
                      node.getAsJsonObject(), groupsByUuid, elementsByUuid,
-                     texUvW, texUvH, resW, resH,
+                     texUvW, texUvH, resW, resH, avatar.textureIds.size(),
                      new Matrix4f(), new HashSet<>(), true, quadCounter
                   );
                   if (b != null) {
@@ -163,7 +170,7 @@ public final class BbModelLoader {
                   JsonObject elem = elementsByUuid.get(node.getAsString());
                   if (elem != null && (!elem.has("visibility") || elem.get("visibility").getAsBoolean())) {
                      BbModelAvatar.Bone holder = new BbModelAvatar.Bone("elem", BbModelAvatar.Slot.ROOT, false, 0, 0, 0);
-                     addElementQuads(elem, holder, new Matrix4f(), texUvW, texUvH, resW, resH, quadCounter);
+                     addAnyElementQuads(elem, holder, new Matrix4f(), texUvW, texUvH, resW, resH, avatar.textureIds.size(), quadCounter);
                      if (!holder.quads.isEmpty()) {
                         avatar.roots.add(holder);
                      }
@@ -226,6 +233,7 @@ public final class BbModelLoader {
       float[] texUvH,
       int resW,
       int resH,
+      int texCount,
       Matrix4f parentBbMat,
       Set<BbModelAvatar.Slot> claimedSlots,
       boolean isTopLevel,
@@ -280,12 +288,12 @@ public final class BbModelLoader {
             if (ch.isJsonPrimitive()) {
                JsonObject elem = elementsByUuid.get(ch.getAsString());
                if (elem != null && (!elem.has("visibility") || elem.get("visibility").getAsBoolean())) {
-                  addElementQuads(elem, bone, myBbMat, texUvW, texUvH, resW, resH, quadCounter);
+                  addAnyElementQuads(elem, bone, myBbMat, texUvW, texUvH, resW, resH, texCount, quadCounter);
                }
             } else if (ch.isJsonObject()) {
                BbModelAvatar.Bone childBone = parseGroupNode(
                   ch.getAsJsonObject(), groupsByUuid, elementsByUuid,
-                  texUvW, texUvH, resW, resH,
+                  texUvW, texUvH, resW, resH, texCount,
                   myBbMat, claimedSlots, false, quadCounter
                );
                if (childBone != null) {
@@ -301,11 +309,186 @@ public final class BbModelLoader {
    private static BbModelAvatar.Slot classifySlot(String low) {
       if (low.equals("head")) return BbModelAvatar.Slot.HEAD;
       if (low.equals("body") || low.equals("torso") || low.equals("torsorot")) return BbModelAvatar.Slot.BODY;
-      if (low.equals("leftarm") || low.equals("left_arm") || low.equals("arm_left")) return BbModelAvatar.Slot.LEFT_ARM;
-      if (low.equals("rightarm") || low.equals("right_arm") || low.equals("arm_right")) return BbModelAvatar.Slot.RIGHT_ARM;
-      if (low.equals("leftleg") || low.equals("left_leg") || low.equals("leg_left")) return BbModelAvatar.Slot.LEFT_LEG;
-      if (low.equals("rightleg") || low.equals("right_leg") || low.equals("leg_right")) return BbModelAvatar.Slot.RIGHT_LEG;
+      if (low.equals("leftarm") || low.equals("left_arm") || low.equals("arm_left") || low.equals("l_arm")) return BbModelAvatar.Slot.LEFT_ARM;
+      if (low.equals("rightarm") || low.equals("right_arm") || low.equals("arm_right") || low.equals("r_arm")) return BbModelAvatar.Slot.RIGHT_ARM;
+      if (low.equals("leftleg") || low.equals("left_leg") || low.equals("leg_left") || low.equals("l_leg")) return BbModelAvatar.Slot.LEFT_LEG;
+      if (low.equals("rightleg") || low.equals("right_leg") || low.equals("leg_right") || low.equals("r_leg")) return BbModelAvatar.Slot.RIGHT_LEG;
       return BbModelAvatar.Slot.ROOT;
+   }
+
+   private static void addAnyElementQuads(
+      JsonObject elem,
+      BbModelAvatar.Bone bone,
+      Matrix4f groupBbMat,
+      float[] texUvW,
+      float[] texUvH,
+      int resW,
+      int resH,
+      int texCount,
+      int[] quadCounter
+   ) {
+      String elemType = elem.has("type") && elem.get("type").isJsonPrimitive() ? elem.get("type").getAsString() : "cube";
+      if ("mesh".equalsIgnoreCase(elemType)) {
+         addMeshQuads(elem, bone, groupBbMat, texUvW, texUvH, resW, resH, texCount, quadCounter);
+      } else {
+         addElementQuads(elem, bone, groupBbMat, texUvW, texUvH, resW, resH, texCount, quadCounter);
+      }
+   }
+
+   private static void addMeshQuads(
+      JsonObject elem,
+      BbModelAvatar.Bone bone,
+      Matrix4f groupBbMat,
+      float[] texUvW,
+      float[] texUvH,
+      int resW,
+      int resH,
+      int texCount,
+      int[] quadCounter
+   ) {
+      if (!elem.has("vertices") || !elem.get("vertices").isJsonObject()
+         || !elem.has("faces") || !elem.get("faces").isJsonObject()) {
+         return;
+      }
+
+      float[] orig = readVec3(elem, "origin", 0.0F, 0.0F, 0.0F);
+      float[] rot = readVec3(elem, "rotation", 0.0F, 0.0F, 0.0F);
+
+      // Blockbench mesh vertices are local to element origin
+      Matrix4f meshMat = new Matrix4f(groupBbMat);
+      meshMat.translate(orig[0], orig[1], orig[2]);
+      if (Math.abs(rot[2]) > 1.0E-4F) meshMat.rotateZ((float)Math.toRadians(rot[2]));
+      if (Math.abs(rot[1]) > 1.0E-4F) meshMat.rotateY((float)Math.toRadians(rot[1]));
+      if (Math.abs(rot[0]) > 1.0E-4F) meshMat.rotateX((float)Math.toRadians(rot[0]));
+
+      JsonObject vertsObj = elem.getAsJsonObject("vertices");
+      Map<String, Vector3f> worldVerts = new HashMap<>();
+      Vector4f tmp = new Vector4f();
+      for (Map.Entry<String, JsonElement> ve : vertsObj.entrySet()) {
+         if (!ve.getValue().isJsonArray()) continue;
+         JsonArray va = ve.getValue().getAsJsonArray();
+         if (va.size() < 3) continue;
+         tmp.set(va.get(0).getAsFloat(), va.get(1).getAsFloat(), va.get(2).getAsFloat(), 1.0F).mul(meshMat);
+         // Convert Blockbench (y-up, feet=0) -> MC PlayerModel (y-down, neck=0)
+         worldVerts.put(ve.getKey(), new Vector3f(-tmp.x / 16.0F, (24.0F - tmp.y) / 16.0F, tmp.z / 16.0F));
+      }
+      if (worldVerts.isEmpty()) {
+         return;
+      }
+
+      JsonObject facesObj = elem.getAsJsonObject("faces");
+      for (Map.Entry<String, JsonElement> fe : facesObj.entrySet()) {
+         if (!fe.getValue().isJsonObject()) continue;
+         JsonObject fd = fe.getValue().getAsJsonObject();
+         if (!fd.has("texture") || !fd.get("texture").isJsonPrimitive() || !fd.get("texture").getAsJsonPrimitive().isNumber()) {
+            continue;
+         }
+         int texIdx = fd.get("texture").getAsInt();
+         if (texIdx < 0 || texIdx >= texCount) {
+            continue;
+         }
+         if (!fd.has("vertices") || !fd.get("vertices").isJsonArray()) {
+            continue;
+         }
+         JsonArray fv = fd.getAsJsonArray("vertices");
+         if (fv.size() < 3) {
+            continue;
+         }
+         JsonObject uvObj = fd.has("uv") && fd.get("uv").isJsonObject() ? fd.getAsJsonObject("uv") : null;
+         float uw = texUvW[Math.min(texIdx, texUvW.length - 1)] > 0 ? texUvW[Math.min(texIdx, texUvW.length - 1)] : resW;
+         float uh = texUvH[Math.min(texIdx, texUvH.length - 1)] > 0 ? texUvH[Math.min(texIdx, texUvH.length - 1)] : resH;
+
+         List<MeshVert> poly = new ArrayList<>(fv.size());
+         for (int k = 0; k < fv.size(); k++) {
+            String vid = fv.get(k).getAsString();
+            Vector3f p = worldVerts.get(vid);
+            if (p == null) continue;
+            float u = 0.0F;
+            float v = 0.0F;
+            if (uvObj != null && uvObj.has(vid) && uvObj.get(vid).isJsonArray()) {
+               JsonArray uva = uvObj.getAsJsonArray(vid);
+               if (uva.size() >= 2) {
+                  u = uva.get(0).getAsFloat() / uw;
+                  v = uva.get(1).getAsFloat() / uh;
+               }
+            }
+            poly.add(new MeshVert(p.x, p.y, p.z, u, v, 0.0F));
+         }
+         int n = poly.size();
+         if (n < 3) {
+            continue;
+         }
+
+         Vector3f e1 = new Vector3f(poly.get(1).x - poly.get(0).x, poly.get(1).y - poly.get(0).y, poly.get(1).z - poly.get(0).z);
+         Vector3f e2 = new Vector3f(poly.get(2).x - poly.get(0).x, poly.get(2).y - poly.get(0).y, poly.get(2).z - poly.get(0).z);
+         Vector3f normal = e1.cross(e2, new Vector3f());
+         if (normal.lengthSquared() > 1.0E-10F) {
+            normal.normalize();
+         } else {
+            normal.set(0.0F, 1.0F, 0.0F);
+         }
+
+         if (n >= 4) {
+            float cx = 0.0F, cy = 0.0F, cz = 0.0F;
+            for (MeshVert mv : poly) {
+               cx += mv.x;
+               cy += mv.y;
+               cz += mv.z;
+            }
+            cx /= n;
+            cy /= n;
+            cz /= n;
+            Vector3f ref = Math.abs(normal.y) < 0.9F ? new Vector3f(0, 1, 0) : new Vector3f(1, 0, 0);
+            Vector3f uAxis = ref.cross(normal, new Vector3f());
+            if (uAxis.lengthSquared() > 1.0E-10F) {
+               uAxis.normalize();
+               Vector3f vAxis = new Vector3f(normal).cross(uAxis).normalize();
+               for (int k = 0; k < n; k++) {
+                  MeshVert mv = poly.get(k);
+                  float dx = mv.x - cx;
+                  float dy = mv.y - cy;
+                  float dz = mv.z - cz;
+                  float pu = dx * uAxis.x + dy * uAxis.y + dz * uAxis.z;
+                  float pv = dx * vAxis.x + dy * vAxis.y + dz * vAxis.z;
+                  poly.set(k, new MeshVert(mv.x, mv.y, mv.z, mv.u, mv.v, (float)Math.atan2(pv, pu)));
+               }
+               poly.sort(Comparator.comparingDouble(MeshVert::angle));
+            }
+         }
+
+         if (n == 3) {
+            emitMeshQuad(bone, texIdx, poly.get(0), poly.get(1), poly.get(2), poly.get(2), normal, quadCounter);
+         } else if (n == 4) {
+            emitMeshQuad(bone, texIdx, poly.get(0), poly.get(1), poly.get(2), poly.get(3), normal, quadCounter);
+         } else {
+            MeshVert v0 = poly.get(0);
+            for (int i = 1; i + 1 < n; i++) {
+               emitMeshQuad(bone, texIdx, v0, poly.get(i), poly.get(i + 1), poly.get(i + 1), normal, quadCounter);
+            }
+         }
+      }
+   }
+
+   private static void emitMeshQuad(
+      BbModelAvatar.Bone bone,
+      int texIdx,
+      MeshVert a, MeshVert b, MeshVert c, MeshVert d,
+      Vector3f normal,
+      int[] quadCounter
+   ) {
+      bone.quads.add(new BbModelAvatar.Quad(
+         texIdx,
+         new float[]{a.x, b.x, c.x, d.x},
+         new float[]{a.y, b.y, c.y, d.y},
+         new float[]{a.z, b.z, c.z, d.z},
+         new float[]{a.u, b.u, c.u, d.u},
+         new float[]{a.v, b.v, c.v, d.v},
+         normal.x, normal.y, normal.z
+      ));
+      quadCounter[0]++;
+   }
+
+   private record MeshVert(float x, float y, float z, float u, float v, float angle) {
    }
 
    private static void addElementQuads(
@@ -316,6 +499,7 @@ public final class BbModelLoader {
       float[] texUvH,
       int resW,
       int resH,
+      int texCount,
       int[] quadCounter
    ) {
       if (!elem.has("from") || !elem.has("to") || !elem.has("faces")) {
@@ -354,12 +538,15 @@ public final class BbModelLoader {
          JsonArray uvArr = fd.getAsJsonArray("uv");
          if (uvArr.size() < 4) continue;
 
-         int texIdx = 0;
-         if (fd.has("texture") && fd.get("texture").isJsonPrimitive() && fd.get("texture").getAsJsonPrimitive().isNumber()) {
-            texIdx = Math.max(0, Math.min(texUvW.length - 1, fd.get("texture").getAsInt()));
+         if (!fd.has("texture") || !fd.get("texture").isJsonPrimitive() || !fd.get("texture").getAsJsonPrimitive().isNumber()) {
+            continue;
          }
-         float uw = texUvW[texIdx] > 0 ? texUvW[texIdx] : resW;
-         float uh = texUvH[texIdx] > 0 ? texUvH[texIdx] : resH;
+         int texIdx = fd.get("texture").getAsInt();
+         if (texIdx < 0 || texIdx >= texCount) {
+            continue;
+         }
+         float uw = texUvW[Math.min(texIdx, texUvW.length - 1)] > 0 ? texUvW[Math.min(texIdx, texUvW.length - 1)] : resW;
+         float uh = texUvH[Math.min(texIdx, texUvH.length - 1)] > 0 ? texUvH[Math.min(texIdx, texUvH.length - 1)] : resH;
          float u0 = uvArr.get(0).getAsFloat() / uw;
          float v0 = uvArr.get(1).getAsFloat() / uh;
          float u1 = uvArr.get(2).getAsFloat() / uw;

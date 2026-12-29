@@ -29,7 +29,8 @@ public class FiguraAvatarLayer extends RenderLayer<AvatarRenderState, PlayerMode
          return false;
       }
       FiguraManager mgr = FiguraManager.getInstance();
-      if (mgr.getActiveBbModel() == null) {
+      BbModelAvatar active = mgr.getActiveBbModel();
+      if (active == null || active.totalQuads <= 0) {
          return false;
       }
       if (mc.player != null && entityId == mc.player.getId()) {

@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.LerpingBossEvent;
@@ -125,9 +126,14 @@ public class StructureInfo extends Module {
 
    private final ConcurrentHashMap<BlockPos, ActiveStructure> activeStructures = new ConcurrentHashMap<>();
    private final ConcurrentHashMap<BlockPos, Block> pendingBlocks = new ConcurrentHashMap<>();
+   private final CopyOnWriteArrayList<TimedPos> pendingStuns = new CopyOnWriteArrayList<>();
+   private final CopyOnWriteArrayList<TimedPos> recentExplosions = new CopyOnWriteArrayList<>();
    private volatile long pendingStartMs = 0L;
    private final Set<UUID> managedBossBars = new HashSet<>();
    private ClientLevel lastLevel;
+
+   private record TimedPos(BlockPos pos, long timeMs) {
+   }
 
    private boolean isHolyWorldMode() {
       if (this.server.isSelected("HolyWorld")) {
@@ -189,6 +195,8 @@ public class StructureInfo extends Module {
    private void resetAll() {
       this.activeStructures.clear();
       this.pendingBlocks.clear();
+      this.pendingStuns.clear();
+      this.recentExplosions.clear();
       this.pendingStartMs = 0L;
       this.clearManagedBossBars();
    }
@@ -231,34 +239,28 @@ public class StructureInfo extends Module {
          }
       } else if (hwMode && event.getPacket() instanceof ClientboundSoundPacket packet) {
          String soundId = packet.getSound().value().location().toString();
-         if (soundId.contains("block.beacon.deactivate") || soundId.contains("block.beacon.activate")) {
+         if (soundId.contains("entity.generic.explode")) {
             BlockPos pos = new BlockPos((int)Math.floor(packet.getX()), (int)Math.floor(packet.getY()), (int)Math.floor(packet.getZ()));
+            this.recentExplosions.add(new TimedPos(pos, System.currentTimeMillis()));
+         } else if (soundId.contains("block.beacon.deactivate")) {
+            BlockPos pos = new BlockPos((int)Math.floor(packet.getX()), (int)Math.floor(packet.getY()), (int)Math.floor(packet.getZ()));
+            long soundMs = System.currentTimeMillis();
             mc.execute(() -> {
                if (!this.isEnabled() || mc.level == null) {
                   return;
                }
-               // Ignore real base/spawn beacons (only trigger when no beacon block is placed within radius 2)
-               for (int dx = -2; dx <= 2; dx++) {
-                  for (int dy = -2; dy <= 2; dy++) {
-                     for (int dz = -2; dz <= 2; dz++) {
+               // Ignore real base/spawn beacons (only trigger when no beacon block is placed within radius 4)
+               for (int dx = -4; dx <= 4; dx++) {
+                  for (int dy = -4; dy <= 4; dy++) {
+                     for (int dz = -4; dz <= 4; dz++) {
                         if (mc.level.getBlockState(pos.offset(dx, dy, dz)).is(Blocks.BEACON)) {
                            return;
                         }
                      }
                   }
                }
-               // Skip duplicate Stun within 6 blocks of an active Stun
-               for (ActiveStructure existing : this.activeStructures.values()) {
-                  if (existing.holyWorld && "Стан".equals(existing.name) && existing.centerPos.closerThan(pos, 6.0)) {
-                     return;
-                  }
-               }
-               // Exact 30x30x30 Stun cube
-               AABB stunBox = new AABB(
-                  pos.getX() - 15.0, pos.getY() - 15.0, pos.getZ() - 15.0,
-                  pos.getX() + 15.0, pos.getY() + 15.0, pos.getZ() + 15.0
-               );
-               this.activeStructures.put(pos, new ActiveStructure(pos, "Стан", LazyIcons.ICON_STAN, 15000L, stunBox, true));
+               // Queue stun candidate; confirm in onTick after checking for nearby traps/explosions
+               this.pendingStuns.add(new TimedPos(pos.immutable(), soundMs));
             });
          }
       }
@@ -277,150 +279,338 @@ public class StructureInfo extends Module {
 
       long now = System.currentTimeMillis();
       this.activeStructures.entrySet().removeIf(entry -> now - entry.getValue().startMs > entry.getValue().durationMs);
+      this.recentExplosions.removeIf(tp -> now - tp.timeMs > 1200L);
 
       this.syncBossBars(now);
 
-      if (this.pendingBlocks.isEmpty()) {
-         return;
-      }
-
-      // Wait a short 2-tick window (90ms) so multi-packet traps merge cleanly
-      if (this.pendingStartMs > 0L && now - this.pendingStartMs < 90L && this.pendingBlocks.size() < 48) {
-         return;
-      }
-
-      Map<BlockPos, Block> snapshot = new HashMap<>(this.pendingBlocks);
-      this.pendingBlocks.clear();
-      this.pendingStartMs = 0L;
-
-      if (snapshot.size() < 2) {
-         return;
-      }
-
       boolean hwMode = this.isHolyWorldMode();
-      boolean isSpooky = mc.getCurrentServer() != null
-         && mc.getCurrentServer().ip != null
-         && mc.getCurrentServer().ip.toLowerCase(Locale.ROOT).contains("spooky");
+      boolean readyToFlushBlocks = !this.pendingBlocks.isEmpty()
+         && (this.pendingStartMs <= 0L || now - this.pendingStartMs >= 90L || this.pendingBlocks.size() >= 48);
 
-      List<Map<BlockPos, Block>> clusters = clusterBlocks(snapshot, 2);
-      for (Map<BlockPos, Block> cluster : clusters) {
-         int minX = Integer.MAX_VALUE;
-         int minY = Integer.MAX_VALUE;
-         int minZ = Integer.MAX_VALUE;
-         int maxX = Integer.MIN_VALUE;
-         int maxY = Integer.MIN_VALUE;
-         int maxZ = Integer.MIN_VALUE;
+      if (readyToFlushBlocks) {
+         Map<BlockPos, Block> snapshot = new HashMap<>(this.pendingBlocks);
+         this.pendingBlocks.clear();
+         this.pendingStartMs = 0L;
 
-         for (BlockPos p : cluster.keySet()) {
-            minX = Math.min(minX, p.getX());
-            minY = Math.min(minY, p.getY());
-            minZ = Math.min(minZ, p.getZ());
-            maxX = Math.max(maxX, p.getX() + 1);
-            maxY = Math.max(maxY, p.getY() + 1);
-            maxZ = Math.max(maxZ, p.getZ() + 1);
-         }
+         if (snapshot.size() >= 2) {
+            boolean isSpooky = mc.getCurrentServer() != null
+               && mc.getCurrentServer().ip != null
+               && mc.getCurrentServer().ip.toLowerCase(Locale.ROOT).contains("spooky");
 
-         AABB box = new AABB(minX, minY, minZ, maxX, maxY, maxZ);
-         BlockPos center = BlockPos.containing(box.getCenter());
-         Set<Block> blockSet = new HashSet<>(cluster.values());
+            List<Map<BlockPos, Block>> clusters = clusterBlocks(snapshot, 2);
+            for (Map<BlockPos, Block> cluster : clusters) {
+               int minX = Integer.MAX_VALUE;
+               int minY = Integer.MAX_VALUE;
+               int minZ = Integer.MAX_VALUE;
+               int maxX = Integer.MIN_VALUE;
+               int maxY = Integer.MIN_VALUE;
+               int maxZ = Integer.MIN_VALUE;
 
-         if (hwMode) {
-            double sx = box.getXsize();
-            double sy = box.getYsize();
-            double sz = box.getZsize();
-            if (cluster.size() < 12 || sx < 3.0 || sx > 9.0 || sz < 3.0 || sz > 9.0 || sy < 3.0 || sy > 8.0) {
-               continue;
-            }
-            HolyWorldTrapType matchedHw = matchHolyWorldTrap(blockSet);
-            int paletteHits = countOverlap(blockSet, LazyBlocks.HW_TRACKED_BLOCKS);
-            double paletteRatio = (double)paletteHits / Math.max(1, blockSet.size());
-            boolean validShell = cluster.size() >= 20 && paletteRatio >= 0.70;
-            if (matchedHw == null && !validShell) {
-               continue;
-            }
-            if (this.hasNearbyStructure(center, 4.5)) {
-               continue;
-            }
-            if (sx >= 6.0 || sz >= 6.0) {
-               this.activeStructures.put(center, new ActiveStructure(center, "Взрывная трапка", LazyIcons.ICON_EXP_TRAP, 15000L, box, true));
-            } else {
-               String name = matchedHw != null ? matchedHw.displayName : "Трапка";
-               this.activeStructures.put(center, new ActiveStructure(center, name, LazyIcons.ICON_TRAP, 15000L, box, true));
-            }
-         } else {
-            if (cluster.size() < 4 || this.hasNearbyStructure(center, 4.5)) {
-               continue;
-            }
-            TrapType matchedTrap = null;
-            for (TrapType trap : TrapType.values()) {
-               if (trap.blocks.equals(blockSet)) {
-                  matchedTrap = trap;
-                  break;
+               for (BlockPos p : cluster.keySet()) {
+                  minX = Math.min(minX, p.getX());
+                  minY = Math.min(minY, p.getY());
+                  minZ = Math.min(minZ, p.getZ());
+                  maxX = Math.max(maxX, p.getX() + 1);
+                  maxY = Math.max(maxY, p.getY() + 1);
+                  maxZ = Math.max(maxZ, p.getZ() + 1);
                }
-            }
 
-            SlabType matchedSlab = null;
-            if (matchedTrap == null) {
-               for (SlabType slab : SlabType.values()) {
-                  if (slab.primaryBlocks.equals(blockSet)) {
-                     matchedSlab = slab;
-                     break;
+               AABB box = new AABB(minX, minY, minZ, maxX, maxY, maxZ);
+               BlockPos center = BlockPos.containing(box.getCenter());
+               Set<Block> blockSet = new HashSet<>(cluster.values());
+
+               if (hwMode) {
+                  double sx = box.getXsize();
+                  double sy = box.getYsize();
+                  double sz = box.getZsize();
+                  if (cluster.size() < 24 || sx < 4.0 || sx > 9.0 || sz < 4.0 || sz > 9.0 || sy < 3.0 || sy > 8.0) {
+                     continue;
                   }
-                  if (!slab.optionalBlocks.isEmpty()) {
-                     Set<Block> combined = new HashSet<>(slab.primaryBlocks);
-                     combined.addAll(slab.optionalBlocks);
-                     if (combined.equals(blockSet)) {
-                        matchedSlab = slab;
+                  if (!this.isHollowTrapShell(cluster, box)) {
+                     continue;
+                  }
+                  HolyWorldTrapType matchedHw = matchHolyWorldTrapByCount(cluster);
+                  boolean pureObsidian = isPureObsidianTrap(cluster);
+                  if (matchedHw == null && !pureObsidian) {
+                     continue;
+                  }
+                  if (this.hasNearbyTrapOrSlab(center, 4.5)) {
+                     continue;
+                  }
+                  // Suppress any Stun candidate or freshly spawned Stun near this trap
+                  this.suppressStunsNear(center, 8.0, now);
+                  if (sx >= 6.0 || sz >= 6.0 || this.hasRecentExplosion(center, 8.0, 800L, now)) {
+                     this.activeStructures.put(center, new ActiveStructure(center, "Взрывная трапка", LazyIcons.ICON_EXP_TRAP, 15000L, box, true));
+                  } else {
+                     String name = matchedHw != null ? matchedHw.displayName : "Трапка";
+                     this.activeStructures.put(center, new ActiveStructure(center, name, LazyIcons.ICON_TRAP, 15000L, box, true));
+                  }
+               } else {
+                  if (cluster.size() < 10 || this.hasNearbyTrapOrSlab(center, 4.5)) {
+                     continue;
+                  }
+                  TrapType matchedTrap = null;
+                  for (TrapType trap : TrapType.values()) {
+                     if (trap.blocks.equals(blockSet)) {
+                        matchedTrap = trap;
                         break;
                      }
                   }
-               }
-            }
 
-            // Overlap fallback (>= 2 matched blocks & >= 60% ratio)
-            if (matchedTrap == null && matchedSlab == null) {
-               double bestRatio = 0.0;
-               for (TrapType trap : TrapType.values()) {
-                  int hits = countOverlap(blockSet, trap.blocks);
-                  double ratio = (double)hits / Math.max(1, blockSet.size());
-                  if (hits >= 2 && ratio >= 0.60 && ratio > bestRatio) {
-                     bestRatio = ratio;
-                     matchedTrap = trap;
+                  SlabType matchedSlab = null;
+                  if (matchedTrap == null) {
+                     for (SlabType slab : SlabType.values()) {
+                        if (slab.primaryBlocks.equals(blockSet)) {
+                           matchedSlab = slab;
+                           break;
+                        }
+                        if (!slab.optionalBlocks.isEmpty()) {
+                           Set<Block> combined = new HashSet<>(slab.primaryBlocks);
+                           combined.addAll(slab.optionalBlocks);
+                           if (combined.equals(blockSet)) {
+                              matchedSlab = slab;
+                              break;
+                           }
+                        }
+                     }
                   }
-               }
-               if (matchedTrap == null) {
-                  for (SlabType slab : SlabType.values()) {
-                     Set<Block> all = new HashSet<>(slab.primaryBlocks);
-                     all.addAll(slab.optionalBlocks);
-                     int hits = countOverlap(blockSet, all);
-                     double ratio = (double)hits / Math.max(1, blockSet.size());
-                     if (hits >= 2 && ratio >= 0.60 && ratio > bestRatio) {
-                        bestRatio = ratio;
-                        matchedSlab = slab;
+
+                  // Overlap fallback (>= 2 matched blocks & >= 60% ratio)
+                  if (matchedTrap == null && matchedSlab == null) {
+                     double bestRatio = 0.0;
+                     for (TrapType trap : TrapType.values()) {
+                        int hits = countOverlap(blockSet, trap.blocks);
+                        double ratio = (double)hits / Math.max(1, blockSet.size());
+                        if (hits >= 2 && ratio >= 0.60 && ratio > bestRatio) {
+                           bestRatio = ratio;
+                           matchedTrap = trap;
+                        }
+                     }
+                     if (matchedTrap == null) {
+                        for (SlabType slab : SlabType.values()) {
+                           Set<Block> all = new HashSet<>(slab.primaryBlocks);
+                           all.addAll(slab.optionalBlocks);
+                           int hits = countOverlap(blockSet, all);
+                           double ratio = (double)hits / Math.max(1, blockSet.size());
+                           if (hits >= 2 && ratio >= 0.60 && ratio > bestRatio) {
+                              bestRatio = ratio;
+                              matchedSlab = slab;
+                           }
+                        }
+                     }
+                  }
+
+                  if (matchedTrap != null) {
+                     double sx = box.getXsize();
+                     double sy = box.getYsize();
+                     double sz = box.getZsize();
+                     if (cluster.size() >= 16 && sx >= 3.0 && sz >= 3.0 && sy >= 3.0 && this.isHollowTrapShell(cluster, box)) {
+                        this.activeStructures.put(center, new ActiveStructure(center, matchedTrap.displayName, LazyIcons.ICON_TRAP, matchedTrap.durationMs, box, false));
+                     }
+                  } else if (matchedSlab != null) {
+                     double sx = box.getXsize();
+                     double sy = box.getYsize();
+                     double sz = box.getZsize();
+                     boolean planar = sy <= 3.0 || sx <= 2.0 || sz <= 2.0;
+                     if (cluster.size() >= 9 && planar) {
+                        long durationMs = matchedSlab == SlabType.DRAGON && isSpooky
+                           ? 20000L
+                           : (sy <= 2.0 ? 60000L : 20000L);
+                        this.activeStructures.put(center, new ActiveStructure(center, matchedSlab.displayName, LazyIcons.ICON_SLAB, durationMs, box, false));
                      }
                   }
                }
             }
-
-            if (matchedTrap != null) {
-               this.activeStructures.put(center, new ActiveStructure(center, matchedTrap.displayName, LazyIcons.ICON_TRAP, matchedTrap.durationMs, box, false));
-            } else if (matchedSlab != null) {
-               long durationMs = matchedSlab == SlabType.DRAGON && isSpooky
-                  ? 20000L
-                  : (box.getYsize() <= 2.0 ? 60000L : 20000L);
-               this.activeStructures.put(center, new ActiveStructure(center, matchedSlab.displayName, LazyIcons.ICON_SLAB, durationMs, box, false));
-            }
          }
+      }
+
+      // Confirm pending HolyWorld Stuns only after trap processing and 350ms quiet window
+      if (hwMode && !this.pendingStuns.isEmpty()) {
+         for (TimedPos ps : this.pendingStuns) {
+            if (now - ps.timeMs < 350L) {
+               continue;
+            }
+            this.pendingStuns.remove(ps);
+            if (this.hasNearbyTrapOrSlab(ps.pos, 8.0)) {
+               continue;
+            }
+            if (this.hasRecentExplosion(ps.pos, 8.0, 800L, now)) {
+               continue;
+            }
+            if (this.countPendingNearby(ps.pos, 8.0) >= 8) {
+               continue;
+            }
+            if (this.hasNearbyStun(ps.pos, 6.0)) {
+               continue;
+            }
+            AABB stunBox = new AABB(
+               ps.pos.getX() - 15.0, ps.pos.getY() - 15.0, ps.pos.getZ() - 15.0,
+               ps.pos.getX() + 15.0, ps.pos.getY() + 15.0, ps.pos.getZ() + 15.0
+            );
+            this.activeStructures.put(ps.pos, new ActiveStructure(ps.pos, "Стан", LazyIcons.ICON_STAN, 15000L, stunBox, true));
+         }
+      } else if (!hwMode && !this.pendingStuns.isEmpty()) {
+         this.pendingStuns.clear();
       }
    }
 
-   private boolean hasNearbyStructure(BlockPos center, double radius) {
+   private boolean isHollowTrapShell(Map<BlockPos, Block> cluster, AABB box) {
+      if (mc.level == null || cluster.isEmpty()) {
+         return false;
+      }
+      int minX = (int)Math.floor(box.minX);
+      int minY = (int)Math.floor(box.minY);
+      int minZ = (int)Math.floor(box.minZ);
+      int maxX = (int)Math.floor(box.maxX) - 1;
+      int maxY = (int)Math.floor(box.maxY) - 1;
+      int maxZ = (int)Math.floor(box.maxZ) - 1;
+
+      int faceNegX = 0, facePosX = 0, faceNegZ = 0, facePosZ = 0;
+      int onShell = 0;
+      for (BlockPos p : cluster.keySet()) {
+         boolean nx = p.getX() == minX;
+         boolean px = p.getX() == maxX;
+         boolean ny = p.getY() == minY;
+         boolean py = p.getY() == maxY;
+         boolean nz = p.getZ() == minZ;
+         boolean pz = p.getZ() == maxZ;
+         if (nx) faceNegX++;
+         if (px) facePosX++;
+         if (nz) faceNegZ++;
+         if (pz) facePosZ++;
+         if (nx || px || ny || py || nz || pz) {
+            onShell++;
+         }
+      }
+
+      int solidWalls = 0;
+      if (faceNegX >= 3) solidWalls++;
+      if (facePosX >= 3) solidWalls++;
+      if (faceNegZ >= 3) solidWalls++;
+      if (facePosZ >= 3) solidWalls++;
+      if (solidWalls < 3) {
+         return false;
+      }
+      if ((double)onShell / Math.max(1, cluster.size()) < 0.70) {
+         return false;
+      }
+
+      int ix0 = minX + 1, ix1 = maxX - 1;
+      int iy0 = minY + 1, iy1 = maxY - 1;
+      int iz0 = minZ + 1, iz1 = maxZ - 1;
+      if (ix0 > ix1 || iy0 > iy1 || iz0 > iz1) {
+         return false;
+      }
+      int totalInterior = 0;
+      int openInterior = 0;
+      BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+      for (int x = ix0; x <= ix1; x++) {
+         for (int y = iy0; y <= iy1; y++) {
+            for (int z = iz0; z <= iz1; z++) {
+               totalInterior++;
+               mp.set(x, y, z);
+               var st = mc.level.getBlockState(mp);
+               if (st.isAir() || !st.blocksMotion()) {
+                  openInterior++;
+               }
+            }
+         }
+      }
+      return totalInterior > 0 && ((double)openInterior / totalInterior) >= 0.40;
+   }
+
+   private void suppressStunsNear(BlockPos center, double radius, long now) {
+      this.pendingStuns.removeIf(ps -> ps.pos.closerThan(center, radius));
+      this.activeStructures.entrySet().removeIf(entry -> {
+         ActiveStructure s = entry.getValue();
+         return s.holyWorld && "Стан".equals(s.name)
+            && (now - s.startMs) <= 1200L
+            && s.centerPos.closerThan(center, radius);
+      });
+   }
+
+   private boolean hasRecentExplosion(BlockPos pos, double radius, long windowMs, long now) {
+      for (TimedPos tp : this.recentExplosions) {
+         if (now - tp.timeMs <= windowMs && tp.pos.closerThan(pos, radius)) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   private int countPendingNearby(BlockPos pos, double radius) {
+      int count = 0;
+      for (BlockPos bp : this.pendingBlocks.keySet()) {
+         if (bp.closerThan(pos, radius)) {
+            count++;
+         }
+      }
+      return count;
+   }
+
+   private boolean hasNearbyTrapOrSlab(BlockPos center, double radius) {
       for (ActiveStructure existing : this.activeStructures.values()) {
+         if (existing.holyWorld && "Стан".equals(existing.name)) {
+            continue;
+         }
          if (existing.centerPos.closerThan(center, radius)) {
             return true;
          }
       }
       return false;
+   }
+
+   private boolean hasNearbyStun(BlockPos center, double radius) {
+      for (ActiveStructure existing : this.activeStructures.values()) {
+         if (existing.holyWorld && "Стан".equals(existing.name) && existing.centerPos.closerThan(center, radius)) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   private static boolean isPureObsidianTrap(Map<BlockPos, Block> cluster) {
+      int total = cluster.size();
+      if (total == 0) {
+         return false;
+      }
+      int obs = 0;
+      for (Block b : cluster.values()) {
+         if (b == Blocks.OBSIDIAN || b == Blocks.CRYING_OBSIDIAN) {
+            obs++;
+         }
+      }
+      return ((double)obs / total) >= 0.85;
+   }
+
+   private static HolyWorldTrapType matchHolyWorldTrapByCount(Map<BlockPos, Block> cluster) {
+      int total = cluster.size();
+      if (total == 0) {
+         return null;
+      }
+      Set<Block> unique = new HashSet<>(cluster.values());
+      HolyWorldTrapType best = null;
+      double bestRatio = 0.0;
+      int bestUniqueHits = 0;
+      for (HolyWorldTrapType hw : HolyWorldTrapType.values()) {
+         int uniqueHits = countOverlap(unique, hw.blocks);
+         if (uniqueHits < 2) {
+            continue;
+         }
+         int instanceHits = 0;
+         for (Block b : cluster.values()) {
+            if (hw.blocks.contains(b)) {
+               instanceHits++;
+            }
+         }
+         double ratio = (double)instanceHits / total;
+         if (ratio >= 0.75 && (ratio > bestRatio || (ratio == bestRatio && uniqueHits > bestUniqueHits))) {
+            bestRatio = ratio;
+            bestUniqueHits = uniqueHits;
+            best = hw;
+         }
+      }
+      return best;
    }
 
    private static List<Map<BlockPos, Block>> clusterBlocks(Map<BlockPos, Block> blocks, int maxGap) {

@@ -336,7 +336,6 @@ public class TargetRender extends Module implements ITargetRenderModule {
                            this.extraSpiritsCount.getInt(),
                            this.extraRedOnDamage.isValue()
                         );
-                        needsGhostFlush = true;
                         break;
                   }
                }

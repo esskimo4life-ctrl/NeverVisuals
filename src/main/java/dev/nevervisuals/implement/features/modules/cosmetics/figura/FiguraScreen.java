@@ -17,7 +17,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 /**
- * Theme-synced 3D Avatar Gallery (17 native Blockbench .bbmodel avatars with thumbnails).
+ * Theme-synced 3D Avatar Gallery (16 native Blockbench .bbmodel avatars with thumbnails).
  */
 public class FiguraScreen extends NeverStyledScreen {
    private final FiguraManager mgr = FiguraManager.getInstance();

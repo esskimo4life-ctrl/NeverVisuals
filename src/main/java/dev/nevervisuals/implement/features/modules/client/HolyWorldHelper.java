@@ -3,12 +3,9 @@ package dev.nevervisuals.implement.features.modules.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.nevervisuals.api.event.EventHandler;
-import dev.nevervisuals.api.event.events.keyboard.KeyEvent;
-import dev.nevervisuals.api.event.events.player.TickEvent;
 import dev.nevervisuals.api.event.events.render.DrawEvent;
 import dev.nevervisuals.api.feature.module.Module;
 import dev.nevervisuals.api.feature.module.ModuleCategory;
-import dev.nevervisuals.api.feature.module.setting.implement.BindSetting;
 import dev.nevervisuals.api.feature.module.setting.implement.BooleanSetting;
 import dev.nevervisuals.api.feature.module.setting.implement.GroupSetting;
 import dev.nevervisuals.api.feature.module.setting.implement.ValueSetting;
@@ -18,11 +15,9 @@ import dev.nevervisuals.api.system.shape.ShapeProperties;
 import dev.nevervisuals.base.util.color.ColorUtil;
 import dev.nevervisuals.base.util.other.Instance;
 import dev.nevervisuals.base.util.render.HudStyleRenderer;
-import dev.nevervisuals.implement.features.modules.client.ServerHelperUtil.QuickUseState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Predicate;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -76,25 +71,11 @@ public class HolyWorldHelper extends Module {
       .range(4.0F, 25.0F)
       .visible(this.itemZones::isValue);
 
-   private final BooleanSetting onlyNamedBinds = new BooleanSetting("setting.hwhelper.onlynamedbinds.name", "setting.hwhelper.onlynamedbinds.desc")
-      .setValue(true);
-   private final BindSetting bindTrap = new BindSetting("setting.hwhelper.bindtrap.name", "setting.hwhelper.bindtrap.desc");
-   private final BindSetting bindExplosiveTrap = new BindSetting("setting.hwhelper.bindexplosive.name", "setting.hwhelper.bindexplosive.desc");
-   private final BindSetting bindStan = new BindSetting("setting.hwhelper.bindstan.name", "setting.hwhelper.bindstan.desc");
-   private final BindSetting bindSnowball = new BindSetting("setting.hwhelper.bindsnowball.name", "setting.hwhelper.bindsnowball.desc");
-   private final BindSetting bindJackLantern = new BindSetting("setting.hwhelper.bindjacklantern.name", "setting.hwhelper.bindjacklantern.desc");
-   private final BindSetting bindExplosiveThing = new BindSetting("setting.hwhelper.bindexpthing.name", "setting.hwhelper.bindexpthing.desc");
-   private final BindSetting bindSmoke = new BindSetting("setting.hwhelper.bindsmoke.name", "setting.hwhelper.bindsmoke.desc");
-   private final BindSetting bindHum = new BindSetting("setting.hwhelper.bindhum.name", "setting.hwhelper.bindhum.desc");
-
-   private final QuickUseState quickUseState = new QuickUseState();
-   private final List<QuickBind> quickBinds = new ArrayList<>();
-
    private enum SpecialKind {
-      STAN,
       EXPLOSIVE_TRAP,
       TRAP,
       EXPLOSIVE_THING,
+      STAN,
       JACK_LANTERN,
       SNOWBALL,
       SMOKE,
@@ -120,69 +101,50 @@ public class HolyWorldHelper extends Module {
             this.snowRadius,
             this.jackLanternRadius
          );
-      GroupSetting bindGroup = new GroupSetting("group.hwhelper.binds.name", "group.hwhelper.binds.desc", false)
-         .settings(
-            this.onlyNamedBinds,
-            this.bindTrap,
-            this.bindExplosiveTrap,
-            this.bindStan,
-            this.bindSnowball,
-            this.bindJackLantern,
-            this.bindExplosiveThing,
-            this.bindSmoke,
-            this.bindHum
-         );
-      this.setup(zoneGroup, bindGroup);
-
-      // Strictly hotbar-only (slots 0..8 via ServerHelperUtil.findHotbarSlot)
-      this.quickBinds.add(new QuickBind(this.bindTrap, "Трапка", s -> isTrap(s, this.onlyNamedBinds.isValue())));
-      this.quickBinds.add(new QuickBind(this.bindExplosiveTrap, "Взрывная трапка", s -> isExplosiveTrap(s, this.onlyNamedBinds.isValue())));
-      this.quickBinds.add(new QuickBind(this.bindStan, "Стан", s -> isStan(s, this.onlyNamedBinds.isValue())));
-      this.quickBinds.add(new QuickBind(this.bindSnowball, "Ком снега", s -> isSnowball(s, this.onlyNamedBinds.isValue())));
-      this.quickBinds.add(new QuickBind(this.bindJackLantern, "Светильник Джейка", s -> isJackLantern(s, this.onlyNamedBinds.isValue())));
-      this.quickBinds.add(new QuickBind(this.bindExplosiveThing, "Взрывная штучка", s -> isExplosiveThing(s, this.onlyNamedBinds.isValue())));
-      this.quickBinds.add(new QuickBind(this.bindSmoke, "Дымовая шашка", HolyWorldHelper::isSmoke));
-      this.quickBinds.add(new QuickBind(this.bindHum, "Прощальный гул", HolyWorldHelper::isHum));
+      this.setup(zoneGroup);
    }
 
    private static boolean isExplosiveTrap(ItemStack s, boolean onlyNamed) {
-      if (ServerHelperUtil.nameContains(s, "взрывн") && ServerHelperUtil.nameContains(s, "трапк")) {
+      if (ServerHelperUtil.titleContains(s, "взрывн") && ServerHelperUtil.titleContains(s, "трапк")) {
          return true;
       }
       return !onlyNamed && s.is(Items.PRISMARINE_SHARD);
    }
 
    private static boolean isExplosiveThing(ItemStack s, boolean onlyNamed) {
-      if (ServerHelperUtil.nameContains(s, "штуч")) {
+      if (ServerHelperUtil.titleContains(s, "штуч")) {
          return true;
       }
-      if (ServerHelperUtil.nameContains(s, "взрывн") && !ServerHelperUtil.nameContains(s, "трапк")) {
+      if (ServerHelperUtil.titleContains(s, "взрывн") && !ServerHelperUtil.titleContains(s, "трапк")) {
          return true;
       }
       return !onlyNamed && (s.is(Items.FIRE_CHARGE) || s.is(Items.FIREWORK_STAR));
    }
 
    private static boolean isTrap(ItemStack s, boolean onlyNamed) {
-      if (ServerHelperUtil.nameContains(s, "трапк") && !ServerHelperUtil.nameContains(s, "взрывн")) {
+      if (ServerHelperUtil.titleContains(s, "трапк") && !ServerHelperUtil.titleContains(s, "взрывн")) {
          return true;
       }
       if (onlyNamed && ServerHelperUtil.matchesItem(s, Items.POPPED_CHORUS_FRUIT, true)
-         && !ServerHelperUtil.nameContains(s, "взрывн", "штуч")) {
+         && !ServerHelperUtil.titleContains(s, "взрывн", "штуч")) {
          return true;
       }
       return !onlyNamed && (s.is(Items.POPPED_CHORUS_FRUIT) || s.is(Items.NETHERITE_SCRAP));
    }
 
    private static boolean isStan(ItemStack s, boolean onlyNamed) {
-      return ServerHelperUtil.nameContains(s, "стан") || ServerHelperUtil.matchesItem(s, Items.NETHER_STAR, onlyNamed);
+      if (ServerHelperUtil.titleContains(s, "трапк", "взрывн")) {
+         return false;
+      }
+      return ServerHelperUtil.titleContainsWord(s, "стан") || ServerHelperUtil.matchesItem(s, Items.NETHER_STAR, onlyNamed);
    }
 
    private static boolean isSnowball(ItemStack s, boolean onlyNamed) {
-      return ServerHelperUtil.nameContains(s, "ком снега", "снеж") || ServerHelperUtil.matchesItem(s, Items.SNOWBALL, onlyNamed);
+      return ServerHelperUtil.titleContains(s, "ком снега", "снеж") || ServerHelperUtil.matchesItem(s, Items.SNOWBALL, onlyNamed);
    }
 
    private static boolean isJackLantern(ItemStack s, boolean onlyNamed) {
-      if (ServerHelperUtil.nameContains(s, "светильник", "джейк", "джек")) {
+      if (ServerHelperUtil.titleContains(s, "светильник", "джейк", "джек")) {
          return true;
       }
       if (ServerHelperUtil.matchesItem(s, Items.JACK_O_LANTERN, onlyNamed)) {
@@ -192,21 +154,21 @@ public class HolyWorldHelper extends Module {
    }
 
    private static boolean isSmoke(ItemStack s) {
-      return ServerHelperUtil.nameContains(s, "дымов", "шашк");
+      return ServerHelperUtil.titleContains(s, "дымов", "шашк");
    }
 
    private static boolean isHum(ItemStack s) {
-      return ServerHelperUtil.nameContains(s, "прощальн", "гул");
+      return ServerHelperUtil.titleContains(s, "прощальн", "гул");
    }
 
    private static SpecialKind classify(ItemStack s, boolean namedOnly) {
       if (s == null || s.isEmpty()) {
          return null;
       }
-      if (isStan(s, namedOnly)) return SpecialKind.STAN;
       if (isExplosiveTrap(s, namedOnly)) return SpecialKind.EXPLOSIVE_TRAP;
       if (isTrap(s, namedOnly)) return SpecialKind.TRAP;
       if (isExplosiveThing(s, namedOnly)) return SpecialKind.EXPLOSIVE_THING;
+      if (isStan(s, namedOnly)) return SpecialKind.STAN;
       if (isJackLantern(s, namedOnly)) return SpecialKind.JACK_LANTERN;
       if (isSnowball(s, namedOnly)) return SpecialKind.SNOWBALL;
       if (isSmoke(s)) return SpecialKind.SMOKE;
@@ -254,28 +216,6 @@ public class HolyWorldHelper extends Module {
    private AABB buildJackLanternBox(Vec3 center) {
       double r = this.jackLanternRadius.getValue();
       return new AABB(center.x - r, center.y - 2.0, center.z - r, center.x + r, center.y + Math.min(r, 10.0), center.z + r);
-   }
-
-   @EventHandler
-   public void onKey(KeyEvent event) {
-      if (!this.isEnabled() || mc.player == null || mc.level == null) {
-         return;
-      }
-      for (QuickBind qb : this.quickBinds) {
-         int key = qb.bind.getKey();
-         if (key != -1 && event.isKeyDown(key)) {
-            ServerHelperUtil.triggerQuickUse(mc.player, qb.matcher, qb.name, this.quickUseState);
-            break;
-         }
-      }
-   }
-
-   @EventHandler
-   public void onTick(TickEvent event) {
-      if (!this.isEnabled() || mc.player == null) {
-         return;
-      }
-      ServerHelperUtil.tickQuickRestore(mc.player, this.quickUseState);
    }
 
    /**
@@ -579,8 +519,5 @@ public class HolyWorldHelper extends Module {
          }
       }
       return count;
-   }
-
-   private record QuickBind(BindSetting bind, String name, Predicate<ItemStack> matcher) {
    }
 }
