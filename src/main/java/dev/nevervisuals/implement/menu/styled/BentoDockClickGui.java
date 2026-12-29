@@ -205,7 +205,7 @@ public final class BentoDockClickGui implements QuickImports {
          stack.popMatrix();
 
          if (editor != null && editor.isGarlandEnabled()) {
-            this.decor.renderGarland(stack, this.mainX, this.mainY, WIN_W, 20.0F, this.mainX, this.mainY, WIN_W, WIN_H, p, editor.getGarlandMode());
+            this.decor.renderGarlandInteractive(stack, this.mainX, this.mainY, WIN_W, WIN_H, animDt, (float) mx, (float) my, p, editor.getGarlandMode(), editor.isGarlandPhysicsEnabled());
          }
          this.renderPortraits(matrix, p, mx, my);
       });
@@ -297,7 +297,7 @@ public final class BentoDockClickGui implements QuickImports {
       }
 
       FontRenderer verFont = Fonts.getSize(9, Fonts.Type.INTER_DEFAULT);
-      String ver = "1.1.35";
+      String ver = "1.1.36";
       verFont.drawLeftInRow(matrix, ver, sx + SIDEBAR_W - 10.0F - verFont.getStringWidth(ver), sy + 0.5F, BRAND_H, p.textMuted);
 
       rectangle.render(ShapeProperties.create(matrix, sx + 10.0F, sy + BRAND_H, SIDEBAR_W - 20.0F, 0.65F).color(p.divider).build());
@@ -889,6 +889,10 @@ public final class BentoDockClickGui implements QuickImports {
       this.offsetY = 0.0F;
    }
 
+   public void resetGarland() {
+      this.decor.resetGarland();
+   }
+
    public void onOpen() {
       if (this.viewMode == ViewMode.HOLYWORLD) {
          HolyWorldApiManager.getInstance().ensurePolling(true);
@@ -899,6 +903,12 @@ public final class BentoDockClickGui implements QuickImports {
       double[] p = this.toCanvas(rawX, rawY);
       double mx = p[0];
       double my = p[1];
+
+      ClickGuiEditor editor = ClickGuiEditor.getInstance();
+      if (editor != null && editor.isGarlandPhysicsEnabled()
+         && this.decor.onGarlandMouseClicked(mx, my, button, this.mainX, this.mainY, true)) {
+         return true;
+      }
 
       if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && mx >= this.avatarX - 2.0F && mx <= this.avatarX + 24.0F && my >= this.avatarY - 2.0F && my <= this.avatarY + 24.0F) {
          this.choosing = !this.choosing;
@@ -1067,16 +1077,22 @@ public final class BentoDockClickGui implements QuickImports {
    }
 
    public boolean mouseDragged(double rawX, double rawY, int button, MenuScreen host) {
+      double[] p = this.toCanvas(rawX, rawY);
+      if (this.decor.onGarlandMouseDragged(p[0], p[1], this.mainX, this.mainY)) {
+         return true;
+      }
       if (this.dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
          this.offsetX = Math.clamp((float) (rawX - this.grabX), -this.limitX, this.limitX);
          this.offsetY = Math.clamp((float) (rawY - this.grabY), -this.limitY, this.limitY);
          return true;
       }
-      double[] p = this.toCanvas(rawX, rawY);
       return this.state.widgets.mouseDragged(p[0], p[1]);
    }
 
    public boolean mouseReleased(int button) {
+      if (this.decor.onGarlandMouseReleased(button)) {
+         return true;
+      }
       if (this.dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
          this.dragging = false;
          return true;

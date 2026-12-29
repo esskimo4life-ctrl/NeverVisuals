@@ -11,6 +11,8 @@ public final class MainMenuStore {
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
    private static MainMenuTheme cached;
    private static MainMenuLayout cachedLayout;
+   private static Boolean cachedNewMode;
+   private static String cachedNewBiome;
 
    private MainMenuStore() {
    }
@@ -30,6 +32,47 @@ public final class MainMenuStore {
 
    private static File layoutFile() {
       return new File(storeDir(), "main_menu_layout.json");
+   }
+
+   private static File modeFile() {
+      return new File(storeDir(), "main_menu_mode.txt");
+   }
+
+   private static File biomeFile() {
+      return new File(storeDir(), "main_menu_biome.txt");
+   }
+
+   public static boolean isNewMode() {
+      if (cachedNewMode == null) {
+         cachedNewMode = loadNewMode();
+      }
+      return cachedNewMode;
+   }
+
+   public static void setNewMode(boolean isNew) {
+      cachedNewMode = isNew;
+      try {
+         Files.writeString(modeFile().toPath(), isNew ? "new" : "old", StandardCharsets.UTF_8);
+      } catch (Exception ignored) {
+      }
+   }
+
+   public static String getNewBiome() {
+      if (cachedNewBiome == null) {
+         cachedNewBiome = loadNewBiome();
+      }
+      return cachedNewBiome;
+   }
+
+   public static void setNewBiome(String biomeId) {
+      if (biomeId == null || biomeId.isBlank()) {
+         return;
+      }
+      cachedNewBiome = biomeId.trim().toLowerCase(java.util.Locale.ROOT);
+      try {
+         Files.writeString(biomeFile().toPath(), cachedNewBiome, StandardCharsets.UTF_8);
+      } catch (Exception ignored) {
+      }
    }
 
    public static MainMenuTheme getActive() {
@@ -66,6 +109,37 @@ public final class MainMenuStore {
          Files.writeString(layoutFile().toPath(), GSON.toJson(layout), StandardCharsets.UTF_8);
       } catch (Exception ignored) {
       }
+   }
+
+   private static boolean loadNewMode() {
+      try {
+         File f = modeFile();
+         if (f.isFile()) {
+            String raw = Files.readString(f.toPath(), StandardCharsets.UTF_8).trim().toLowerCase(java.util.Locale.ROOT);
+            if ("old".equals(raw)) {
+               return false;
+            }
+            if ("new".equals(raw)) {
+               return true;
+            }
+         }
+      } catch (Exception ignored) {
+      }
+      return true;
+   }
+
+   private static String loadNewBiome() {
+      try {
+         File f = biomeFile();
+         if (f.isFile()) {
+            String raw = Files.readString(f.toPath(), StandardCharsets.UTF_8).trim().toLowerCase(java.util.Locale.ROOT);
+            if (!raw.isEmpty()) {
+               return raw;
+            }
+         }
+      } catch (Exception ignored) {
+      }
+      return "winter";
    }
 
    private static MainMenuTheme load() {

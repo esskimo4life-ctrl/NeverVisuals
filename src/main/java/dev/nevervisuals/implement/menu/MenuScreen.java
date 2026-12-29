@@ -64,6 +64,10 @@ public class MenuScreen extends Screen implements QuickImports {
       this.clickGui.resetPosition();
    }
 
+   public void resetGarland() {
+      this.clickGui.resetGarland();
+   }
+
    public void openHolyWorldTab() {
       this.clickGui.openHolyWorldTab();
       this.openGui();

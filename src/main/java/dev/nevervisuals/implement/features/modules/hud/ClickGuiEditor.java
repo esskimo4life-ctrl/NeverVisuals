@@ -2,6 +2,7 @@ package dev.nevervisuals.implement.features.modules.hud;
 
 import dev.nevervisuals.api.feature.module.Module;
 import dev.nevervisuals.api.feature.module.ModuleCategory;
+import dev.nevervisuals.api.feature.module.setting.implement.BooleanSetting;
 import dev.nevervisuals.api.feature.module.setting.implement.ButtonSetting;
 import dev.nevervisuals.api.feature.module.setting.implement.GroupSetting;
 import dev.nevervisuals.api.feature.module.setting.implement.SelectSetting;
@@ -18,6 +19,15 @@ public final class ClickGuiEditor extends Module {
    public final SelectSetting garlandMode = new SelectSetting("setting.clickguieditor.garland.name", "setting.clickguieditor.garland.desc")
       .value("Выкл", "Классика", "Волна", "Бегущие огни", "Неон", "Зима", "Радуга")
       .selected("Волна");
+
+   public final BooleanSetting garlandPhysics = new BooleanSetting("setting.clickguieditor.garlandphysics.name", "setting.clickguieditor.garlandphysics.desc")
+      .setValue(true)
+      .visible(this::isGarlandEnabled);
+
+   public final ButtonSetting resetGarland = new ButtonSetting("setting.clickguieditor.resetgarland.name", "setting.clickguieditor.resetgarland.desc")
+      .setButtonName("Сбросить")
+      .onClick(() -> MenuScreen.INSTANCE.resetGarland())
+      .visible(this::isGarlandEnabled);
 
    public final ValueSetting backdropDim = new ValueSetting("setting.clickguieditor.dim.name", "setting.clickguieditor.dim.desc")
       .setValue(0.35F)
@@ -40,7 +50,7 @@ public final class ClickGuiEditor extends Module {
       super("module.clickguieditor.name", ModuleCategory.HUD, true, false);
       this.state = true;
       GroupSetting decorGroup = new GroupSetting("group.clickguieditor.decor.name", "group.clickguieditor.decor.desc", true)
-         .settings(this.guiParticles, this.garlandMode, this.backdropDim);
+         .settings(this.guiParticles, this.garlandMode, this.garlandPhysics, this.resetGarland, this.backdropDim);
       GroupSetting windowGroup = new GroupSetting("group.clickguieditor.window.name", "group.clickguieditor.window.desc", true)
          .settings(this.guiScale, this.animSpeed, this.resetPos);
       this.setup(decorGroup, windowGroup);
@@ -60,6 +70,10 @@ public final class ClickGuiEditor extends Module {
 
    public boolean isGarlandEnabled() {
       return this.isEnabled() && !"Выкл".equals(this.garlandMode.getSelected());
+   }
+
+   public boolean isGarlandPhysicsEnabled() {
+      return this.isGarlandEnabled() && this.garlandPhysics.isValue();
    }
 
    public float getBackdropDim() {

@@ -52,10 +52,147 @@ public final class ClickGuiDecorRenderer implements QuickImports {
    private float meteorMaxLife;
    private float nextMeteorDelay = 2.4F;
 
+   private static final class RopeNode {
+      float x;
+      float y;
+      float oldX;
+      float oldY;
+      float pinRelX;
+      float pinRelY;
+      boolean pinned;
+      float bulbAngle;
+      float bulbAngVel;
+      float prevVx;
+   }
+
+   private static final int ROPE_COUNT = 25;
+   private final RopeNode[] rope = new RopeNode[ROPE_COUNT];
+   private boolean ropeInit = false;
+   private float ropeMainW = -1.0F;
+   private float ropeSegLen = 24.0F;
+   private int grabbedNode = -1;
+   private int hoveredNode = -1;
+   private float prevCursorX = Float.NaN;
+   private float prevCursorY = Float.NaN;
+
    public ClickGuiDecorRenderer() {
       for (int i = 0; i < PARTICLE_COUNT; i++) {
          this.particles[i] = new Particle();
       }
+      for (int i = 0; i < ROPE_COUNT; i++) {
+         this.rope[i] = new RopeNode();
+      }
+   }
+
+   public void resetGarland() {
+      this.ropeInit = false;
+      this.grabbedNode = -1;
+      this.hoveredNode = -1;
+   }
+
+   private void initRope(float mainX, float mainY, float mainW) {
+      float x1 = mainX + 10.0F;
+      float x2 = mainX + mainW - 10.0F;
+      float span = Math.max(40.0F, x2 - x1);
+      float topY = mainY + 1.5F;
+      this.ropeMainW = mainW;
+      this.ropeSegLen = (span / (ROPE_COUNT - 1)) * 1.07F;
+      this.grabbedNode = -1;
+
+      for (int i = 0; i < ROPE_COUNT; i++) {
+         float f = i / (float) (ROPE_COUNT - 1);
+         float x = x1 + span * f;
+         // 3 graceful festoon arches between pins at indices 0, 8, 16, 24
+         float archPhase = ((i % 8) / 8.0F);
+         boolean isPin = (i == 0 || i == 8 || i == 16 || i == 24);
+         float y = isPin ? topY : (topY + 12.0F * Mth.sin((float) Math.PI * archPhase));
+         RopeNode n = this.rope[i];
+         n.x = x;
+         n.y = y;
+         n.oldX = x;
+         n.oldY = y;
+         n.pinRelX = x - mainX;
+         n.pinRelY = y - mainY;
+         n.pinned = isPin;
+         n.bulbAngle = 0.0F;
+         n.bulbAngVel = 0.0F;
+         n.prevVx = 0.0F;
+      }
+      this.ropeInit = true;
+   }
+
+   public boolean onGarlandMouseClicked(double mx, double my, int button, float mainX, float mainY, boolean physicsEnabled) {
+      if (!physicsEnabled || !this.ropeInit) {
+         return false;
+      }
+      int hit = this.findClosestNode((float) mx, (float) my, 12.0F);
+      if (hit < 0) {
+         return false;
+      }
+      RopeNode n = this.rope[hit];
+      if (button == 0) {
+         this.grabbedNode = hit;
+         n.x = (float) mx;
+         n.y = (float) my;
+         if (n.pinned) {
+            n.pinRelX = n.x - mainX;
+            n.pinRelY = n.y - mainY;
+         }
+         return true;
+      }
+      if (button == 1) {
+         n.pinned = !n.pinned;
+         if (n.pinned) {
+            n.pinRelX = n.x - mainX;
+            n.pinRelY = n.y - mainY;
+            n.oldX = n.x;
+            n.oldY = n.y;
+         }
+         return true;
+      }
+      return false;
+   }
+
+   public boolean onGarlandMouseDragged(double mx, double my, float mainX, float mainY) {
+      if (this.grabbedNode < 0 || !this.ropeInit) {
+         return false;
+      }
+      RopeNode n = this.rope[this.grabbedNode];
+      float dx = (float) mx - n.x;
+      float dy = (float) my - n.y;
+      n.oldX = n.x - Mth.clamp(dx, -22.0F, 22.0F);
+      n.oldY = n.y - Mth.clamp(dy, -22.0F, 22.0F);
+      n.x = (float) mx;
+      n.y = (float) my;
+      if (n.pinned) {
+         n.pinRelX = n.x - mainX;
+         n.pinRelY = n.y - mainY;
+      }
+      return true;
+   }
+
+   public boolean onGarlandMouseReleased(int button) {
+      if (this.grabbedNode >= 0) {
+         this.grabbedNode = -1;
+         return true;
+      }
+      return false;
+   }
+
+   private int findClosestNode(float mx, float my, float maxDist) {
+      int best = -1;
+      float bestD2 = maxDist * maxDist;
+      for (int i = 0; i < ROPE_COUNT; i++) {
+         RopeNode n = this.rope[i];
+         float dx = mx - n.x;
+         float dy = my - (n.y + 3.0F);
+         float d2 = dx * dx + dy * dy;
+         if (d2 <= bestD2) {
+            bestD2 = d2;
+            best = i;
+         }
+      }
+      return best;
    }
 
    public void renderParticles(Matrix3x2fStack stack, float sw, float sh, float dt, UiPalette p, String mode) {
@@ -334,58 +471,169 @@ public final class ClickGuiDecorRenderer implements QuickImports {
       UiPalette p,
       String mode
    ) {
+      this.renderGarlandInteractive(stack, mainX, mainY, mainW, mainH, 0.016F, -9999.0F, -9999.0F, p, mode, false);
+   }
+
+   public void renderGarlandInteractive(
+      Matrix3x2fStack stack,
+      float mainX,
+      float mainY,
+      float mainW,
+      float mainH,
+      float dt,
+      float mx,
+      float my,
+      UiPalette p,
+      String mode,
+      boolean physicsEnabled
+   ) {
       if (mode == null || "Выкл".equals(mode)) {
          return;
       }
       float t = (System.currentTimeMillis() % 600000L) * 0.001F;
-      float x1 = mainX + 10.0F;
-      float x2 = mainX + mainW - 10.0F;
-      float topY = mainY + 1.5F;
+      if (!this.ropeInit || Math.abs(mainW - this.ropeMainW) > 4.0F) {
+         this.initRope(mainX, mainY, mainW);
+      }
 
-      // 4 graceful festoon arches across top edge with 20 bulbs total
-      int arches = 4;
-      int bulbsPerArch = 5;
-      float archSpan = (x2 - x1) / arches;
-      float sag = 9.0F;
-      int totalTop = arches * bulbsPerArch;
+      float stepDt = Mth.clamp(dt, 0.004F, 0.04F);
+      float cursorVx = Float.isNaN(this.prevCursorX) ? 0.0F : Mth.clamp(mx - this.prevCursorX, -20.0F, 20.0F);
+      float cursorVy = Float.isNaN(this.prevCursorY) ? 0.0F : Mth.clamp(my - this.prevCursorY, -20.0F, 20.0F);
+      this.prevCursorX = mx;
+      this.prevCursorY = my;
 
-      int bulbIndex = 0;
-      for (int a = 0; a < arches; a++) {
-         float ax1 = x1 + a * archSpan;
-         float ax2 = ax1 + archSpan;
-         // Smooth catenary cord (18 micro-segments per arch)
-         int segs = 18;
-         for (int i = 0; i < segs; i++) {
-            float f0 = i / (float)segs;
-            float f1 = (i + 1) / (float)segs;
-            float sx0 = ax1 + (ax2 - ax1) * f0;
-            float sx1 = ax1 + (ax2 - ax1) * f1;
-            float sy0 = topY + sag * Mth.sin((float)Math.PI * f0);
-            float sy1 = topY + sag * Mth.sin((float)Math.PI * f1);
-            float midY = (sy0 + sy1) * 0.5F;
-            float segW = (sx1 - sx0) + 0.65F;
-            // Subtle shadow
-            rectangle.render(ShapeProperties.create(stack, sx0, midY + 0.6F, segW, 1.3F).round(0.6F).color(0x45000000).build());
-            // Dark wire core
-            rectangle.render(ShapeProperties.create(stack, sx0, midY - 0.65F, segW, 1.3F).round(0.6F).color(0xFF1A1C24).build());
-            // Fine top highlight
-            rectangle.render(ShapeProperties.create(stack, sx0, midY - 0.55F, segW, 0.45F).color(0x35FFFFFF).build());
+      if (!physicsEnabled) {
+         this.initRope(mainX, mainY, mainW);
+         this.hoveredNode = -1;
+      } else {
+         this.hoveredNode = this.grabbedNode >= 0 ? this.grabbedNode : this.findClosestNode(mx, my, 12.0F);
+         // 1. Verlet integration for free nodes + anchor update for pinned nodes
+         float grav = 680.0F * stepDt * stepDt;
+         for (int i = 0; i < ROPE_COUNT; i++) {
+            RopeNode n = this.rope[i];
+            if (i == this.grabbedNode) {
+               if (n.pinned) {
+                  n.pinRelX = n.x - mainX;
+                  n.pinRelY = n.y - mainY;
+               }
+               continue;
+            }
+            if (n.pinned) {
+               n.oldX = n.x;
+               n.oldY = n.y;
+               n.x = mainX + n.pinRelX;
+               n.y = mainY + n.pinRelY;
+               continue;
+            }
+            float vx = (n.x - n.oldX) * 0.985F;
+            float vy = (n.y - n.oldY) * 0.985F;
+            n.oldX = n.x;
+            n.oldY = n.y;
+
+            // Gentle breeze + cursor brush interaction
+            float brushX = 0.0F;
+            float brushY = 0.0F;
+            float dxm = n.x - mx;
+            float dym = n.y - my;
+            float d2 = dxm * dxm + dym * dym;
+            if (d2 < 484.0F && (Math.abs(cursorVx) > 0.2F || Math.abs(cursorVy) > 0.2F)) {
+               float falloff = 1.0F - (float) Math.sqrt(d2) / 22.0F;
+               brushX = cursorVx * falloff * 0.36F;
+               brushY = cursorVy * falloff * 0.36F;
+            }
+            n.x += vx + brushX;
+            n.y += vy + grav + brushY;
          }
 
-         for (int b = 0; b < bulbsPerArch; b++) {
-            float fb = (b + 0.5F) / bulbsPerArch;
-            float bx = ax1 + (ax2 - ax1) * fb;
-            float by = topY + sag * Mth.sin((float)Math.PI * fb);
-            int baseColor = resolveGarlandColor(mode, bulbIndex, totalTop + 6, t, p);
-            float tw = resolveGarlandBrightness(mode, bulbIndex, totalTop + 6, t);
-            this.drawBulb(stack, bx, by, baseColor, tw, 18.0F + 6.0F * tw, 4.2F, 5.8F);
-            bulbIndex++;
+         // 2. Relax distance constraints (10 iterations for taut realistic cord)
+         for (int iter = 0; iter < 10; iter++) {
+            for (int i = 0; i < ROPE_COUNT - 1; i++) {
+               RopeNode a = this.rope[i];
+               RopeNode b = this.rope[i + 1];
+               float dx = b.x - a.x;
+               float dy = b.y - a.y;
+               float dist = (float) Math.sqrt(dx * dx + dy * dy);
+               if (dist < 0.001F) {
+                  continue;
+               }
+               float diff = (dist - this.ropeSegLen) / dist;
+               boolean lockA = a.pinned || i == this.grabbedNode;
+               boolean lockB = b.pinned || (i + 1) == this.grabbedNode;
+               if (lockA && lockB) {
+                  continue;
+               }
+               if (lockA) {
+                  b.x -= dx * diff;
+                  b.y -= dy * diff;
+               } else if (lockB) {
+                  a.x += dx * diff;
+                  a.y += dy * diff;
+               } else {
+                  a.x += dx * diff * 0.5F;
+                  a.y += dy * diff * 0.5F;
+                  b.x -= dx * diff * 0.5F;
+                  b.y -= dy * diff * 0.5F;
+               }
+            }
+         }
+
+         // 3. Per-bulb mini-pendulum angular physics (bulbs swing & tilt!)
+         for (int i = 0; i < ROPE_COUNT; i++) {
+            RopeNode n = this.rope[i];
+            float vx = (n.x - n.oldX) / stepDt;
+            float ax = Mth.clamp((vx - n.prevVx) / stepDt, -1600.0F, 1600.0F);
+            n.prevVx = vx;
+            float angAcc = -32.0F * Mth.sin(n.bulbAngle) - 4.2F * n.bulbAngVel - ax * 0.018F;
+            n.bulbAngVel += angAcc * stepDt;
+            n.bulbAngle = Mth.clamp(n.bulbAngle + n.bulbAngVel * stepDt, -1.45F, 1.45F);
          }
       }
 
-      // Neat short corner drapes (~65px) down upper left & right edges
-      this.drawCornerDrape(stack, mainX + 1.5F, mainY + 12.0F, 64.0F, -1.0F, 3, t, p, mode, bulbIndex, totalTop + 6);
-      this.drawCornerDrape(stack, mainX + mainW - 1.5F, mainY + 12.0F, 64.0F, 1.0F, 3, t, p, mode, bulbIndex + 3, totalTop + 6);
+      // 4. Render smooth rotated cord segments between every node pair
+      for (int i = 0; i < ROPE_COUNT - 1; i++) {
+         RopeNode a = this.rope[i];
+         RopeNode b = this.rope[i + 1];
+         float dx = b.x - a.x;
+         float dy = b.y - a.y;
+         float len = (float) Math.sqrt(dx * dx + dy * dy);
+         if (len < 0.5F) {
+            continue;
+         }
+         float ang = (float) Math.atan2(dy, dx);
+         stack.pushMatrix();
+         stack.translate(a.x, a.y);
+         stack.rotate(ang);
+         rectangle.render(ShapeProperties.create(stack, 0.0F, 0.55F, len + 0.6F, 1.2F).round(0.6F).color(0x45000000).build());
+         rectangle.render(ShapeProperties.create(stack, 0.0F, -0.65F, len + 0.6F, 1.3F).round(0.65F).color(0xFF1A1C24).build());
+         rectangle.render(ShapeProperties.create(stack, 0.0F, -0.55F, len + 0.6F, 0.45F).color(0x35FFFFFF).build());
+         stack.popMatrix();
+      }
+
+      // 5. Render swinging glowing bulbs & metallic pin anchors
+      for (int i = 0; i < ROPE_COUNT; i++) {
+         RopeNode n = this.rope[i];
+         int baseColor = resolveGarlandColor(mode, i, ROPE_COUNT, t, p);
+         float tw = resolveGarlandBrightness(mode, i, ROPE_COUNT, t);
+
+         stack.pushMatrix();
+         stack.translate(n.x, n.y);
+         stack.rotate(n.bulbAngle);
+         this.drawBulb(stack, 0.0F, 0.0F, baseColor, tw, 17.5F + 5.5F * tw, 4.1F, 5.6F);
+         stack.popMatrix();
+
+         // Subtle anchor pin marker for pinned/hovered nodes
+         if (physicsEnabled && (n.pinned || i == this.hoveredNode || i == this.grabbedNode)) {
+            boolean hot = (i == this.hoveredNode || i == this.grabbedNode);
+            float r = hot ? 3.2F : 2.2F;
+            rectangle.render(
+               ShapeProperties.create(stack, n.x - r, n.y - r, r * 2.0F, r * 2.0F)
+                  .round(r)
+                  .thickness(0.75F)
+                  .outlineColor(hot ? p.accent : 0xFF555966)
+                  .color(n.pinned ? (hot ? p.accent : 0xFF282B36) : 0x33101116)
+                  .build()
+            );
+         }
+      }
    }
 
    private void drawCornerDrape(
