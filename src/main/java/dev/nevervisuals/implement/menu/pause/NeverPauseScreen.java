@@ -166,9 +166,6 @@ public final class NeverPauseScreen extends Screen implements QuickImports {
                .build()
          );
          UiPalette.drawIcon(matrix, UiIcons.NEVER_LOGO, tileX + 3.5F, tileY + 3.5F, 13.0F, 13.0F, p.accent);
-         if (ClickGuiEditor.isSantaHatEnabled()) {
-            ClickGuiDecorRenderer.renderSantaHat(matrix, tileX + 3.5F, tileY + 3.5F, 13.0F);
-         }
 
          FontRenderer brandFont = Fonts.getSize(12, Fonts.Type.INTER_BOLD);
          float bx = tileX + tileS + 7.0F;

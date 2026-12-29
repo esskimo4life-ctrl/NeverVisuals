@@ -2,7 +2,6 @@ package dev.nevervisuals.implement.features.modules.hud;
 
 import dev.nevervisuals.api.feature.module.Module;
 import dev.nevervisuals.api.feature.module.ModuleCategory;
-import dev.nevervisuals.api.feature.module.setting.implement.BooleanSetting;
 import dev.nevervisuals.api.feature.module.setting.implement.ButtonSetting;
 import dev.nevervisuals.api.feature.module.setting.implement.GroupSetting;
 import dev.nevervisuals.api.feature.module.setting.implement.SelectSetting;
@@ -13,14 +12,12 @@ import dev.nevervisuals.implement.menu.MenuScreen;
 public final class ClickGuiEditor extends Module {
    // Decor & Effects group
    public final SelectSetting guiParticles = new SelectSetting("setting.clickguieditor.particles.name", "setting.clickguieditor.particles.desc")
-      .value("Выкл", "Снег", "Сакура", "Искры")
+      .value("Выкл", "Снег", "Сакура", "Искры", "Светлячки", "Звёзды")
       .selected("Снег");
 
-   public final BooleanSetting garland = new BooleanSetting("setting.clickguieditor.garland.name", "setting.clickguieditor.garland.desc")
-      .setValue(true);
-
-   public final BooleanSetting santaHat = new BooleanSetting("setting.clickguieditor.santahat.name", "setting.clickguieditor.santahat.desc")
-      .setValue(true);
+   public final SelectSetting garlandMode = new SelectSetting("setting.clickguieditor.garland.name", "setting.clickguieditor.garland.desc")
+      .value("Выкл", "Классика", "Волна", "Бегущие огни", "Неон", "Зима", "Радуга")
+      .selected("Волна");
 
    public final ValueSetting backdropDim = new ValueSetting("setting.clickguieditor.dim.name", "setting.clickguieditor.dim.desc")
       .setValue(0.35F)
@@ -43,7 +40,7 @@ public final class ClickGuiEditor extends Module {
       super("module.clickguieditor.name", ModuleCategory.HUD, true, false);
       this.state = true;
       GroupSetting decorGroup = new GroupSetting("group.clickguieditor.decor.name", "group.clickguieditor.decor.desc", true)
-         .settings(this.guiParticles, this.garland, this.santaHat, this.backdropDim);
+         .settings(this.guiParticles, this.garlandMode, this.backdropDim);
       GroupSetting windowGroup = new GroupSetting("group.clickguieditor.window.name", "group.clickguieditor.window.desc", true)
          .settings(this.guiScale, this.animSpeed, this.resetPos);
       this.setup(decorGroup, windowGroup);
@@ -53,17 +50,16 @@ public final class ClickGuiEditor extends Module {
       return Instance.get(ClickGuiEditor.class);
    }
 
-   public static boolean isSantaHatEnabled() {
-      ClickGuiEditor mod = getInstance();
-      return mod != null && mod.isEnabled() && mod.santaHat.isValue();
-   }
-
    public String getEffectiveParticles() {
       return this.isEnabled() ? this.guiParticles.getSelected() : "Выкл";
    }
 
+   public String getGarlandMode() {
+      return this.isEnabled() ? this.garlandMode.getSelected() : "Выкл";
+   }
+
    public boolean isGarlandEnabled() {
-      return this.isEnabled() && this.garland.isValue();
+      return this.isEnabled() && !"Выкл".equals(this.garlandMode.getSelected());
    }
 
    public float getBackdropDim() {

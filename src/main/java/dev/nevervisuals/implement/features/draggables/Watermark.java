@@ -153,9 +153,6 @@ public class Watermark extends AbstractDraggable {
          if (this.showIcon) {
             float iy = y + (pillH - logoSize) * 0.5F;
             HudStyleRenderer.drawIcon(matrix, UiIcons.NEVER_LOGO, cx, iy, logoSize, logoSize, accent);
-            if (dev.nevervisuals.implement.features.modules.hud.ClickGuiEditor.isSantaHatEnabled()) {
-               dev.nevervisuals.implement.menu.styled.ClickGuiDecorRenderer.renderSantaHat(matrix, cx, iy, logoSize);
-            }
             cx += logoSize + (this.mainParts.isEmpty() ? 0.0F : 6.0F);
          }
          for (int i = 0; i < this.mainParts.size(); i++) {

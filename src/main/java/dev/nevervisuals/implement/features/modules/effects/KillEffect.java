@@ -65,7 +65,8 @@ public class KillEffect extends Module {
          "Cosmic Singularity",
          "Divine Beam",
          "Divine Wrath",
-         "Soul Ascension"
+         "Soul Ascension",
+         "Coffin"
       )
       .selected("Shahed");
 
@@ -93,7 +94,8 @@ public class KillEffect extends Module {
          "Cosmic Singularity",
          "Divine Beam",
          "Divine Wrath",
-         "Soul Ascension"
+         "Soul Ascension",
+         "Coffin"
       )
       .selected("Lightning");
 

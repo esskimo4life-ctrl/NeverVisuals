@@ -26,7 +26,8 @@ public enum KillEffectMode {
    COSMIC_SINGULARITY(3600, 0x8A5CF6),
    DIVINE_BEAM(3200, 0xFFE27A),
    DIVINE_WRATH(3000, 0xFFCE4A),
-   SOUL_ASCENSION(3400, 0x7AE4FF);
+   SOUL_ASCENSION(3400, 0x7AE4FF),
+   COFFIN(5000, 0xD4AF37);
 
    public final long durationNanos;
    public final int defaultColorRgb;
@@ -65,6 +66,7 @@ public enum KillEffectMode {
          case "divine beam" -> DIVINE_BEAM;
          case "divine wrath" -> DIVINE_WRATH;
          case "soul ascension" -> SOUL_ASCENSION;
+         case "coffin", "гроб" -> COFFIN;
          default -> SHAHED;
       };
    }

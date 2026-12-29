@@ -51,6 +51,10 @@ final class ExtraKillVisual {
             renderSoulAscension(ctx, ox, floor, oz, t, sec, primaryRgb);
             yield true;
          }
+         case COFFIN -> {
+            renderCoffinDance(ctx, ox, floor, oz, t, sec, shards);
+            yield true;
+         }
          default -> false;
       };
    }
@@ -165,6 +169,88 @@ final class ExtraKillVisual {
             }
          }
          KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.08, oz, 0.35, 1.15, 28, col, alpha * 0.7, sec);
+      });
+   }
+
+   private static void renderCoffinDance(EffectRenderContext ctx, double ox, double floor, double oz, double t, double sec, List<TerrainShard> shards) {
+      float pop = (float)KillMeshHelper.smooth(0.0, 0.12, t);
+      float fade = (float)(1.0 - KillMeshHelper.smooth(0.84, 1.0, t));
+      float alpha = pop * fade;
+      if (alpha <= 0.01F) {
+         return;
+      }
+
+      double bounce = Math.abs(Math.sin(sec * 7.2)) * 0.14;
+      double sway = Math.sin(sec * 3.6) * 0.10;
+      double rock = Math.sin(sec * 7.2) * 0.06;
+
+      double[][] offsets = {
+         {-0.58, -0.62}, {0.58, -0.62},
+         {-0.58, 0.62}, {0.58, 0.62}
+      };
+
+      // Render 4 coffin bearers + wooden coffin with gold cross & handles
+      ctx.submitTranslucentQuads((pose, vc) -> {
+         Matrix4f m = pose.pose();
+         for (int i = 0; i < offsets.length; i++) {
+            double phase = (i % 2 == 0) ? 0.0 : Math.PI;
+            double stride = Math.sin(sec * 7.2 + phase) * 0.10;
+            double bx = ox + offsets[i][0] + sway;
+            double bz = oz + offsets[i][1];
+            double by = floor + bounce * (0.75 + 0.25 * pop);
+
+            // Legs (black suit trousers)
+            KillMeshHelper.emitShadedBox(m, vc, bx - 0.10, by + 0.34, bz + stride, 0.09, 0.34, 0.09, 0, 0, 0, 0x181920, alpha, 10, 0.2, 0.1, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx + 0.10, by + 0.34, bz - stride, 0.09, 0.34, 0.09, 0, 0, 0, 0x181920, alpha, 10, 0.2, 0.1, 1.0);
+            // Torso (black jacket)
+            KillMeshHelper.emitShadedBox(m, vc, bx, by + 0.96, bz, 0.22, 0.31, 0.12, 0, 0, rock * 0.4, 0x1D1F27, alpha, 10, 0.2, 0.1, 1.0);
+            // White shirt strip & dark tie
+            KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.02, bz + 0.125, 0.07, 0.22, 0.015, 0, 0, rock * 0.4, 0xF0F2F7, alpha, 10, 0.1, 0.1, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx, by + 0.98, bz + 0.142, 0.025, 0.18, 0.01, 0, 0, rock * 0.4, 0x111217, alpha, 10, 0.1, 0.1, 1.0);
+            // Raised arms supporting coffin
+            double armIn = offsets[i][0] < 0 ? 0.22 : -0.22;
+            KillMeshHelper.emitShadedBox(m, vc, bx + armIn * 0.85, by + 1.24, bz, 0.08, 0.26, 0.08, 0, 0, offsets[i][0] < 0 ? -0.35 : 0.35, 0x1D1F27, alpha, 10, 0.2, 0.1, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx - armIn * 0.95, by + 1.00, bz + 0.04, 0.08, 0.26, 0.08, 0.15, 0, 0, 0x1D1F27, alpha, 10, 0.2, 0.1, 1.0);
+            // Head + sunglasses
+            KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.46, bz, 0.19, 0.19, 0.19, 0, sway * 1.4, rock * 0.5, 0x6E4730, alpha, 10, 0.15, 0.1, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.47, bz + 0.195, 0.17, 0.05, 0.018, 0, sway * 1.4, rock * 0.5, 0x0B0C10, alpha, 18, 0.6, 0.2, 1.0);
+            // Top hat brim, gold band & crown
+            KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.66, bz, 0.27, 0.025, 0.27, 0, sway * 1.4, rock * 0.5, 0x15161D, alpha, 10, 0.2, 0.1, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.72, bz, 0.185, 0.045, 0.185, 0, sway * 1.4, rock * 0.5, 0xD4AF37, alpha, 20, 0.5, 0.2, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.88, bz, 0.18, 0.16, 0.18, 0, sway * 1.4, rock * 0.5, 0x15161D, alpha, 10, 0.2, 0.1, 1.0);
+         }
+
+         // Carried oak coffin with gold cross & handles
+         double cx = ox + sway;
+         double cy = floor + 1.52 + bounce;
+         double cz = oz;
+         KillMeshHelper.emitShadedBox(m, vc, cx, cy - 0.16, cz, 0.42, 0.05, 0.94, rock * 0.5, 0, rock, 0x3B2112, alpha, 10, 0.15, 0.1, 1.0); // base
+         KillMeshHelper.emitShadedBox(m, vc, cx, cy + 0.06, cz, 0.46, 0.20, 0.98, rock * 0.5, 0, rock, 0x5A351E, alpha, 10, 0.18, 0.1, 1.0); // body
+         KillMeshHelper.emitShadedBox(m, vc, cx, cy + 0.29, cz, 0.50, 0.05, 1.02, rock * 0.5, 0, rock, 0x462815, alpha, 10, 0.2, 0.1, 1.0);  // lid
+         // Gold cross on lid
+         KillMeshHelper.emitShadedBox(m, vc, cx, cy + 0.355, cz, 0.06, 0.02, 0.58, rock * 0.5, 0, rock, 0xE8C14F, alpha, 22, 0.6, 0.25, 1.0);
+         KillMeshHelper.emitShadedBox(m, vc, cx, cy + 0.355, cz - 0.18, 0.28, 0.02, 0.06, rock * 0.5, 0, rock, 0xE8C14F, alpha, 22, 0.6, 0.25, 1.0);
+         // 4 gold side handles
+         for (int sx : new int[]{-1, 1}) {
+            for (int sz : new int[]{-1, 1}) {
+               KillMeshHelper.emitShadedBox(m, vc, cx + sx * 0.49, cy + 0.06, cz + sz * 0.46, 0.035, 0.035, 0.14, rock * 0.5, 0, rock, 0xD4AF37, alpha, 22, 0.6, 0.25, 1.0);
+            }
+         }
+      });
+
+      // Celebratory golden motes rising around the coffin
+      ctx.submitEnergyQuads((pose, vc) -> {
+         Matrix4f m = pose.pose();
+         KillMeshHelper.emitFlatRing(m, vc, ox + sway, floor + 0.06, oz, 0.85, 1.15, 32, 0xD4AF37, alpha * 0.38, sec * 1.4);
+         int count = Math.min(24, shards.size());
+         for (int i = 0; i < count; i++) {
+            TerrainShard s = shards.get(i);
+            double ang = s.phase() + sec * (0.9 + (i % 4) * 0.25);
+            double rad = 0.85 + (i % 5) * 0.18;
+            double py = floor + 0.2 + ((sec * 0.95 + i * 0.31) % 2.6);
+            double sz = 0.035 + (i % 3) * 0.012;
+            KillMeshHelper.emitShadedBox(m, vc, ox + Math.cos(ang) * rad, py, oz + Math.sin(ang) * rad, sz, sz, sz, sec, ang, 0, 0xFFD966, alpha * 0.82, 12, 0.4, 0.2, 1.0);
+         }
       });
    }
 

@@ -205,7 +205,7 @@ public final class BentoDockClickGui implements QuickImports {
          stack.popMatrix();
 
          if (editor != null && editor.isGarlandEnabled()) {
-            this.decor.renderGarland(stack, this.mainX, this.mainY, WIN_W, 20.0F, this.mainX, this.mainY, WIN_W, WIN_H, p);
+            this.decor.renderGarland(stack, this.mainX, this.mainY, WIN_W, 20.0F, this.mainX, this.mainY, WIN_W, WIN_H, p, editor.getGarlandMode());
          }
          this.renderPortraits(matrix, p, mx, my);
       });
@@ -283,9 +283,6 @@ public final class BentoDockClickGui implements QuickImports {
             .build()
       );
       UiPalette.drawIcon(matrix, UiIcons.NEVER_LOGO, tileX + 3.5F, tileY + 3.5F, 15.0F, 15.0F, p.accent);
-      if (ClickGuiEditor.isSantaHatEnabled()) {
-         ClickGuiDecorRenderer.renderSantaHat(matrix, tileX + 3.5F, tileY + 3.5F, 15.0F);
-      }
 
       FontRenderer brandFont = Fonts.getSize(12, Fonts.Type.INTER_BOLD);
       String brandName = UiIcons.BRAND; // "Never Visuals"
@@ -300,7 +297,7 @@ public final class BentoDockClickGui implements QuickImports {
       }
 
       FontRenderer verFont = Fonts.getSize(9, Fonts.Type.INTER_DEFAULT);
-      String ver = "1.1.34";
+      String ver = "1.1.35";
       verFont.drawLeftInRow(matrix, ver, sx + SIDEBAR_W - 10.0F - verFont.getStringWidth(ver), sy + 0.5F, BRAND_H, p.textMuted);
 
       rectangle.render(ShapeProperties.create(matrix, sx + 10.0F, sy + BRAND_H, SIDEBAR_W - 20.0F, 0.65F).color(p.divider).build());

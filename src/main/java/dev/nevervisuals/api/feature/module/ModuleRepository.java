@@ -176,6 +176,7 @@ public class ModuleRepository {
          new FakePlayer(),
          new Halo(),
          new Pet(),
+         new dev.nevervisuals.implement.features.modules.cosmetics.WeaponCharms(),
          new Wings(),
 
          // HUD

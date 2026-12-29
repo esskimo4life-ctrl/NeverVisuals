@@ -579,6 +579,11 @@ final class ParticleEffect {
             EffectAudio.playSpatial(this.origin, SoundEvents.GLASS_HIT, this.volume, 1.00F, 1.55F);
             EffectAudio.playSpatial(this.origin, SoundEvents.AMETHYST_BLOCK_HIT, this.volume, 0.95F, 1.45F);
          }
+         case COFFIN -> {
+            EffectAudio.playSpatial(this.origin, SoundEvents.NOTE_BLOCK_BASS.value(), this.volume, 1.00F, 0.78F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.NOTE_BLOCK_BELL.value(), this.volume, 0.95F, 1.15F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.NOTE_BLOCK_SNARE.value(), this.volume, 0.65F, 1.05F);
+         }
       }
    }
 

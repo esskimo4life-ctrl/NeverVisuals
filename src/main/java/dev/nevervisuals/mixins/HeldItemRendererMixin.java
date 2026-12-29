@@ -59,7 +59,8 @@ public abstract class HeldItemRendererMixin {
       SubmitNodeCollector orderedRenderCommandQueue,
       int light,
       Operation<Void> original,
-      @Local(ordinal = 0, argsOnly = true) InteractionHand hand
+      @Local(ordinal = 0, argsOnly = true) InteractionHand hand,
+      @Local(ordinal = 2, argsOnly = true) float swingProgress
    ) {
       HandScaleEvent scaleEvent = new HandScaleEvent(matrices, stack, hand);
       EventManager.callEvent(scaleEvent);
@@ -68,9 +69,15 @@ public abstract class HeldItemRendererMixin {
          float scale = scaleEvent.getScale();
          matrices.scale(scale, scale, scale);
          original.call(new Object[]{instance, entity, stack, mode, matrices, orderedRenderCommandQueue, light});
+         dev.nevervisuals.base.util.render.cosmetics.WeaponCharmRenderer.renderInHand(
+            entity, stack, mode, hand, swingProgress, matrices, orderedRenderCommandQueue, light
+         );
          matrices.popPose();
       } else {
          original.call(new Object[]{instance, entity, stack, mode, matrices, orderedRenderCommandQueue, light});
+         dev.nevervisuals.base.util.render.cosmetics.WeaponCharmRenderer.renderInHand(
+            entity, stack, mode, hand, swingProgress, matrices, orderedRenderCommandQueue, light
+         );
       }
    }
 

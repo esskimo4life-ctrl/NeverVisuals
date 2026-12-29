@@ -105,6 +105,7 @@ final class CustomKillVisual {
          case COSMIC_SINGULARITY -> 56;
          case DIVINE_WRATH -> 52;
          case SOUL_ASCENSION -> 24;
+         case COFFIN -> 40;
          default -> 0;
       };
       if (count == 0) {

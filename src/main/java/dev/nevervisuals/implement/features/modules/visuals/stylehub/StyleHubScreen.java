@@ -281,7 +281,7 @@ public final class StyleHubScreen extends Screen implements QuickImports {
          stack.popMatrix();
 
          if (editor != null && editor.isGarlandEnabled()) {
-            this.decor.renderGarland(stack, this.navX, this.navY, NAV_W, this.navH, this.mainX, this.mainY, WIN_W, WIN_H, p);
+            this.decor.renderGarland(stack, this.navX, this.navY, NAV_W, this.navH, this.mainX, this.mainY, WIN_W, WIN_H, p, editor.getGarlandMode());
          }
       });
 
@@ -343,9 +343,6 @@ public final class StyleHubScreen extends Screen implements QuickImports {
 
       p.drawControl(matrix, leftX, hy + 9.0F, 28.0F, 28.0F, 9.0F, true);
       UiPalette.drawIcon(matrix, UiIcons.NEVER_LOGO, leftX + 4.0F, hy + 13.0F, 20.0F, 20.0F, p.accent);
-      if (ClickGuiEditor.isSantaHatEnabled()) {
-         ClickGuiDecorRenderer.renderSantaHat(matrix, leftX + 4.0F, hy + 13.0F, 20.0F);
-      }
       FontRenderer brandFont = Fonts.getSize(17, Fonts.Type.INTER_BOLD);
       brandFont.drawLeftInRow(matrix, UiIcons.BRAND + " · StyleHub", leftX + 36.0F, hy, HEADER_H, p.textPrimary);
 
