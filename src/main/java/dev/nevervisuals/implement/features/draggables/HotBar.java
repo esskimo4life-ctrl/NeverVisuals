@@ -70,21 +70,21 @@ public class HotBar extends AbstractDraggable {
       this.setY(Math.round(mc.getWindow().getGuiScaledHeight() - 5 - this.getHeight() / 2.0F - this.getHeight() / 2.0F * scale));
       long t0 = HudProfiler.nano();
       float panelRound = HudStyleRenderer.getDefaultRound();
-      float slotRound = modern ? 5.0F : 6.0F;
       int selAcc = HudStyleRenderer.getAccentColor();
-      HudStyleRenderer.drawPanel(matrix, this.getX() - 0.5F, this.getY() - 0.5F, this.getWidth() + 1, 23.0F, panelRound);
-      if (modern) {
-         for (int i = 0; i < 9; i++) {
-            rectangle.render(ShapeProperties.create(matrix, getX() + 1 + i * 20, getY() + 1, 19, 20).round(4).color(ModernHudStyle.getSlotBgColor()).build());
-         }
-      }
+      HudStyleRenderer.drawPanel(matrix, this.getX() - 1.0F, this.getY() - 1.0F, this.getWidth() + 2.0F, 24.0F, panelRound);
       float selX = this.getX() + this.selectItemX + 1.0F;
+      // Clean borderless soft accent highlight + bottom indicator pill
       rectangle.render(
-         ShapeProperties.create(matrix, selX, this.getY() + 1, 20.0, 20.0)
-            .round(slotRound)
-            .thickness(1.6F * scale)
-            .outlineColor(selAcc)
-            .color(ColorUtil.multAlpha(selAcc, 0.28F))
+         ShapeProperties.create(matrix, selX, this.getY() + 1.0F, 20.0F, 20.0F)
+            .round(5.5F)
+            .softness(0.3F)
+            .color(ColorUtil.multAlpha(selAcc, 0.24F))
+            .build()
+      );
+      rectangle.render(
+         ShapeProperties.create(matrix, selX + 4.0F, this.getY() + 19.2F, 12.0F, 1.8F)
+            .round(0.9F)
+            .color(selAcc)
             .build()
       );
       HudProfiler.recordComponent("HB:BG", t0);
@@ -99,10 +99,8 @@ public class HotBar extends AbstractDraggable {
                float prog = dev.nevervisuals.implement.features.modules.hud.MaceIndicator.computeChargeProgress(dmg);
                int mcCol = dev.nevervisuals.implement.features.modules.hud.MaceIndicator.computeColor(prog);
                rectangle.render(
-                  ShapeProperties.create(matrix, this.getX() + i * 20 + 1.0F, this.getY() + 1.0F, 19.0, 20.0)
+                  ShapeProperties.create(matrix, this.getX() + i * 20 + 1.0F, this.getY() + 1.0F, 19.0F, 20.0F)
                      .round(5.0F)
-                     .thickness(1.2F * scale)
-                     .outlineColor(mcCol)
                      .color(ColorUtil.multAlpha(mcCol, 0.28F + 0.22F * prog))
                      .build()
                );
@@ -116,7 +114,7 @@ public class HotBar extends AbstractDraggable {
       }
 
       long ti = HudProfiler.nano();
-      float offHandX = !offHand.isEmpty() ? this.getX() + (Objects.requireNonNull(mc.player).getMainArm().equals(HumanoidArm.RIGHT) ? -28 : 198) : Float.NaN;
+      float offHandX = !offHand.isEmpty() ? this.getX() + (Objects.requireNonNull(mc.player).getMainArm().equals(HumanoidArm.RIGHT) ? -26 : 186) : Float.NaN;
       float hotbarY = this.getY() + 2;
       float hotbarX = this.getX();
       Matrix3x2f matrixSnapshot = new Matrix3x2f(context.pose());
@@ -142,7 +140,7 @@ public class HotBar extends AbstractDraggable {
                   }
 
                   if (!offHand.isEmpty()) {
-                     HudStyleRenderer.drawPanel(context.pose(), offHandX - 2.5F, hotbarY - 2.5F, 23.0F, 23.0F, 8.0F);
+                     HudStyleRenderer.drawPanel(context.pose(), offHandX - 2.0F, hotbarY - 2.0F, 22.0F, 22.0F, 6.5F);
                      context.pose().pushMatrix();
                      context.pose().translate(offHandX + 1.0F, hotbarY + 1.0F);
                      context.renderItem(offHand, 0, 0);
@@ -161,8 +159,7 @@ public class HotBar extends AbstractDraggable {
       HudProfiler.recordComponent("HB:Items", ti);
       long te = HudProfiler.nano();
       if (!this.cachedIsSpectator && !this.cachedIsCreative) {
-         if (ModernHudStyle.active()) ModernHudStyle.drawStatusStrip(matrix, getX(), getY() - 16, getWidth());
-         else this.drawExperienceBar(matrix);
+         this.drawExperienceBar(matrix);
       }
 
       this.drawOverlayInfo(matrix);

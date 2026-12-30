@@ -84,9 +84,7 @@ public class Inventory extends AbstractDraggable {
             rectangle.render(
                ShapeProperties.create(matrix, sx, sy, SLOT, SLOT)
                   .round(3.5F)
-                  .thickness(0.55F)
-                  .outlineColor(occupied ? UiPalette.lerp(ModernHudStyle.getSlotBorderColor(), HudStyleRenderer.getAccentColor(), 0.22F) : ModernHudStyle.getSlotBorderColor())
-                  .color(occupied ? UiPalette.lerp(ModernHudStyle.getSlotColor(), 0xFFFFFFFF, 0.05F) : ModernHudStyle.getSlotColor())
+                  .color(occupied ? 0x28FFFFFF : 0x18FFFFFF)
                   .build()
             );
          }

@@ -562,6 +562,34 @@ public final class Geo {
       }
    }
 
+   private static int shadeColor(int argb, float factor) {
+      int a = (argb >>> 24) & 0xFF;
+      int r = Math.min(255, Math.round(((argb >> 16) & 0xFF) * factor));
+      int g = Math.min(255, Math.round(((argb >> 8) & 0xFF) * factor));
+      int b = Math.min(255, Math.round((argb & 0xFF) * factor));
+      return (a << 24) | (r << 16) | (g << 8) | b;
+   }
+
+   public void box(float x1, float y1, float z1, float x2, float y2, float z2, Geo.Region r, int color, boolean bright) {
+      int cTop = bright ? color : shadeColor(color, 1.00F);
+      int cBot = bright ? color : shadeColor(color, 0.66F);
+      int cFB  = bright ? color : shadeColor(color, 0.90F);
+      int cLR  = bright ? color : shadeColor(color, 0.80F);
+      float u0 = r.u(0.0F), v0 = r.v(0.0F), u1 = r.u(1.0F), v1 = r.v(1.0F);
+      // +Y
+      this.quad(x1, y2, z1, u0, v0, 0, 1, 0, x1, y2, z2, u0, v1, 0, 1, 0, x2, y2, z2, u1, v1, 0, 1, 0, x2, y2, z1, u1, v0, 0, 1, 0, cTop, bright);
+      // -Y
+      this.quad(x1, y1, z2, u0, v0, 0, -1, 0, x1, y1, z1, u0, v1, 0, -1, 0, x2, y1, z1, u1, v1, 0, -1, 0, x2, y1, z2, u1, v0, 0, -1, 0, cBot, bright);
+      // +Z
+      this.quad(x1, y1, z2, u0, v1, 0, 0, 1, x2, y1, z2, u1, v1, 0, 0, 1, x2, y2, z2, u1, v0, 0, 0, 1, x1, y2, z2, u0, v0, 0, 0, 1, cFB, bright);
+      // -Z
+      this.quad(x2, y1, z1, u0, v1, 0, 0, -1, x1, y1, z1, u1, v1, 0, 0, -1, x1, y2, z1, u1, v0, 0, 0, -1, x2, y2, z1, u0, v0, 0, 0, -1, cFB, bright);
+      // +X
+      this.quad(x2, y1, z2, u0, v1, 1, 0, 0, x2, y1, z1, u1, v1, 1, 0, 0, x2, y2, z1, u1, v0, 1, 0, 0, x2, y2, z2, u0, v0, 1, 0, 0, cLR, bright);
+      // -X
+      this.quad(x1, y1, z1, u0, v1, -1, 0, 0, x1, y1, z2, u1, v1, -1, 0, 0, x1, y2, z2, u1, v0, -1, 0, 0, x1, y2, z1, u0, v0, -1, 0, 0, cLR, bright);
+   }
+
    record Region(float u0, float v0, float u1, float v1) {
       static Geo.Region tile(int col, int row, int cols, int rows) {
          return new Geo.Region((float)col / cols, (float)row / rows, (float)(col + 1) / cols, (float)(row + 1) / rows);

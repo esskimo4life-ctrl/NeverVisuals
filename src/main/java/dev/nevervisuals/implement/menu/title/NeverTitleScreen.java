@@ -46,9 +46,9 @@ public class NeverTitleScreen extends Screen implements QuickImports {
    private static final Identifier ICON_DISCORD = mmTex("icon_discord");
    private static final Identifier ICON_GALLERY = mmTex("icon_gallery");
 
-   private static final String[] BTN_LABELS = {"Singleplayer", "Multiplayer", "Alt Manager", "Options", "Quit Game"};
+   private static final String[] BTN_LABELS = {"Singleplayer", "Multiplayer", "Студия", "Alt Manager", "Options", "Quit Game"};
    private static final Identifier[] BTN_ICONS = {
-      ICON_SINGLEPLAYER, ICON_MULTIPLAYER, ICON_ALTMANAGER, ICON_OPTIONS, ICON_QUIT
+      ICON_SINGLEPLAYER, ICON_MULTIPLAYER, dev.nevervisuals.implement.menu.styled.UiIcons.OUTLINE_SPARKS, ICON_ALTMANAGER, ICON_OPTIONS, ICON_QUIT
    };
    private static final MenuElementId[] ALL_ELEMENTS = MenuElementId.values();
 
@@ -75,9 +75,9 @@ public class NeverTitleScreen extends Screen implements QuickImports {
    private float sh = 360.0F;
    private float uiScale = 1.0F;
 
-   private final float[] btnHover = new float[5];
-   private final float[] btnPress = new float[5];
-   private final float[] btnShimmer = new float[5];
+   private final float[] btnHover = new float[6];
+   private final float[] btnPress = new float[6];
+   private final float[] btnShimmer = new float[6];
    private final float[] socialHover = new float[2];
    private float pillHover = 0.0F;
    private float editPillHover = 0.0F;
@@ -85,11 +85,6 @@ public class NeverTitleScreen extends Screen implements QuickImports {
    // Bottom dual pills
    private float themePillX, themePillY, themePillW, themePillH;
    private float editPillX, editPillY, editPillW, editPillH;
-
-   // Top-right New / Old main menu mode toggle
-   private final NewMainMenuRenderer newMenu = new NewMainMenuRenderer();
-   private boolean newMode = MainMenuStore.isNewMode();
-   private float modePillX, modePillY, modePillW, modePillH;
 
    // Gallery state
    private boolean galleryOpen = false;
@@ -200,7 +195,6 @@ public class NeverTitleScreen extends Screen implements QuickImports {
    @Override
    protected void init() {
       super.init();
-      this.newMode = MainMenuStore.isNewMode();
    }
 
    @Override
@@ -355,13 +349,6 @@ public class NeverTitleScreen extends Screen implements QuickImports {
       this.sh = Math.max(1.0F, window.getGuiScaledHeight());
       this.uiScale = Mth.clamp(this.sh / 360.0F, 0.78F, 1.38F);
 
-      if (this.newMode) {
-         this.newMenu.render(context, this, this.sw, this.sh, dt, mouseX, mouseY);
-         this.renderModeTogglePill(context.pose(), mouseX, mouseY);
-         super.render(context, mouseX, mouseY, delta);
-         return;
-      }
-
       // Smooth damped mouse parallax (dampened slightly while editing for precision)
       float parStrength = this.editorOpen ? 0.0F : 1.0F;
       float targetParX = Mth.clamp((mouseX / this.sw) * 2.0F - 1.0F, -1.0F, 1.0F) * parStrength;
@@ -434,43 +421,7 @@ public class NeverTitleScreen extends Screen implements QuickImports {
          this.renderAltModal(matrix, this.sw, this.sh, mouseX, mouseY);
       }
 
-      if (!this.editorOpen && !this.galleryOpen && !this.altModalOpen) {
-         this.renderModeTogglePill(matrix, mouseX, mouseY);
-      }
-
       super.render(context, mouseX, mouseY, delta);
-   }
-
-   private void renderModeTogglePill(Object matrix, int mouseX, int mouseY) {
-      this.modePillW = 68.0F;
-      this.modePillH = 20.0F;
-      this.modePillX = this.sw - this.modePillW - 12.0F;
-      this.modePillY = 10.0F;
-      var pal = dev.nevervisuals.implement.menu.styled.UiPalette.current();
-      rectangle.render(
-         ShapeProperties.create(matrix, this.modePillX, this.modePillY, this.modePillW, this.modePillH)
-            .round(7.0F)
-            .thickness(0.75F)
-            .outlineColor(0xFF242632)
-            .color(0xEE0E0F14)
-            .build()
-      );
-      float halfW = (this.modePillW - 4.0F) * 0.5F;
-      float iy = this.modePillY + 2.0F;
-      float ih = this.modePillH - 4.0F;
-      FontRenderer f = Fonts.getSize(9, Fonts.Type.INTER_BOLD);
-      // Left: New
-      float nx = this.modePillX + 2.0F;
-      if (this.newMode) {
-         rectangle.render(ShapeProperties.create(matrix, nx, iy, halfW, ih).round(5.0F).color(pal.accent).build());
-      }
-      f.drawCenteredInRow(matrix, "New", nx, iy, halfW, ih, this.newMode ? dev.nevervisuals.implement.menu.styled.UiPalette.contrastText(pal.accent) : 0xFF8C8F9B);
-      // Right: Old
-      float ox = nx + halfW;
-      if (!this.newMode) {
-         rectangle.render(ShapeProperties.create(matrix, ox, iy, halfW, ih).round(5.0F).color(pal.accent).build());
-      }
-      f.drawCenteredInRow(matrix, "Old", ox, iy, halfW, ih, !this.newMode ? dev.nevervisuals.implement.menu.styled.UiPalette.contrastText(pal.accent) : 0xFF8C8F9B);
    }
 
    private void drawCoverBackground(Object matrix, Identifier tex, float sw, float sh, float alpha, float zoom) {
@@ -570,8 +521,8 @@ public class NeverTitleScreen extends Screen implements QuickImports {
          }
       }
 
-      // 2. Five main buttons
-      for (int i = 0; i < 5; i++) {
+      // 2. Six main buttons
+      for (int i = 0; i < 6; i++) {
          MenuElementId id = ALL_ELEMENTS[1 + i];
          ElementTransform tr = this.activeTransforms.get(id);
          if (!tr.visible && !this.editorOpen) {
@@ -616,7 +567,7 @@ public class NeverTitleScreen extends Screen implements QuickImports {
             float by = cy - bh * 0.5F;
             float rad = Math.min(bh * 0.5F, 5.5F * this.uiScale * tr.radiusMul);
 
-            boolean isQuit = idx == 4;
+            boolean isQuit = idx == 5;
             int targetBg = isQuit ? ColorUtil.overCol(t.btnHoverBg, 0xCC5A1E24, 0.45F) : t.btnHoverBg;
             int targetBorder = isQuit ? 0xAAF87171 : t.btnHoverBorder;
             int bg = ColorUtil.overCol(t.btnBg, targetBg, h);
@@ -1947,24 +1898,6 @@ public class NeverTitleScreen extends Screen implements QuickImports {
       double my = click.y();
       int button = click.button();
 
-      // Top-right New | Old mode switcher
-      boolean modeVisible = this.newMode || (!this.editorOpen && !this.galleryOpen && !this.altModalOpen);
-      if (button == 0 && modeVisible
-         && mx >= this.modePillX && mx <= this.modePillX + this.modePillW
-         && my >= this.modePillY && my <= this.modePillY + this.modePillH) {
-         boolean pickNew = mx < this.modePillX + this.modePillW * 0.5F;
-         if (this.newMode != pickNew) {
-            this.newMode = pickNew;
-            MainMenuStore.setNewMode(pickNew);
-            SoundManager.playSound(SoundManager.CLICK);
-         }
-         return true;
-      }
-
-      if (this.newMode) {
-         return this.newMenu.mouseClicked(click, this) ? true : super.mouseClicked(click, doubleClick);
-      }
-
       if (this.altModalOpen) {
          if (button != 0) return true;
          if (mx >= this.altModalX + this.altModalW - 26 && mx <= this.altModalX + this.altModalW - 6 && my >= this.altModalY + 6 && my <= this.altModalY + 26) {
@@ -2074,17 +2007,18 @@ public class NeverTitleScreen extends Screen implements QuickImports {
          return true;
       }
 
-      // 5 Main Buttons (rotated hit test)
-      for (int i = 0; i < 5; i++) {
+      // 6 Main Buttons (rotated hit test)
+      for (int i = 0; i < 6; i++) {
          MenuElementId id = ALL_ELEMENTS[1 + i];
          if (this.hitTestElement(id, (float)mx, (float)my, false)) {
             this.btnPress[i] = 1.0F;
             switch (i) {
                case 0 -> mc.setScreen(new SelectWorldScreen(this));
                case 1 -> mc.setScreen(new JoinMultiplayerScreen(this));
-               case 2 -> this.openAltManager();
-               case 3 -> mc.setScreen(new OptionsScreen(this, mc.options));
-               case 4 -> mc.stop();
+               case 2 -> mc.setScreen(new dev.nevervisuals.implement.menu.studio.NeverStudioScreen(this));
+               case 3 -> this.openAltManager();
+               case 4 -> mc.setScreen(new OptionsScreen(this, mc.options));
+               case 5 -> mc.stop();
             }
             return true;
          }
@@ -2095,9 +2029,6 @@ public class NeverTitleScreen extends Screen implements QuickImports {
 
    @Override
    public boolean mouseDragged(MouseButtonEvent click, double deltaX, double deltaY) {
-      if (this.newMode) {
-         return this.newMenu.mouseDragged(click, deltaX, deltaY) ? true : super.mouseDragged(click, deltaX, deltaY);
-      }
       if (this.editorOpen && this.dragMode != DragMode.NONE) {
          this.handleEditorDrag(click.x(), click.y());
          return true;
@@ -2121,9 +2052,6 @@ public class NeverTitleScreen extends Screen implements QuickImports {
 
    @Override
    public boolean mouseReleased(MouseButtonEvent click) {
-      if (this.newMode) {
-         return this.newMenu.mouseReleased(click) ? true : super.mouseReleased(click);
-      }
       if (this.editorOpen && this.dragMode != DragMode.NONE) {
          this.dragMode = DragMode.NONE;
          this.activeSlider = -1;
@@ -2217,9 +2145,6 @@ public class NeverTitleScreen extends Screen implements QuickImports {
 
    @Override
    public boolean keyPressed(KeyEvent input) {
-      if (this.newMode) {
-         return this.newMenu.keyPressed(input) ? true : super.keyPressed(input);
-      }
       int key = input.input();
       if (this.altModalOpen) {
          if (key == GLFW.GLFW_KEY_ESCAPE) {
@@ -2328,9 +2253,6 @@ public class NeverTitleScreen extends Screen implements QuickImports {
 
    @Override
    public boolean charTyped(CharacterEvent input) {
-      if (this.newMode) {
-         return this.newMenu.charTyped(input) ? true : super.charTyped(input);
-      }
       if (this.altModalOpen && this.altInputFocused && input.isAllowedChatCharacter()) {
          String s = input.codepointAsString();
          if (!s.isEmpty() && this.altInput.length() < 16) {

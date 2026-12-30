@@ -11,9 +11,7 @@ import dev.nevervisuals.base.util.color.ColorUtil;
 import dev.nevervisuals.base.util.entity.PlayerIntersectionUtil;
 import dev.nevervisuals.base.util.other.Instance;
 import dev.nevervisuals.base.util.render.HudStyleRenderer;
-import dev.nevervisuals.base.util.render.ModernHudStyle;
 import dev.nevervisuals.implement.menu.styled.UiIcons;
-import dev.nevervisuals.implement.menu.styled.UiPalette;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
@@ -21,15 +19,13 @@ import java.util.Deque;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import org.joml.Matrix3x2fStack;
 
 /**
- * iPhone-style Dynamic Island notch anchored at top-center.
- * Smoothly expands to show all NotificationService notifications (replacing standalone Notifications HUD).
+ * 1:1 borderless top-center Dynamic Island capsule with side time & status icon.
  */
 public class DynamicIsland extends AbstractDraggable implements NotificationService {
    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
@@ -39,9 +35,7 @@ public class DynamicIsland extends AbstractDraggable implements NotificationServ
    }
 
    private final Deque<NotchNotification> queue = new ArrayDeque<>();
-   private float animW = 132.0F;
-   private float animH = 18.0F;
-   private float animExpand = 0.0F;
+   private float animCapW = 86.0F;
    private long lastNanos = 0L;
 
    public static DynamicIsland getInstance() {
@@ -49,7 +43,7 @@ public class DynamicIsland extends AbstractDraggable implements NotificationServ
    }
 
    public DynamicIsland() {
-      super("DynamicIsland", 0, 4, 132, 18, true);
+      super("DynamicIsland", 0, 6, 134, 19, true);
       NotificationService.Registry.set(this);
    }
 
@@ -99,13 +93,12 @@ public class DynamicIsland extends AbstractDraggable implements NotificationServ
       String low = clean.toLowerCase(Locale.ROOT);
       boolean isEnable = low.contains("включ") || low.contains("enabled") || low.endsWith(" on");
       boolean isDisable = low.contains("выключ") || low.contains("disabled") || low.endsWith(" off");
-      int color = overrideColor != 0 ? overrideColor : (isDisable ? 0xFFFF5C6C : 0);
+      int color = overrideColor != 0 ? overrideColor : (isDisable ? 0xFFF43F5E : (isEnable ? 0xFF34D399 : 0));
 
       synchronized (this.queue) {
          if (preview) {
             this.queue.removeIf(NotchNotification::isPreview);
          } else {
-            // Avoid spamming duplicate latest notification
             NotchNotification head = this.queue.peekFirst();
             if (head != null && head.text.equals(clean)) {
                this.queue.pollFirst();
@@ -121,7 +114,7 @@ public class DynamicIsland extends AbstractDraggable implements NotificationServ
    @Override
    public void setScreen(SetScreenEvent e) {
       if (e.getScreen() instanceof ChatScreen) {
-         this.enqueue("Уведомление · Dynamic Island", 60_000L, 0, true);
+         this.enqueue("Dynamic Island", 60_000L, 0, true);
       }
    }
 
@@ -152,168 +145,106 @@ public class DynamicIsland extends AbstractDraggable implements NotificationServ
       long now = System.currentTimeMillis();
 
       NotchNotification active;
-      int queuedCount;
       synchronized (this.queue) {
          active = mod.showNotifications.isValue() ? this.queue.peekFirst() : null;
-         queuedCount = this.queue.size();
       }
       boolean expanded = active != null;
 
-      FontRenderer titleFont = Fonts.getSize(11, Fonts.Type.SF_BOLD);
-      FontRenderer subFont = Fonts.getSize(10, Fonts.Type.INTER_DEFAULT);
+      FontRenderer font = Fonts.getSize(11, Fonts.Type.SF_BOLD);
+      FontRenderer sideFont = Fonts.getSize(10, Fonts.Type.SF_BOLD);
       int accent = HudStyleRenderer.getAccentColor();
 
-      String idleText = null;
-      float targetW;
-      float targetH;
+      float targetCapW;
       if (expanded) {
-         float badgeExtra = queuedCount > 1 ? subFont.getStringWidth("+" + (queuedCount - 1)) + 12.0F : 0.0F;
-         float textW = Math.min(200.0F, titleFont.getStringWidth(active.text));
-         targetW = Math.max(152.0F, 30.0F + textW + badgeExtra + 22.0F);
-         targetH = 29.0F;
+         float textW = Math.min(188.0F, font.getStringWidth(active.text));
+         targetCapW = Math.max(92.0F, 22.0F + textW + 12.0F);
       } else {
-         StringBuilder sb = new StringBuilder();
-         if (mod.showFps.isValue()) {
-            sb.append(Math.max(0, mc.getFps())).append(" FPS");
-         }
-         if (mod.showPing.isValue()) {
-            if (!sb.isEmpty()) sb.append(" · ");
-            sb.append(resolvePing()).append(" ms");
-         }
-         if (mod.showTime.isValue()) {
-            if (!sb.isEmpty()) sb.append(" · ");
-            sb.append(LocalTime.now().format(TIME_FMT));
-         }
-         idleText = sb.isEmpty() ? UiIcons.BRAND : sb.toString();
-         targetW = Math.max(108.0F, 22.0F + titleFont.getStringWidth(idleText) + 22.0F);
-         targetH = 18.0F;
+         targetCapW = Math.max(82.0F, 21.0F + font.getStringWidth(UiIcons.BRAND) + 10.0F);
       }
 
       float speed = 1.0F - (float)Math.exp(-dt * 14.0F);
-      this.animW += (targetW - this.animW) * speed;
-      this.animH += (targetH - this.animH) * speed;
-      this.animExpand += ((expanded ? 1.0F : 0.0F) - this.animExpand) * speed;
+      this.animCapW += (targetCapW - this.animCapW) * speed;
 
-      this.setWidth(Math.round(this.animW));
-      this.setHeight(Math.round(this.animH));
+      boolean showTime = mod.showTime.isValue();
+      String timeStr = showTime ? LocalTime.now().format(TIME_FMT) : "";
+      float leftSideW = showTime ? sideFont.getStringWidth(timeStr) + 8.0F : 0.0F;
+      float rightSideW = 16.0F;
+      float capH = 18.5F;
+      float totalW = leftSideW + this.animCapW + rightSideW;
+
+      this.setWidth(Math.round(totalW));
+      this.setHeight(Math.round(capH));
       if (!this.isDragging()) {
-         this.setX(Math.round((mc.getWindow().getGuiScaledWidth() - this.animW) * 0.5F));
+         this.setX(Math.round((mc.getWindow().getGuiScaledWidth() - totalW) * 0.5F));
       }
 
       Matrix3x2fStack matrix = context.pose();
       float x = this.getX();
       float y = this.getY();
-      float w = this.animW;
-      float h = this.animH;
-      float round = Mth.lerp(this.animExpand, h * 0.5F, 12.0F);
-      int notchCol = active != null && active.color != 0 ? active.color : accent;
+      float capX = x + leftSideW;
+      float capW = this.animCapW;
+      float cy = y + capH * 0.5F;
 
-      // Pitch-black iPhone Dynamic Island notch shell with subtle theme rim
+      // Left outside time label
+      if (showTime) {
+         sideFont.drawLeftInRow(matrix, timeStr, x + 1.0F, y, capH, 0xE6FFFFFF);
+      }
+
+      // Center borderless dark capsule (NO outline!)
       rectangle.render(
-         ShapeProperties.create(matrix, x, y, w, h)
-            .round(round)
-            .thickness(0.85F)
-            .outlineColor(UiPalette.withAlpha(notchCol, expanded ? 0.42F : 0.24F))
-            .softness(0.3F)
-            .color(0xFA07070B)
+         ShapeProperties.create(matrix, capX, y, capW, capH)
+            .round(capH * 0.5F)
+            .softness(0.35F)
+            .color(0xD8121216)
             .build()
       );
-      // Top glass micro-sheen
-      if (w > 34.0F) {
-         rectangle.render(
-            ShapeProperties.create(matrix, x + 12.0F, y + 0.7F, w - 24.0F, 0.7F)
-               .round(0.35F)
-               .color(0x1CFFFFFF)
-               .build()
-         );
-      }
 
       if (expanded && active != null) {
-         float frac = active.isPreview ? 1.0F : Mth.clamp((float)(active.removeMs - now) / Math.max(1L, active.durationMs), 0.0F, 1.0F);
-         float cy = y + (h - 2.0F) * 0.5F;
-         float ix = x + 9.0F;
-
+         int dotCol = active.color != 0 ? active.color : accent;
+         float ix = capX + 7.5F;
          if (active.isEnable || active.isDisable) {
-            int track = active.isEnable ? accent : 0xFF282634;
-            int knob = active.isEnable ? UiPalette.contrastText(accent) : 0xFF7B778B;
-            rectangle.render(ShapeProperties.create(matrix, ix, cy - 3.6F, 13.0F, 7.2F).round(3.6F).color(track).build());
-            float kx = ix + (active.isEnable ? 6.6F : 1.0F);
-            rectangle.render(ShapeProperties.create(matrix, kx, cy - 2.6F, 5.2F, 5.2F).round(2.6F).color(knob).build());
-         } else {
+            // Soft circular status dot
             rectangle.render(
-               ShapeProperties.create(matrix, ix - 0.5F, cy - 6.0F, 12.5F, 12.5F)
+               ShapeProperties.create(matrix, ix - 0.5F, cy - 4.0F, 8.0F, 8.0F)
                   .round(4.0F)
-                  .color(ColorUtil.multAlpha(notchCol, 0.22F))
+                  .color(ColorUtil.multAlpha(dotCol, 0.25F))
                   .build()
             );
-            HudStyleRenderer.drawIcon(matrix, active.isPreview ? UiIcons.ICON_INFO : UiIcons.NEVER_LOGO, ix + 1.8F, cy - 3.7F, 8.0F, 8.0F, notchCol);
-         }
-
-         float badgeW = 0.0F;
-         if (queuedCount > 1) {
-            String qTxt = "+" + (queuedCount - 1);
-            badgeW = subFont.getStringWidth(qTxt) + 7.0F;
-            float bx = x + w - 21.0F - badgeW;
-            float by = cy - 5.2F;
             rectangle.render(
-               ShapeProperties.create(matrix, bx, by, badgeW, 10.5F)
-                  .round(4.0F)
-                  .color(ColorUtil.multAlpha(accent, 0.22F))
+               ShapeProperties.create(matrix, ix + 1.0F, cy - 2.5F, 5.0F, 5.0F)
+                  .round(2.5F)
+                  .color(dotCol)
                   .build()
             );
-            subFont.drawCenteredInRow(matrix, qTxt, bx, by, badgeW, 10.5F, accent);
-         }
-
-         float tx = ix + 17.5F;
-         float maxTextW = Math.max(24.0F, (x + w - 22.0F - (badgeW > 0.0F ? badgeW + 5.0F : 0.0F)) - tx);
-         if (titleFont.getStringWidth(active.text) > maxTextW) {
-            titleFont.drawStringWithFadeout(matrix, active.text, tx, y + (h - 2.0F - 8.5F) * 0.5F, maxTextW, maxTextW * 0.72F, 0xFFF5F4FA);
          } else {
-            titleFont.drawLeftInRow(matrix, active.text, tx, y, h - 2.0F, 0xFFF5F4FA);
+            HudStyleRenderer.drawIcon(matrix, active.isPreview ? UiIcons.NEVER_LOGO : UiIcons.HUD_CHECK, ix - 0.5F, cy - 4.25F, 8.5F, 8.5F, dotCol);
          }
 
-         // Right shrinking circular ring timer
-         ModernHudStyle.drawRing(matrix, x + w - 12.0F, cy, 4.0F, frac, notchCol);
+         float tx = ix + 11.5F;
+         float maxTextW = Math.max(24.0F, capX + capW - 9.0F - tx);
+         if (font.getStringWidth(active.text) > maxTextW) {
+            font.drawStringWithFadeout(matrix, active.text, tx, y + (capH - 8.5F) * 0.5F, maxTextW, maxTextW * 0.72F, 0xFFF5F5F8);
+         } else {
+            font.drawLeftInRow(matrix, active.text, tx, y, capH, 0xFFF5F5F8);
+         }
 
-         // Subtle bottom draining progress bar inside notch
-         float pbW = Math.max(12.0F, w - 24.0F);
-         float pbX = x + 12.0F;
-         float pbY = y + h - 2.8F;
-         rectangle.render(ShapeProperties.create(matrix, pbX, pbY, pbW, 1.4F).round(0.7F).color(0x22FFFFFF).build());
-         rectangle.render(ShapeProperties.create(matrix, pbX, pbY, Math.max(2.0F, pbW * frac), 1.4F).round(0.7F).color(notchCol).build());
+         // Subtle borderless draining progress strip near bottom inside capsule
+         float frac = active.isPreview ? 1.0F : Mth.clamp((float)(active.removeMs - now) / Math.max(1L, active.durationMs), 0.0F, 1.0F);
+         float pbW = Math.max(10.0F, capW - 18.0F);
+         float pbX = capX + 9.0F;
+         float pbY = y + capH - 2.2F;
+         rectangle.render(ShapeProperties.create(matrix, pbX, pbY, pbW, 1.2F).round(0.6F).color(0x20FFFFFF).build());
+         rectangle.render(ShapeProperties.create(matrix, pbX, pbY, Math.max(1.5F, pbW * frac), 1.2F).round(0.6F).color(dotCol).build());
       } else {
-         float cy = y + h * 0.5F;
-         // Left accent logo inside notch
-         HudStyleRenderer.drawIcon(matrix, UiIcons.NEVER_LOGO, x + 7.5F, cy - 4.5F, 9.0F, 9.0F, accent);
-
-         // Centered compact status text
-         titleFont.drawCenteredInRow(matrix, idleText, x + 18.0F, y, Math.max(16.0F, w - 36.0F), h, 0xFFEDEBF4);
-
-         // Right iPhone camera lens dot with subtle blue-violet reflection
-         float camR = 3.2F;
-         float camX = x + w - 10.5F;
-         rectangle.render(
-            ShapeProperties.create(matrix, camX - camR, cy - camR, camR * 2.0F, camR * 2.0F)
-               .round(camR)
-               .thickness(0.55F)
-               .outlineColor(0xFF1F2233)
-               .color(0xFF0E101A)
-               .build()
-         );
-         rectangle.render(
-            ShapeProperties.create(matrix, camX - 1.1F, cy - 1.3F, 1.7F, 1.7F)
-               .round(0.85F)
-               .color(0x705882FF)
-               .build()
-         );
+         float iconSz = 9.5F;
+         float textW = font.getStringWidth(UiIcons.BRAND);
+         float contentW = iconSz + 4.5F + textW;
+         float cx = capX + (capW - contentW) * 0.5F;
+         HudStyleRenderer.drawIcon(matrix, UiIcons.NEVER_LOGO, cx, cy - iconSz * 0.5F, iconSz, iconSz, accent);
+         font.drawLeftInRow(matrix, UiIcons.BRAND, cx + iconSz + 4.5F, y, capH, 0xFFF5F5F8);
       }
-   }
 
-   private int resolvePing() {
-      if (mc.getConnection() != null && mc.player != null) {
-         PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
-         return info != null ? Math.max(0, info.getLatency()) : 0;
-      }
-      return 0;
+      // Right outside subtle status icon
+      HudStyleRenderer.drawIcon(matrix, UiIcons.HUD_PING, capX + capW + 6.0F, cy - 4.5F, 9.0F, 9.0F, 0xD8FFFFFF);
    }
 }

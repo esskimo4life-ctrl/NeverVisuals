@@ -25,7 +25,7 @@ public class Watermark extends Module {
       .selected("Icon", "Client Name");
    private final MultiSelectSetting systemInfo = new MultiSelectSetting("setting.watermark.systeminfo.name", "setting.watermark.systeminfo.desc")
       .value("FPS", "Server IP", "Ping", "Memory", "CPU", "Speed", "Time", "Coords")
-      .selected("FPS", "Ping");
+      .selected("FPS", "Ping", "Speed", "Time", "Coords");
    public final MultiSelectSetting watermarkComponents = new Watermark.CombinedMultiSelectSetting();
    public final ValueSetting draggableScale = new ValueSetting("setting.watermark.draggablescale.name", "setting.watermark.draggablescale.desc")
       .setValue(0.85F)
@@ -33,7 +33,7 @@ public class Watermark extends Module {
 
    public void useDefaultHud() {
       clientInfo.setSelected(new ArrayList<>(List.of("Icon", "Client Name")));
-      systemInfo.setSelected(new ArrayList<>(List.of("FPS", "Ping")));
+      systemInfo.setSelected(new ArrayList<>(List.of("FPS", "Ping", "Speed", "Time", "Coords")));
       showBackground.setValue(true);
    }
 

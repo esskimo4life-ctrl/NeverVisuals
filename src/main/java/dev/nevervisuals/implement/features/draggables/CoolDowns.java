@@ -148,10 +148,10 @@ public class CoolDowns extends AbstractDraggable {
             () -> Render2DUtil.defaultDrawStack(context, pearl, x + 7.0F, ry + 3.0F, false, false, 0.62F),
             HudRenderPipeline.VanillaLayer.AFTER_RECT
          );
-         rowFont.drawLeftInRow(matrix, "Item Name", x + 22.0F, ry, rowH, HudStyleRenderer.getTextColor());
-         String dur = "0.0s";
+         rowFont.drawLeftInRow(matrix, "Ender Pearl", x + 22.0F, ry, rowH, HudStyleRenderer.getTextColor());
+         String dur = "5.9s";
          float dw = timeFont.getStringWidth(dur);
-         timeFont.drawLeftInRow(matrix, dur, x + w - 9.0F - dw, ry, rowH, 0xFFEEF0F5);
+         timeFont.drawLeftInRow(matrix, dur, x + w - 9.0F - dw, ry, rowH, HudStyleRenderer.getSubTextColor());
          return;
       }
 
@@ -170,9 +170,10 @@ public class CoolDowns extends AbstractDraggable {
                );
                rowFont.drawLeftInRow(matrix, name, x + 22.0F, ry, rowH, HudStyleRenderer.getTextColor());
 
+               int muted = HudStyleRenderer.getSubTextColor();
                int timeCol = remMs <= 5000L
-                  ? ColorUtil.overCol(0xFFEEF0F5, HudStyleRenderer.getAccentColor(), MathUtil.blinking(1000.0, 8.0F))
-                  : 0xFFEEF0F5;
+                  ? ColorUtil.overCol(muted, HudStyleRenderer.getAccentColor(), MathUtil.blinking(1000.0, 8.0F))
+                  : muted;
                float dw = timeFont.getStringWidth(dur);
                timeFont.drawLeftInRow(matrix, dur, x + panelW - 9.0F - dw, ry, rowH, timeCol);
             });
@@ -182,6 +183,10 @@ public class CoolDowns extends AbstractDraggable {
    }
 
    private static String formatSeconds(long remMs) {
+      long totalSec = Math.max(0L, (remMs + 999L) / 1000L);
+      if (totalSec >= 60L) {
+         return String.format(Locale.US, "%02d:%02d", totalSec / 60L, totalSec % 60L);
+      }
       float sec = Math.max(0.0F, remMs / 1000.0F);
       return String.format(Locale.US, "%.1fs", sec);
    }

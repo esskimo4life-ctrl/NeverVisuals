@@ -87,21 +87,32 @@ public class Halo extends Module {
       if (mc.player == null || !mc.options.getCameraType().isFirstPerson()) {
          return;
       }
-      float r = this.nimbRadius.getValue();
+      float r = this.nimbRadius.getValue() * 0.88F;
+      float h = 0.055F;
       float bob = (float)Math.sin(System.currentTimeMillis() / 400.0) * 0.04F;
       Vec3 center = mc.player.getEyePosition(event.getPartialTicks()).add(0.0, 0.35 + this.height.getValue() + bob, 0.0);
       int c1 = this.getNimbColor1();
       int c2 = this.getNimbColor2();
       var pose = event.getStack().last();
-      int segs = 36;
-      for (int i = 0; i < segs; i++) {
-         double a0 = (i * Math.PI * 2.0) / segs;
-         double a1 = ((i + 1) * Math.PI * 2.0) / segs;
-         float t0 = (float)(0.5 + 0.5 * Math.sin(a0 + System.currentTimeMillis() * 0.002 * this.rotateSpeed.getValue()));
-         float t1 = (float)(0.5 + 0.5 * Math.sin(a1 + System.currentTimeMillis() * 0.002 * this.rotateSpeed.getValue()));
-         Vec3 p0 = center.add(Math.cos(a0) * r, 0.0, Math.sin(a0) * r);
-         Vec3 p1 = center.add(Math.cos(a1) * r, 0.0, Math.sin(a1) * r);
-         Render3DUtil.drawLine(pose, p0, p1, ColorUtil.overCol(c1, c2, t0), ColorUtil.overCol(c1, c2, t1), 3.0F, true);
+      double rot = (System.currentTimeMillis() * 0.001) * this.rotateSpeed.getValue();
+      double cos = Math.cos(rot);
+      double sin = Math.sin(rot);
+      double[][] local = {{-r, -r}, {r, -r}, {r, r}, {-r, r}};
+      Vec3[] bot = new Vec3[4];
+      Vec3[] top = new Vec3[4];
+      for (int i = 0; i < 4; i++) {
+         double rx = local[i][0] * cos - local[i][1] * sin;
+         double rz = local[i][0] * sin + local[i][1] * cos;
+         bot[i] = center.add(rx, -h * 0.5, rz);
+         top[i] = center.add(rx, h * 0.5, rz);
+      }
+      for (int i = 0; i < 4; i++) {
+         int next = (i + 1) & 3;
+         int colA = (i & 1) == 0 ? c1 : c2;
+         int colB = (next & 1) == 0 ? c1 : c2;
+         Render3DUtil.drawLine(pose, bot[i], bot[next], colA, colB, 3.0F, true);
+         Render3DUtil.drawLine(pose, top[i], top[next], colB, colA, 3.0F, true);
+         Render3DUtil.drawLine(pose, bot[i], top[i], colA, colB, 3.0F, true);
       }
    }
 

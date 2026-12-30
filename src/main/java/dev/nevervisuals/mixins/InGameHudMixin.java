@@ -227,9 +227,7 @@ public abstract class InGameHudMixin implements QuickImports {
          context.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/hotbar_attack_indicator_background"), 0, 0, 1, 1);
          String statusBarsMode = dev.nevervisuals.implement.features.modules.hud.HotBar.getInstance().getStatusBarsMode().getSelected();
          if (this.minecraft.gameMode.canHurtPlayer()) {
-            if (ModernHudStyle.active()) {
-               // Modern hotbar draws its own status strip.
-            } else if (statusBarsMode.equals("Bars")) {
+            if (statusBarsMode.equals("Bars")) {
                this.renderCustomStatusBars(context);
             } else {
                this.renderPlayerHealth(context);

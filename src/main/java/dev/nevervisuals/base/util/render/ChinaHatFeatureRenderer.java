@@ -107,25 +107,14 @@ public class ChinaHatFeatureRenderer extends RenderLayer<AvatarRenderState, Play
                   float time = (float)(System.nanoTime() / 1.0E9 % 3600.0);
                   int seed = var17.getId();
                   int overlay = OverlayTexture.NO_OVERLAY;
-                  if ("Crown".equals(style)) {
-                     queue.submitCustomGeometry(
-                        matrices, RenderTypes.entityCutout(HALO), (p, vc) -> HaloMesh.emit(new Geo(p, vc, light, overlay), false, data, time, seed)
-                     );
-                     queue.submitCustomGeometry(
-                        matrices,
-                        RenderTypes.entityTranslucentEmissive(HALO_GLOW),
-                        (p, vc) -> HaloMesh.emit(new Geo(p, vc, light, overlay), true, data, time, seed)
-                     );
-                  } else {
-                     queue.submitCustomGeometry(
-                        matrices, RenderTypes.entityCutout(HATS), (p, vc) -> HatMesh.emit(new Geo(p, vc, light, overlay), false, data, time, seed)
-                     );
-                     queue.submitCustomGeometry(
-                        matrices,
-                        RenderTypes.entityTranslucentEmissive(HATS_GLOW),
-                        (p, vc) -> HatMesh.emit(new Geo(p, vc, light, overlay), true, data, time, seed)
-                     );
-                  }
+                  queue.submitCustomGeometry(
+                     matrices, RenderTypes.entityCutout(HATS), (p, vc) -> HatMesh.emit(new Geo(p, vc, light, overlay), false, data, time, seed)
+                  );
+                  queue.submitCustomGeometry(
+                     matrices,
+                     RenderTypes.entityTranslucentEmissive(HATS_GLOW),
+                     (p, vc) -> HatMesh.emit(new Geo(p, vc, light, overlay), true, data, time, seed)
+                  );
                }
                matrices.popPose();
             }

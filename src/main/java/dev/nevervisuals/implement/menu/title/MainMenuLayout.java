@@ -10,6 +10,7 @@ public final class MainMenuLayout {
       LOGO("Логотип", false),
       BTN_SINGLEPLAYER("Singleplayer", true),
       BTN_MULTIPLAYER("Multiplayer", true),
+      BTN_STUDIO("Студия", true),
       BTN_ALTMANAGER("Alt Manager", true),
       BTN_OPTIONS("Options", true),
       BTN_QUIT("Quit Game", true),
@@ -28,9 +29,10 @@ public final class MainMenuLayout {
          return switch (this) {
             case BTN_SINGLEPLAYER -> 0;
             case BTN_MULTIPLAYER -> 1;
-            case BTN_ALTMANAGER -> 2;
-            case BTN_OPTIONS -> 3;
-            case BTN_QUIT -> 4;
+            case BTN_STUDIO -> 2;
+            case BTN_ALTMANAGER -> 3;
+            case BTN_OPTIONS -> 4;
+            case BTN_QUIT -> 5;
             default -> -1;
          };
       }
@@ -173,15 +175,16 @@ public final class MainMenuLayout {
          logo.scale = 1.25F;
          map.put(MenuElementId.LOGO, logo);
 
-         float rowGap = 6.0F * uiScale;
-         float widthMul = Math.min(0.76F, (sw * 0.86F - 4.0F * rowGap) / (5.0F * colW));
-         widthMul = Math.clamp(widthMul, 0.55F, 0.76F);
+         float rowGap = 5.5F * uiScale;
+         float widthMul = Math.min(0.68F, (sw * 0.88F - 5.0F * rowGap) / (6.0F * colW));
+         widthMul = Math.clamp(widthMul, 0.48F, 0.68F);
          float effBtnW = colW * widthMul;
-         float totalRowW = 5.0F * effBtnW + 4.0F * rowGap;
+         float totalRowW = 6.0F * effBtnW + 5.0F * rowGap;
          float startX = (sw - totalRowW) * 0.5F + effBtnW * 0.5F;
          MenuElementId[] btns = {
             MenuElementId.BTN_SINGLEPLAYER,
             MenuElementId.BTN_MULTIPLAYER,
+            MenuElementId.BTN_STUDIO,
             MenuElementId.BTN_ALTMANAGER,
             MenuElementId.BTN_OPTIONS,
             MenuElementId.BTN_QUIT
@@ -201,9 +204,9 @@ public final class MainMenuLayout {
             case RIGHT -> sw * 0.928F - colW * 0.5F;
             default -> sw * 0.072F + colW * 0.5F;
          };
-         float buttonsH = 5.0F * btnH + 4.0F * btnGap;
+         float buttonsH = 6.0F * btnH + 5.0F * btnGap;
          float totalH = logoH + logoGap + buttonsH + socialBlockGap + socialSize;
-         float topY = (sh - totalH) * 0.46F;
+         float topY = (sh - totalH) * 0.44F;
          float logoCy = topY + logoH * 0.5F;
          float btnStartY = topY + logoH + logoGap;
          float socialCy = btnStartY + buttonsH + socialBlockGap + socialSize * 0.5F;
@@ -212,6 +215,7 @@ public final class MainMenuLayout {
          MenuElementId[] btns = {
             MenuElementId.BTN_SINGLEPLAYER,
             MenuElementId.BTN_MULTIPLAYER,
+            MenuElementId.BTN_STUDIO,
             MenuElementId.BTN_ALTMANAGER,
             MenuElementId.BTN_OPTIONS,
             MenuElementId.BTN_QUIT

@@ -15,9 +15,13 @@ import dev.nevervisuals.base.util.render.compat.GuiTextureRenderer;
 import dev.nevervisuals.implement.menu.styled.UiIcons;
 
 /**
- * Centralized unified obsidian renderer for all NeverVisuals HUD draggables.
+ * Centralized unified borderless HUD renderer for all NeverVisuals draggables.
+ * Zero outlines/borders anywhere — clean translucent rounded panels & detached header pills.
  */
 public final class HudStyleRenderer implements QuickImports {
+   public static final float HEADER_PILL_H = 16.5F;
+   public static final float HEADER_GAP = 3.5F;
+
    private HudStyleRenderer() {
    }
 
@@ -50,26 +54,13 @@ public final class HudStyleRenderer implements QuickImports {
          return;
       }
       float r = Math.min(round > 0.0F ? round : getDefaultRound(), Math.min(width, height) * 0.5F);
-      // Theme-synced translucent dark glass body (single-pass for high FPS)
       rectangle.render(
          ShapeProperties.create(matrix, x, y, width, height)
             .round(r)
-            .thickness(0.75F)
-            .outlineColor(ModernHudStyle.getBorderColor())
-            .softness(0.3F)
+            .softness(0.35F)
             .color(ModernHudStyle.getBodyColor())
             .build()
       );
-      // Crisp 1px top sheen highlight line inspired by NeverHud
-      if (width > r * 2.0F + 2.0F) {
-         float inset = Math.max(3.0F, r * 0.72F);
-         rectangle.render(
-            ShapeProperties.create(matrix, x + inset, y + 0.7F, width - inset * 2.0F, 0.75F)
-               .round(0.35F)
-               .color(ModernHudStyle.getHighlightColor())
-               .build()
-         );
-      }
    }
 
    public static void drawPanel(Object matrix, float x, float y, float width, float height, float[] round) {
@@ -77,18 +68,18 @@ public final class HudStyleRenderer implements QuickImports {
    }
 
    /**
-    * Unified recessed inner card/slot/pill used across HUD widgets.
+    * Borderless subtle inner slot/pill fill.
     */
    public static void drawSubCard(Object matrix, float x, float y, float width, float height, float round) {
       if (width <= 0.5F || height <= 0.5F) {
          return;
       }
+      float r = Math.min(round, Math.min(width, height) * 0.5F);
       rectangle.render(
          ShapeProperties.create(matrix, x, y, width, height)
-            .round(round)
-            .thickness(0.65F)
-            .outlineColor(ModernHudStyle.getSlotBorderColor())
-            .color(ModernHudStyle.getSlotColor())
+            .round(r)
+            .softness(0.25F)
+            .color(0x22FFFFFF)
             .build()
       );
    }
@@ -98,21 +89,25 @@ public final class HudStyleRenderer implements QuickImports {
    }
 
    public static void drawHeaderBar(Object matrix, float x, float y, float width, float headerHeight) {
+      if (width <= 0.5F || headerHeight <= 0.5F) {
+         return;
+      }
       float r = Math.min(getDefaultRound(), Math.min(width, headerHeight) * 0.5F);
       rectangle.render(
-         ShapeProperties.create(matrix, x + 0.7F, y + 0.7F, Math.max(1.0F, width - 1.4F), Math.max(1.0F, headerHeight - 0.7F))
-            .round(Math.max(1.0F, r - 0.5F), Math.max(1.0F, r - 0.5F), 0.0F, 0.0F)
+         ShapeProperties.create(matrix, x, y, width, headerHeight)
+            .round(r, r, 0.0F, 0.0F)
             .color(ModernHudStyle.getHeaderColor())
             .build()
       );
    }
 
    public static void drawSeparator(Object matrix, float x, float y, float width) {
-      rectangle.render(ShapeProperties.create(matrix, x, y, width, 0.7F).color(ModernHudStyle.getDividerColor()).build());
+      // Intentionally kept minimal & subtle without hard borders
+      rectangle.render(ShapeProperties.create(matrix, x, y, width, 0.6F).color(0x16FFFFFF).build());
    }
 
    public static void drawVerticalSeparator(Object matrix, float x, float y, float height) {
-      rectangle.render(ShapeProperties.create(matrix, x, y, 0.7F, height).color(ModernHudStyle.getDividerColor()).build());
+      rectangle.render(ShapeProperties.create(matrix, x, y, 0.6F, height).color(0x16FFFFFF).build());
    }
 
    public static void drawAccentStub(Object matrix, float x, float y, float width, float height) {
@@ -124,30 +119,28 @@ public final class HudStyleRenderer implements QuickImports {
       );
    }
 
+   /**
+    * Borderless rounded badge pill (accent fill or subtle translucent fill).
+    */
    public static void drawBadge(Object matrix, float x, float y, float width, float height, float round, boolean accent) {
-      int acc = getAccentColor();
-      int fill = accent ? acc : ModernHudStyle.getSlotColor();
-      int outline = accent ? acc : ModernHudStyle.getSlotBorderColor();
+      if (width <= 0.5F || height <= 0.5F) {
+         return;
+      }
+      float r = Math.min(round, Math.min(width, height) * 0.5F);
+      int fill = accent ? getAccentColor() : 0x26FFFFFF;
       rectangle.render(
          ShapeProperties.create(matrix, x, y, width, height)
-            .round(round)
-            .thickness(0.65F)
-            .outlineColor(outline)
+            .round(r)
+            .softness(0.25F)
             .color(fill)
             .build()
       );
    }
 
    public static void drawDragHandle(Object matrix, float cx, float cy) {
-      int col = 0xFF5A5E69;
-      // Crisp 4-way crosshair move glyph
-      rectangle.render(ShapeProperties.create(matrix, cx - 2.6F, cy - 0.45F, 5.2F, 0.9F).round(0.45F).color(col).build());
-      rectangle.render(ShapeProperties.create(matrix, cx - 0.45F, cy - 2.6F, 0.9F, 5.2F).round(0.45F).color(col).build());
-      // Diagonal arrow tips
-      rectangle.render(ShapeProperties.create(matrix, cx - 2.8F, cy - 2.8F, 1.3F, 1.3F).round(0.6F).color(col).build());
-      rectangle.render(ShapeProperties.create(matrix, cx + 1.5F, cy - 2.8F, 1.3F, 1.3F).round(0.6F).color(col).build());
-      rectangle.render(ShapeProperties.create(matrix, cx - 2.8F, cy + 1.5F, 1.3F, 1.3F).round(0.6F).color(col).build());
-      rectangle.render(ShapeProperties.create(matrix, cx + 1.5F, cy + 1.5F, 1.3F, 1.3F).round(0.6F).color(col).build());
+      int col = 0x66FFFFFF;
+      rectangle.render(ShapeProperties.create(matrix, cx - 2.4F, cy - 0.4F, 4.8F, 0.8F).round(0.4F).color(col).build());
+      rectangle.render(ShapeProperties.create(matrix, cx - 0.4F, cy - 2.4F, 0.8F, 4.8F).round(0.4F).color(col).build());
    }
 
    public static void drawProgressBar(
@@ -169,7 +162,7 @@ public final class HudStyleRenderer implements QuickImports {
          rectangle.render(
             ShapeProperties.create(matrix, x, y, gw, height)
                .round(r)
-               .color(ColorUtil.multAlpha(acc, 0.32F))
+               .color(ColorUtil.multAlpha(acc, 0.30F))
                .build()
          );
       }
@@ -202,31 +195,45 @@ public final class HudStyleRenderer implements QuickImports {
       drawIcon(matrix, UiIcons.NEVER_LOGO, x, y, size, size, getAccentColor());
    }
 
+   /**
+    * 1:1 detached floating header pill centered above a separate borderless body card.
+    */
    public static void drawList(Object matrix, float x, float y, float width, float height, String title, Identifier icon) {
-      float headerH = getFramedHeaderHeight();
-      float round = getDefaultRound();
-      drawPanel(matrix, x, y, width, height, round);
-      drawHeaderBar(matrix, x, y, width, Math.min(headerH, height));
-      drawSeparator(matrix, x + 0.7F, y + headerH, Math.max(1.0F, width - 1.4F));
+      float totalHeader = getFramedHeaderHeight();
+      FontRenderer font = Fonts.getSize(11, Fonts.Type.INTER_BOLD);
+      float textW = title == null ? 0.0F : font.getStringWidth(title);
+      float iconExtra = icon != null ? 13.0F : 0.0F;
+      float pillW = Math.min(width, Math.max(42.0F, 14.0F + iconExtra + textW));
+      float pillX = x + (width - pillW) * 0.5F;
 
+      // Floating header pill
+      drawPanel(matrix, pillX, y, pillW, HEADER_PILL_H, 6.5F);
+      float contentW = iconExtra + textW;
+      float contentX = pillX + (pillW - contentW) * 0.5F;
       int iconColor = icon == UiIcons.SERVER_HOLYWORLD ? 0xFFFFFFFF : getAccentColor();
       if (icon != null) {
-         drawIcon(matrix, icon, x + 7.5F, y + 5.5F, 9.0F, 9.0F, iconColor);
+         drawIcon(matrix, icon, contentX, y + (HEADER_PILL_H - 9.0F) * 0.5F, 9.0F, 9.0F, iconColor);
       }
-      FontRenderer font = Fonts.getSize(12, Fonts.Type.INTER_BOLD);
-      font.drawLeftInRow(matrix, title, x + (icon != null ? 20.0F : 8.0F), y, headerH, getTextColor());
+      if (title != null && !title.isEmpty()) {
+         font.drawLeftInRow(matrix, title, contentX + iconExtra, y, HEADER_PILL_H, getTextColor());
+      }
+
+      // Separate borderless body card below
+      float bodyY = y + totalHeader;
+      float bodyH = Math.max(10.0F, height - totalHeader);
+      drawPanel(matrix, x, bodyY, width, bodyH, 7.5F);
 
       if (PlayerIntersectionUtil.isChatOrMenu(mc.screen)) {
-         drawDragHandle(matrix, x + width - 11.0F, y + headerH * 0.5F);
+         drawDragHandle(matrix, x + width - 7.5F, bodyY + 6.5F);
       }
    }
 
    public static float getFramedHeaderHeight() {
-      return 20.0F;
+      return HEADER_PILL_H + HEADER_GAP;
    }
 
    public static void drawFramedPanel(Object matrix, float x, float y, float width, float height, String title, String right, Identifier icon) {
-      String label = right == null || right.isBlank() ? title : title + "  " + right;
+      String label = right == null || right.isBlank() ? title : title + " " + right;
       drawList(matrix, x, y, width, height, label, icon);
    }
 }

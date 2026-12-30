@@ -1,6 +1,7 @@
 package dev.nevervisuals.implement.features.draggables;
 
 import dev.nevervisuals.api.feature.draggable.AbstractDraggable;
+import dev.nevervisuals.api.feature.module.Module;
 import dev.nevervisuals.api.feature.module.ModuleProvider;
 import dev.nevervisuals.api.system.font.FontRenderer;
 import dev.nevervisuals.api.system.font.Fonts;
@@ -11,16 +12,17 @@ import dev.nevervisuals.implement.menu.styled.UiIcons;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
 
 /**
- * Unified 1:1 obsidian Hot Keys HUD widget.
+ * 1:1 borderless Keybinds HUD: floating header pill + clean icon/name/muted-key rows.
  */
 public final class Keybinds extends AbstractDraggable {
-   private record Entry(String label, String key) {}
+   private record Entry(String label, String key, Identifier icon) {}
    private final ArrayList<Entry> active = new ArrayList<>();
 
    public Keybinds() {
-      super("Keybinds", 426, 72, 124, 42, true);
+      super("Keybinds", 426, 72, 122, 42, true);
    }
 
    @Override
@@ -32,9 +34,11 @@ public final class Keybinds extends AbstractDraggable {
    public void tick() {
       active.clear();
       var self = ModuleProvider.getInstance().get("keybinds");
-      for (var module : ModuleProvider.getInstance().getModules()) {
-         if (module != self && module.isEnabled() && module.isCanBind() && module.getKey() > 0)
-            active.add(new Entry(module.getVisibleName(), StringUtil.getBindName(module.getKey())));
+      for (Module module : ModuleProvider.getInstance().getModules()) {
+         if (module != self && module.isEnabled() && module.isCanBind() && module.getKey() > 0) {
+            Identifier icon = UiIcons.forCategoryMenu(module.getCategory());
+            active.add(new Entry(module.getVisibleName(), StringUtil.getBindName(module.getKey()), icon));
+         }
       }
    }
 
@@ -46,30 +50,35 @@ public final class Keybinds extends AbstractDraggable {
 
       List<Entry> rows = active;
       if (rows.isEmpty() && PlayerIntersectionUtil.isChatOrMenu(mc.screen)) {
-         rows = List.of(new Entry("Module Name", "KEY"));
+         rows = List.of(
+            new Entry("TargetRender", "M", UiIcons.MENU_CAT_VISUALS),
+            new Entry("FreeLook", "R", UiIcons.MENU_CAT_VISUALS)
+         );
       }
 
       float headerH = HudStyleRenderer.getFramedHeaderHeight();
-      float rowH = 16.0F;
-      float width = 124.0F;
+      float rowH = 15.5F;
+      float width = 120.0F;
       for (var row : rows) {
-         float pillW = Math.max(24.0F, keyFont.getStringWidth(row.key) + 10.0F);
-         width = Math.max(width, 16.0F + font.getStringWidth(row.label) + 12.0F + pillW + 8.0F);
+         float kw = keyFont.getStringWidth(row.key);
+         width = Math.max(width, 22.0F + font.getStringWidth(row.label) + 14.0F + kw + 9.0F);
       }
-      float height = rows.isEmpty() ? headerH + 4.0F : headerH + 4.0F + rowH * rows.size() + 3.0F;
+      float height = rows.isEmpty() ? headerH + 6.0F : headerH + 4.0F + rowH * rows.size() + 3.0F;
       setWidth((int) Math.ceil(width));
       setHeight((int) Math.ceil(height));
 
-      HudStyleRenderer.drawList(matrix, getX(), getY(), width, height, "Hot Keys", UiIcons.HUD_KEYBINDS);
+      HudStyleRenderer.drawList(matrix, getX(), getY(), width, height, "Keybinds", UiIcons.HUD_KEYBINDS);
       float y = getY() + headerH + 3.5F;
+      int accent = HudStyleRenderer.getAccentColor();
+      int textCol = HudStyleRenderer.getTextColor();
+      int muted = HudStyleRenderer.getSubTextColor();
       for (var row : rows) {
-         font.drawLeftInRow(matrix, row.label, getX() + 8.5F, y, rowH, HudStyleRenderer.getTextColor());
-         float pillW = Math.max(24.0F, keyFont.getStringWidth(row.key) + 10.0F);
-         float pillH = 12.5F;
-         float px = getX() + width - 8.0F - pillW;
-         float py = y + (rowH - pillH) * 0.5F;
-         HudStyleRenderer.drawSubCard(matrix, px, py, pillW, pillH, 4.0F);
-         keyFont.drawCenteredInRow(matrix, row.key, px, py, pillW, pillH, 0xFFE2E5EC);
+         if (row.icon != null) {
+            HudStyleRenderer.drawIcon(matrix, row.icon, getX() + 8.0F, y + (rowH - 8.5F) * 0.5F, 8.5F, 8.5F, accent);
+         }
+         font.drawLeftInRow(matrix, row.label, getX() + 20.5F, y, rowH, textCol);
+         float kw = keyFont.getStringWidth(row.key);
+         keyFont.drawLeftInRow(matrix, row.key, getX() + width - 9.0F - kw, y, rowH, muted);
          y += rowH;
       }
    }

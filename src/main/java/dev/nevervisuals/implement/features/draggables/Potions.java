@@ -158,7 +158,7 @@ public class Potions extends AbstractDraggable {
       float x = this.getX();
       float y = this.getY();
       if (showHeader) {
-         HudStyleRenderer.drawList(matrix, x, y, targetW, totalH, "Potions", UiIcons.HUD_POTIONS);
+         HudStyleRenderer.drawList(matrix, x, y, targetW, totalH, "Effects", UiIcons.HUD_POTIONS);
       } else {
          HudStyleRenderer.drawPanel(matrix, x, y, targetW, totalH);
       }
@@ -166,10 +166,10 @@ public class Potions extends AbstractDraggable {
       float cy = y + topPad;
       if (preview) {
          HudStyleRenderer.drawIcon(matrix, UiIcons.HUD_POTIONS, x + 8.0F, cy + 3.0F, 10.0F, 10.0F, HudStyleRenderer.getAccentColor());
-         rowFont.drawLeftInRow(matrix, "Potion Name", x + 22.0F, cy, rowH, HudStyleRenderer.getTextColor());
-         String dur = "0:00";
+         rowFont.drawLeftInRow(matrix, "Speed II", x + 22.0F, cy, rowH, HudStyleRenderer.getTextColor());
+         String dur = "02:09";
          float tw = timeFont.getStringWidth(dur);
-         timeFont.drawLeftInRow(matrix, dur, x + targetW - 9.0F - tw, cy, rowH, 0xFFEEF0F5);
+         timeFont.drawLeftInRow(matrix, dur, x + targetW - 9.0F - tw, cy, rowH, HudStyleRenderer.getSubTextColor());
          return;
       }
 
@@ -188,9 +188,10 @@ public class Potions extends AbstractDraggable {
                }
 
                int nameCol = coloredEffects ? (p.cachedIsBeneficial ? 0xFF45DF95 : 0xFFFF7A7A) : HudStyleRenderer.getTextColor();
+               int muted = HudStyleRenderer.getSubTextColor();
                int timeCol = p.cachedIsBlinking
-                  ? ColorUtil.overCol(0xFFEEF0F5, 0xFFFF6868, MathUtil.blinking(1000.0, 8.0F))
-                  : 0xFFEEF0F5;
+                  ? ColorUtil.overCol(muted, 0xFFFF6868, MathUtil.blinking(1000.0, 8.0F))
+                  : muted;
 
                rowFont.drawLeftInRow(matrix, p.cachedName + p.cachedLvl, x + 22.0F, rowY, rowH, nameCol);
                float tw = timeFont.getStringWidth(p.cachedDuration);

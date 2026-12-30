@@ -71,9 +71,8 @@ public class Keystrokes extends AbstractDraggable {
          rectangle.render(
             ShapeProperties.create(matrix, x, y, w, h)
                .round(round)
-               .thickness(1.0F)
-               .outlineColor(acc)
-               .color(ColorUtil.multAlpha(acc, 0.72F))
+               .softness(0.3F)
+               .color(ColorUtil.multAlpha(acc, 0.78F))
                .build()
          );
       } else {

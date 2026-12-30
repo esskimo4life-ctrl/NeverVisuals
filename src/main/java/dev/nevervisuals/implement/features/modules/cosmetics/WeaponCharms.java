@@ -21,9 +21,14 @@ public class WeaponCharms extends Module {
       SWORD, AXE, BOW, CROSSBOW, MACE, TRIDENT
    }
 
+   public static final String[] CHARM_NAMES = {
+      "Капибара", "Дракончик", "Лягушонок", "Осьминожка", "Клубничка",
+      "Медвежонок", "Онигири", "Слаймик", "Пряник", "Ёлочный шар"
+   };
+
    public final SelectSetting charm = new SelectSetting("setting.weaponcharms.charm.name", "setting.weaponcharms.charm.desc")
-      .value("Капибара", "Дракончик", "Лягушонок", "Слаймик", "Пряник", "Ёлочный шар")
-      .selected("Капибара");
+      .value(CHARM_NAMES)
+      .selected("Дракончик");
 
    public final MultiSelectSetting weapons = new MultiSelectSetting("setting.weaponcharms.weapons.name", "setting.weaponcharms.weapons.desc")
       .value("Мечи", "Топоры", "Лук", "Арбалет", "Булава", "Трезубец")

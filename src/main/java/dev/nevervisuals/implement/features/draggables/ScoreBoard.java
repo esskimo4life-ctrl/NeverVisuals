@@ -71,13 +71,13 @@ public class ScoreBoard extends AbstractDraggable {
       FontRenderer font = Fonts.getSize(16);
       MutableComponent text = this.cachedText;
       Component mainText = this.cachedMainText;
-      float headerHeight = 14.0F;
-      int padding = 3;
+      float headerHeight = HudStyleRenderer.getFramedHeaderHeight();
+      int padding = 5;
       boolean showHeader = this.cachedShowHeader;
       int prevWidth = this.getWidth();
       float titleW = showHeader ? font.getStringWidth(mainText) + padding * 2 + 4.0F : 0.0F;
       int width = (int)Math.max(Math.max(font.getStringWidth(text) + padding * 2 + 1.0F, titleW), 100.0F);
-      float contentHeight = font.getStringHeight(text) + padding;
+      float contentHeight = font.getStringHeight(text) + padding * 2;
       float totalHeight = showHeader ? headerHeight + contentHeight : contentHeight;
       if (prevWidth > 0 && this.getX() > mc.getWindow().getGuiScaledWidth() / 2) {
          this.setX(this.getX() + prevWidth - width);
@@ -85,11 +85,10 @@ public class ScoreBoard extends AbstractDraggable {
 
       this.setWidth(width);
       this.setHeight((int)totalHeight);
-      HudStyleRenderer.drawPanel(matrix, this.getX(), this.getY(), width, totalHeight, HudStyleRenderer.getDefaultRound());
       if (showHeader) {
-         HudStyleRenderer.drawHeaderBar(matrix, this.getX(), this.getY(), width, headerHeight);
-         HudStyleRenderer.drawSeparator(matrix, this.getX() + 5.0F, this.getY() + headerHeight, width - 10.0F);
-         font.drawCenteredInRow(matrix, mainText, this.getX(), this.getY(), width, headerHeight, HudStyleRenderer.getTextColor());
+         HudStyleRenderer.drawList(matrix, this.getX(), this.getY(), width, totalHeight, mainText.getString(), null);
+      } else {
+         HudStyleRenderer.drawPanel(matrix, this.getX(), this.getY(), width, totalHeight, HudStyleRenderer.getDefaultRound());
       }
 
       int offsetText = showHeader ? (int)(headerHeight + padding) : padding;

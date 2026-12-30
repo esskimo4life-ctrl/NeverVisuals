@@ -1,367 +1,301 @@
 package dev.nevervisuals.base.util.render.cosmetics;
 
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
+/**
+ * Chunky Minecraft cubic/voxel 3D hat models for all hat styles (including cubic Crown).
+ * Both world rendering (HatMesh.emit) and NeverStudioScreen (buildStudioBoxes) share identical voxel geometry.
+ *
+ * NOTE: In player head space, -Y is UP and +Y is DOWN, head spans [-0.25..0.25] x [-0.5..0.0] x [-0.25..0.25].
+ * Inside HatMesh.emit we translate(0, -0.5, 0), so y=0 is TOP of the head and negative y rises upward.
+ */
 public final class HatMesh {
-   private static final Geo.Region FELT = Geo.Region.tile(0, 0, 4, 4);
-   private static final Geo.Region VELVET = Geo.Region.tile(1, 0, 4, 4);
-   private static final Geo.Region FUR = Geo.Region.tile(2, 0, 4, 4);
-   private static final Geo.Region GOLD = Geo.Region.tile(3, 0, 4, 4);
-   private static final Geo.Region LINING = Geo.Region.tile(0, 1, 4, 4);
-   private static final Geo.Region FOX = Geo.Region.tile(1, 1, 4, 4);
-   private static final Geo.Region HORN = Geo.Region.tile(2, 1, 4, 4);
-   private static final Geo.Region WITCH = Geo.Region.tile(3, 1, 4, 4);
    private static final Geo.Region PLAIN = Geo.Region.tile(1, 2, 4, 4);
-   private static final Geo.Region LEATHER = Geo.Region.tile(2, 2, 4, 4);
-   private static final Geo.Region BAND = new Geo.Region(0.0F, 0.0F, 1.0F, 0.5F);
-   private static final Geo.Region DOT = new Geo.Region(0.0F, 0.5F, 0.5F, 1.0F);
-   private static final Geo.Region STAR = new Geo.Region(0.5F, 0.5F, 1.0F, 1.0F);
+   private static final Geo.Region DOT   = new Geo.Region(0.0F, 0.5F, 0.5F, 1.0F);
+   private static final Geo.Region STAR  = new Geo.Region(0.5F, 0.5F, 1.0F, 1.0F);
+
    public static final String[] STYLES = new String[]{
-      "China Hat", "Top Hat", "Witch Hat", "Santa Hat", "Cowboy Hat", "Cat Ears", "Fox Ears", "Bunny Ears", "Devil Horns", "Headphones"
+      "China Hat", "Top Hat", "Witch Hat", "Santa Hat", "Cowboy Hat",
+      "Cat Ears", "Fox Ears", "Bunny Ears", "Devil Horns", "Headphones", "Crown"
    };
+
+   public record VoxelBox(float x1, float y1, float z1, float x2, float y2, float z2, int argb, boolean emissive) {
+   }
 
    private HatMesh() {
    }
 
    private static int argb(int rgb, float a) {
-      return (int)(Math.max(0.0F, Math.min(1.0F, a)) * 255.0F) << 24 | rgb & 16777215;
+      return (Math.max(0, Math.min(255, Math.round(a * 255.0F))) << 24) | (rgb & 0x00FFFFFF);
    }
 
    private static int mul(int rgb, float k) {
-      int r = Math.min(255, (int)((rgb >> 16 & 0xFF) * k));
-      int g = Math.min(255, (int)((rgb >> 8 & 0xFF) * k));
-      int b = Math.min(255, (int)((rgb & 0xFF) * k));
-      return 0xFF000000 | r << 16 | g << 8 | b;
+      int r = Math.min(255, Math.round(((rgb >> 16) & 0xFF) * k));
+      int g = Math.min(255, Math.round(((rgb >> 8) & 0xFF) * k));
+      int b = Math.min(255, Math.round((rgb & 0xFF) * k));
+      return 0xFF000000 | (r << 16) | (g << 8) | b;
+   }
+
+   private static void add(List<VoxelBox> out, float x1, float y1, float z1, float x2, float y2, float z2, int color, boolean emissive) {
+      float ax = Math.min(x1, x2), bx = Math.max(x1, x2);
+      float ay = Math.min(y1, y2), by = Math.max(y1, y2);
+      float az = Math.min(z1, z2), bz = Math.max(z1, z2);
+      out.add(new VoxelBox(ax, ay, az, bx, by, bz, color, emissive));
    }
 
    public static void emit(Geo g, boolean glow, CosmeticStyleData data, float time, int seed) {
       float s = data.size();
       int tint = data.tint(0.0F);
+      List<VoxelBox> boxes = buildVoxelBoxes(data.style(), tint, time, seed);
       g.push();
       g.translate(0.0F, -0.5F, 0.0F);
       g.scale(s, s, s);
-      String var7 = data.style().toLowerCase(Locale.ROOT);
-      switch (var7) {
-         case "top hat":
-            topHat(g, glow, tint);
-            break;
-         case "witch hat":
-            witchHat(g, glow, tint, time);
-            break;
-         case "santa hat":
-            santaHat(g, glow, time, seed);
-            break;
-         case "cowboy hat":
-            cowboyHat(g, glow, tint);
-            break;
-         case "cat ears":
-            ears(g, glow, tint, false, time, seed);
-            break;
-         case "fox ears":
-            ears(g, glow, tint, true, time, seed);
-            break;
-         case "bunny ears":
-            bunnyEars(g, glow, tint, time, seed);
-            break;
-         case "devil horns":
-            horns(g, glow, tint, time);
-            break;
-         case "headphones":
-            headphones(g, glow, tint, time);
-            break;
-         default:
-            chinaHat(g, glow, tint, time);
+      for (VoxelBox b : boxes) {
+         if (b.emissive != glow) {
+            continue;
+         }
+         g.box(b.x1, b.y1, b.z1, b.x2, b.y2, b.z2, b.emissive ? DOT : PLAIN, b.argb, b.emissive);
       }
-
       g.pop();
    }
 
-   private static void chain(Geo g, float[][] pts, float[] radii, Geo.Region r, int color, boolean bright) {
-      for (int i = 0; i + 1 < pts.length; i++) {
-         g.tube(pts[i][0], pts[i][1], pts[i][2], pts[i + 1][0], pts[i + 1][1], pts[i + 1][2], radii[i], radii[i + 1], 14, r, color, bright);
+   /**
+    * Returns voxel boxes in standard Y-UP coordinates relative to top-of-head (0,0,0),
+    * ideal for NeverStudioScreen's OpenGL Y-up camera!
+    */
+   public static List<VoxelBox> buildStudioBoxes(String style, int tint, float time) {
+      List<VoxelBox> raw = buildVoxelBoxes(style, tint, time, 1);
+      List<VoxelBox> yUp = new ArrayList<>(raw.size());
+      for (VoxelBox b : raw) {
+         // Flip Y so negative-Y (up in MC head space) becomes positive-Y (up in OpenGL)
+         yUp.add(new VoxelBox(b.x1, -b.y2, b.z1, b.x2, -b.y1, b.z2, b.argb, b.emissive));
+      }
+      return yUp;
+   }
+
+   private static List<VoxelBox> buildVoxelBoxes(String style, int tint, float time, int seed) {
+      List<VoxelBox> out = new ArrayList<>();
+      String key = style == null ? "" : style.trim().toLowerCase(Locale.ROOT);
+      int acc = tint | 0xFF000000;
+      switch (key) {
+         case "top hat" -> buildTopHat(out, acc);
+         case "witch hat" -> buildWitchHat(out, acc, time);
+         case "santa hat" -> buildSantaHat(out, time, seed);
+         case "cowboy hat" -> buildCowboyHat(out, acc);
+         case "cat ears" -> buildCatEars(out, acc, time, seed);
+         case "fox ears" -> buildFoxEars(out, time, seed);
+         case "bunny ears" -> buildBunnyEars(out, acc, time, seed);
+         case "devil horns" -> buildDevilHorns(out, acc, time);
+         case "headphones" -> buildHeadphones(out, acc, time);
+         case "crown" -> buildCrown(out, acc);
+         default -> buildChinaHat(out, acc, time);
+      }
+      return out;
+   }
+
+   private static void buildChinaHat(List<VoxelBox> out, int acc, float time) {
+      float pulse = 0.80F + 0.20F * (float)Math.sin(time * 2.4F);
+      // 4-tier stepped cubic conical straw/accent hat
+      add(out, -0.56F, -0.05F, -0.56F, 0.56F, 0.02F, 0.56F, mul(acc, 0.72F), false);
+      add(out, -0.44F, -0.12F, -0.44F, 0.44F, -0.05F, 0.44F, mul(acc, 0.88F), false);
+      add(out, -0.30F, -0.19F, -0.30F, 0.30F, -0.12F, 0.30F, mul(acc, 1.00F), false);
+      add(out, -0.16F, -0.26F, -0.16F, 0.16F, -0.19F, 0.16F, mul(acc, 1.12F), false);
+      add(out, -0.06F, -0.33F, -0.06F, 0.06F, -0.26F, 0.06F, 0xFFFFF5FA, false);
+      // Translucent glowing accent brim & top finial pixel
+      add(out, -0.58F, -0.04F, -0.58F, 0.58F, 0.01F, 0.58F, argb(acc, 0.42F * pulse), true);
+      add(out, -0.09F, -0.39F, -0.09F, 0.09F, -0.31F, 0.09F, argb(0xFFFFFFFF, 0.75F * pulse), true);
+   }
+
+   private static void buildTopHat(List<VoxelBox> out, int acc) {
+      int felt = 0xFF1F1E26;
+      int feltTop = 0xFF282732;
+      int gold = 0xFFEBC349;
+      // Thick cubic brim
+      add(out, -0.38F, -0.05F, -0.38F, 0.38F, 0.02F, 0.38F, felt, false);
+      // Tall cubic crown
+      add(out, -0.24F, -0.46F, -0.24F, 0.24F, -0.05F, 0.24F, feltTop, false);
+      // Accent ribbon band
+      add(out, -0.255F, -0.14F, -0.255F, 0.255F, -0.05F, 0.255F, mul(acc, 0.95F), false);
+      // 3D golden buckle frame on front (-Z is front in MC head coords)
+      add(out, -0.085F, -0.15F, -0.28F, 0.085F, -0.04F, -0.25F, gold, false);
+      add(out, -0.045F, -0.12F, -0.286F, 0.045F, -0.07F, -0.255F, felt, false);
+   }
+
+   private static void buildWitchHat(List<VoxelBox> out, int acc, float time) {
+      int dark = 0xFF241B35;
+      int mid = 0xFF33264D;
+      int gold = 0xFFF2C94C;
+      // Wide stepped cubic brim
+      add(out, -0.46F, -0.05F, -0.46F, 0.46F, 0.02F, 0.46F, dark, false);
+      add(out, -0.52F, -0.04F, -0.34F, 0.52F, 0.015F, 0.34F, dark, false);
+      add(out, -0.34F, -0.04F, -0.52F, 0.34F, 0.015F, 0.52F, dark, false);
+      // Accent band + buckle
+      add(out, -0.27F, -0.15F, -0.27F, 0.27F, -0.05F, 0.27F, mul(acc, 0.95F), false);
+      add(out, -0.08F, -0.15F, -0.295F, 0.08F, -0.05F, -0.265F, gold, false);
+      // Crooked 4-tier cubic leaning spire
+      add(out, -0.24F, -0.29F, -0.23F, 0.24F, -0.15F, 0.25F, mid, false);
+      add(out, -0.18F, -0.44F, -0.14F, 0.18F, -0.29F, 0.26F, dark, false);
+      add(out, -0.12F, -0.57F, -0.02F, 0.12F, -0.44F, 0.28F, mid, false);
+      add(out, -0.06F, -0.66F, 0.12F, 0.08F, -0.57F, 0.34F, dark, false);
+      // Orbiting voxel sparkles
+      for (int i = 0; i < 3; i++) {
+         float a = time * 1.1F + i * 2.094F;
+         float sx = (float)Math.cos(a) * 0.26F;
+         float sz = (float)Math.sin(a) * 0.26F + 0.08F;
+         float sy = -0.50F - i * 0.08F;
+         add(out, sx - 0.03F, sy - 0.03F, sz - 0.03F, sx + 0.03F, sy + 0.03F, sz + 0.03F, argb(acc, 0.85F), true);
       }
    }
 
-   private static float[][] bent(int n, float h, float bendX, float bendZ, float droop) {
-      float[][] pts = new float[n + 1][3];
-
-      for (int i = 0; i <= n; i++) {
-         float t = (float)i / n;
-         float curve = t * t;
-         pts[i][0] = bendX * curve;
-         pts[i][1] = -h * t + droop * curve * curve;
-         pts[i][2] = bendZ * curve;
-      }
-
-      return pts;
+   private static void buildSantaHat(List<VoxelBox> out, float time, int seed) {
+      int red = 0xFFD62839;
+      int redDark = 0xFFB01E2C;
+      int white = 0xFFF4F6FA;
+      float swing = (float)Math.sin(time * 2.2F + seed) * 0.025F;
+      // Fluffy cubic white fur cuff wrapping the head
+      add(out, -0.31F, -0.12F, -0.31F, 0.31F, 0.04F, 0.31F, white, false);
+      // Stepped drooping crimson cubic body
+      add(out, -0.25F, -0.26F, -0.24F, 0.25F, -0.12F, 0.24F, red, false);
+      add(out, -0.19F, -0.39F, -0.16F, 0.21F, -0.26F, 0.20F, redDark, false);
+      add(out, -0.04F, -0.45F, -0.08F, 0.26F, -0.34F, 0.16F, red, false);
+      add(out, 0.18F, -0.38F, -0.04F, 0.34F + swing, -0.24F, 0.14F, redDark, false);
+      // Chunky white cubic pom-pom
+      add(out, 0.22F + swing, -0.27F, -0.04F, 0.38F + swing, -0.11F, 0.12F, white, false);
    }
 
-   private static float[] taper(int n, float base, float tip, float power) {
-      float[] r = new float[n + 1];
-
-      for (int i = 0; i <= n; i++) {
-         float t = (float)i / n;
-         r[i] = base + (tip - base) * (float)Math.pow(t, power);
-      }
-
-      return r;
+   private static void buildCowboyHat(List<VoxelBox> out, int acc) {
+      int leather = 0xFF7D4E2D;
+      int dark = 0xFF5C361D;
+      int gold = 0xFFF2C94C;
+      // Flat center brim + upturned side wings
+      add(out, -0.36F, -0.04F, -0.42F, 0.36F, 0.02F, 0.42F, leather, false);
+      add(out, -0.48F, -0.11F, -0.34F, -0.34F, -0.02F, 0.34F, dark, false);
+      add(out, 0.34F, -0.11F, -0.34F, 0.48F, -0.02F, 0.34F, dark, false);
+      // Hatband
+      add(out, -0.26F, -0.11F, -0.27F, 0.26F, -0.04F, 0.27F, mul(acc, 0.90F), false);
+      // Crown with pinched top ridge
+      add(out, -0.24F, -0.26F, -0.26F, 0.24F, -0.11F, 0.26F, leather, false);
+      add(out, -0.23F, -0.33F, -0.23F, -0.08F, -0.26F, 0.22F, dark, false);
+      add(out, 0.08F, -0.33F, -0.23F, 0.23F, -0.26F, 0.22F, dark, false);
+      // Golden sheriff star voxel badge on front
+      add(out, -0.06F, -0.14F, -0.30F, 0.06F, -0.04F, -0.26F, gold, false);
    }
 
-   private static void chinaHat(Geo g, boolean glow, int tint, float time) {
-      float radius = 0.66F;
-      float height = 0.3F;
-      g.push();
-      g.translate(0.0F, -0.02F, 0.0F);
-      if (!glow) {
-         g.torus(radius, 0.012F, 64, 6, PLAIN, mul(tint, 1.2F), true);
-      } else {
-         g.push();
-         g.rotY(time * 0.6F);
-         int body = argb(tint, 0.42F);
-         g.cone(radius, height, 64, DOT, body, true);
-         g.pop();
-         float pulse = 0.75F + 0.25F * (float)Math.sin(time * 2.4F);
-         g.annulus(radius - 0.06F, radius + 0.05F, 64, BAND, argb(tint, 0.7F * pulse), true);
-         g.push();
-         g.translate(0.0F, -height - 0.012F, 0.0F);
-         g.rotY(time);
-         g.card(0.12F, 0.12F, STAR, argb(16777215, 0.8F * pulse), true);
-         g.rotY((float) (Math.PI / 2));
-         g.card(0.12F, 0.12F, STAR, argb(16777215, 0.8F * pulse), true);
-         g.pop();
-      }
-
-      g.pop();
-   }
-
-   private static void topHat(Geo g, boolean glow, int tint) {
-      if (!glow) {
-         int felt = -1;
-         g.push();
-         g.translate(0.0F, 0.02F, 0.0F);
-         g.annulus(0.2F, 0.4F, 48, FELT, felt, false);
-         g.torus(0.4F, 0.014F, 48, 6, FELT, felt, false);
-         g.tube(0.0F, 0.0F, 0.0F, 0.0F, -0.46F, 0.0F, 0.205F, 0.225F, 32, FELT, felt, false);
-         g.tube(0.0F, -0.01F, 0.0F, 0.0F, -0.1F, 0.0F, 0.212F, 0.214F, 32, PLAIN, mul(tint, 0.9F), false);
-         g.push();
-         g.translate(0.0F, -0.055F, -0.215F);
-         g.card(0.07F, 0.07F, GOLD, -1, false);
-         g.pop();
-         g.pop();
+   private static void buildCatEars(List<VoxelBox> out, int acc, float time, int seed) {
+      int band = 0xFF23222C;
+      int pink = 0xFFF29BB3;
+      float tw = (float)Math.max(0.0, Math.sin(time * 1.4F + seed) - 0.92) * 0.08F;
+      // Sleek cubic headband
+      add(out, -0.27F, -0.05F, -0.06F, 0.27F, 0.02F, 0.06F, band, false);
+      for (int s = -1; s <= 1; s += 2) {
+         float bx = s * 0.17F;
+         // 3-tier stepped blocky triangle ear
+         add(out, bx - 0.095F, -0.13F, -0.05F, bx + 0.095F, -0.03F, 0.06F, acc, false);
+         add(out, bx - 0.068F, -0.21F - tw, -0.045F, bx + 0.068F, -0.13F, 0.055F, acc, false);
+         add(out, bx - 0.038F, -0.27F - tw, -0.04F, bx + 0.038F, -0.21F - tw, 0.05F, mul(acc, 0.85F), false);
+         // Inner pink voxel face
+         add(out, bx - 0.05F, -0.19F - tw, -0.065F, bx + 0.05F, -0.06F, -0.03F, pink, false);
       }
    }
 
-   private static void witchHat(Geo g, boolean glow, int tint, float time) {
-      if (!glow) {
-         g.annulus(0.18F, 0.56F, 56, WITCH, -1, false);
-         g.torus(0.56F, 0.012F, 56, 6, WITCH, -1, false);
-         int n = 7;
-         float[][] pts = bent(n, 0.78F, 0.0F, 0.32F, 0.14F);
-         chain(g, pts, taper(n, 0.24F, 0.006F, 0.9F), WITCH, -1, false);
-         g.tube(0.0F, -0.005F, 0.0F, 0.0F, -0.085F, 0.0F, 0.236F, 0.226F, 32, PLAIN, mul(tint, 0.95F), false);
-         g.push();
-         g.translate(0.0F, -0.045F, -0.234F);
-         g.card(0.08F, 0.065F, GOLD, -1, false);
-         g.pop();
-      } else {
-         for (int i = 0; i < 3; i++) {
-            float a = time * 0.8F + i * 2.1F;
-            float tw = 0.5F + 0.5F * (float)Math.sin(time * 3.0F + i * 1.9F);
-            g.push();
-            g.translate((float)Math.cos(a) * 0.2F, -0.6F - 0.1F * i, 0.12F + (float)Math.sin(a) * 0.2F);
-            g.rotY(time);
-            g.card(0.07F * tw + 0.02F, 0.07F * tw + 0.02F, STAR, argb(tint, 0.85F * tw), true);
-            g.pop();
-         }
+   private static void buildFoxEars(List<VoxelBox> out, float time, int seed) {
+      int orange = 0xFFE37828;
+      int tip = 0xFF2E211C;
+      int cream = 0xFFFFF0D8;
+      add(out, -0.27F, -0.05F, -0.06F, 0.27F, 0.02F, 0.06F, tip, false);
+      for (int s = -1; s <= 1; s += 2) {
+         float bx = s * 0.175F;
+         add(out, bx - 0.105F, -0.14F, -0.055F, bx + 0.105F, -0.03F, 0.065F, orange, false);
+         add(out, bx - 0.08F, -0.24F, -0.05F, bx + 0.08F, -0.14F, 0.06F, orange, false);
+         add(out, bx - 0.055F, -0.32F, -0.045F, bx + 0.055F, -0.24F, 0.05F, tip, false);
+         add(out, bx - 0.028F, -0.38F, -0.04F, bx + 0.028F, -0.32F, 0.045F, tip, false);
+         // Inner cream fur tuft
+         add(out, bx - 0.055F, -0.21F, -0.072F, bx + 0.055F, -0.06F, -0.03F, cream, false);
       }
    }
 
-   private static void santaHat(Geo g, boolean glow, float time, int seed) {
-      if (!glow) {
-         float swing = (float)Math.sin(time * 2.2F + seed) * 0.03F;
-         int n = 7;
-         float[][] pts = bent(n, 0.5F, 0.18F + swing, 0.26F, 0.42F);
-         chain(g, pts, taper(n, 0.25F, 0.03F, 0.8F), VELVET, -1, false);
-         g.torus(0.27F, 0.065F, 40, 12, FUR, -1, false);
-         float[] tip = pts[n];
-         g.push();
-         g.translate(tip[0], tip[1], tip[2]);
-         g.ellipsoid(0.075F, 0.075F, 0.075F, 14, 10, FUR, -1, false, 0.0F);
-         g.pop();
-      }
-   }
-
-   private static void cowboyHat(Geo g, boolean glow, int tint) {
-      if (!glow) {
-         int leather = -1;
-         g.annulus(0.2F, 0.36F, 48, LEATHER, leather, false);
-         int seg = 48;
-
-         for (int i = 0; i < seg; i++) {
-            float a0 = (float)((Math.PI * 2) * i / seg);
-            float a1 = (float)((Math.PI * 2) * (i + 1) / seg);
-            float up0 = (float)Math.pow(Math.abs(Math.cos(a0)), 2.0) * 0.1F;
-            float up1 = (float)Math.pow(Math.abs(Math.cos(a1)), 2.0) * 0.1F;
-            float c0 = (float)Math.cos(a0);
-            float s0 = (float)Math.sin(a0);
-            float c1 = (float)Math.cos(a1);
-            float s1 = (float)Math.sin(a1);
-            float ri = 0.36F;
-            float ro = 0.56F;
-
-            for (int side = 0; side < 2; side++) {
-               float ny = side == 0 ? -1.0F : 1.0F;
-               g.quad(
-                  c0 * ri,
-                  0.0F,
-                  s0 * ri,
-                  LEATHER.u(0.0F),
-                  LEATHER.v(0.0F),
-                  0.0F,
-                  ny,
-                  0.0F,
-                  c1 * ri,
-                  0.0F,
-                  s1 * ri,
-                  LEATHER.u(1.0F),
-                  LEATHER.v(0.0F),
-                  0.0F,
-                  ny,
-                  0.0F,
-                  c1 * ro,
-                  -up1,
-                  s1 * ro,
-                  LEATHER.u(1.0F),
-                  LEATHER.v(1.0F),
-                  0.0F,
-                  ny,
-                  0.0F,
-                  c0 * ro,
-                  -up0,
-                  s0 * ro,
-                  LEATHER.u(0.0F),
-                  LEATHER.v(1.0F),
-                  0.0F,
-                  ny,
-                  0.0F,
-                  leather,
-                  false
-               );
-            }
-         }
-
-         g.tube(0.0F, 0.0F, 0.0F, 0.0F, -0.26F, 0.0F, 0.225F, 0.19F, 32, LEATHER, leather, false);
-         g.push();
-         g.translate(0.0F, -0.26F, 0.0F);
-         g.ellipsoid(0.19F, 0.06F, 0.17F, 24, 8, LEATHER, mul(leather, 0.92F), false, 0.0F);
-         g.pop();
-         g.tube(0.0F, -0.01F, 0.0F, 0.0F, -0.06F, 0.0F, 0.229F, 0.226F, 32, PLAIN, mul(tint, 0.85F), false);
-      }
-   }
-
-   private static void ears(Geo g, boolean glow, int tint, boolean fox, float time, int seed) {
-      if (!glow) {
-         float twitch = (float)Math.max(0.0, Math.sin(time * 1.3F + seed) - 0.92) * 4.0F;
-
-         for (int side = -1; side <= 1; side += 2) {
-            g.push();
-            g.translate(side * 0.15F, 0.02F, 0.02F);
-            g.rotZ(side * (fox ? 0.32F : 0.26F) + side * twitch * 0.15F);
-            g.rotX(-0.12F);
-            g.scale(1.0F, 1.0F, 0.42F);
-            float h = fox ? 0.27F : 0.2F;
-            float w = fox ? 0.11F : 0.095F;
-            int outer = fox ? -1 : mul(tint, 1.0F);
-            g.cone(w, h, 18, fox ? FOX : FUR, outer, false);
-            g.translate(0.0F, -0.015F, -0.055F);
-            g.scale(0.7F, 0.82F, 0.5F);
-            g.cone(w, h, 14, fox ? FUR : LINING, -1, false);
-            g.pop();
-         }
-      }
-   }
-
-   private static void bunnyEars(Geo g, boolean glow, int tint, float time, int seed) {
-      if (!glow) {
-         for (int side = -1; side <= 1; side += 2) {
-            float sway = (float)Math.sin(time * 1.8F + seed + side) * 0.06F;
-            g.push();
-            g.translate(side * 0.1F, 0.0F, 0.04F);
-            g.rotZ(side * 0.14F + sway);
-            g.rotX(0.12F + (side > 0 ? 0.25F : 0.0F));
-            g.translate(0.0F, -0.22F, 0.0F);
-            g.ellipsoid(0.065F, 0.24F, 0.03F, 18, 12, FUR, mul(tint, 1.0F), false, 0.0F);
-            g.translate(0.0F, 0.01F, -0.02F);
-            g.ellipsoid(0.042F, 0.19F, 0.015F, 14, 10, LINING, -1, false, 0.0F);
-            g.pop();
-         }
-      }
-   }
-
-   private static void horns(Geo g, boolean glow, int tint, float time) {
-      int n = 6;
-
-      for (int side = -1; side <= 1; side += 2) {
-         float[][] pts = new float[n + 1][3];
-
-         for (int i = 0; i <= n; i++) {
-            float t = (float)i / n;
-            pts[i][0] = side * (0.17F + 0.16F * t);
-            pts[i][1] = -0.22F * (float)Math.sin(t * Math.PI * 0.65) - 0.04F * t;
-            pts[i][2] = -0.08F + 0.24F * t * t;
-         }
-
-         if (!glow) {
-            chain(g, pts, taper(n, 0.065F, 0.004F, 1.1F), HORN, -1, false);
+   private static void buildBunnyEars(List<VoxelBox> out, int acc, float time, int seed) {
+      int pink = 0xFFF5A9BC;
+      float sway = (float)Math.sin(time * 1.9F + seed) * 0.02F;
+      add(out, -0.27F, -0.05F, -0.06F, 0.27F, 0.02F, 0.06F, mul(acc, 0.85F), false);
+      for (int s = -1; s <= 1; s += 2) {
+         float bx = s * 0.135F;
+         // Tall cubic bunny ear base
+         add(out, bx - 0.068F, -0.26F, -0.04F, bx + 0.068F, -0.03F, 0.06F, acc, false);
+         add(out, bx - 0.042F, -0.24F, -0.056F, bx + 0.042F, -0.06F, -0.025F, pink, false);
+         if (s > 0) {
+            // Playful bent right ear tip
+            add(out, bx - 0.064F + sway, -0.38F, -0.04F, bx + 0.064F + sway, -0.26F, 0.06F, acc, false);
+            add(out, bx - 0.062F + sway, -0.44F, -0.17F, bx + 0.062F + sway, -0.34F, 0.02F, acc, false);
+            add(out, bx - 0.038F + sway, -0.355F, -0.178F, bx + 0.038F + sway, -0.335F, -0.02F, pink, false);
          } else {
-            float pulse = 0.55F + 0.45F * (float)Math.sin(time * 2.0F + side);
-            float[] tip = pts[n];
-            g.push();
-            g.translate(tip[0], tip[1], tip[2]);
-            g.rotY(time);
-            g.card(0.1F, 0.1F, DOT, argb(tint, 0.55F * pulse), true);
-            g.rotY((float) (Math.PI / 2));
-            g.card(0.1F, 0.1F, DOT, argb(tint, 0.55F * pulse), true);
-            g.pop();
+            add(out, bx - 0.064F - sway, -0.46F, -0.04F, bx + 0.064F - sway, -0.26F, 0.06F, acc, false);
+            add(out, bx - 0.040F - sway, -0.43F, -0.056F, bx + 0.040F - sway, -0.26F, -0.025F, pink, false);
          }
       }
    }
 
-   private static void headphones(Geo g, boolean glow, int tint, float time) {
-      int n = 10;
-      float[][] arc = new float[n + 1][3];
-
-      for (int i = 0; i <= n; i++) {
-         double a = Math.PI * i / n;
-         arc[i][0] = (float)Math.cos(a) * 0.29F;
-         arc[i][1] = 0.24F - (float)Math.sin(a) * 0.3F;
-         arc[i][2] = 0.0F;
+   private static void buildDevilHorns(List<VoxelBox> out, int acc, float time) {
+      int base = 0xFF33161E;
+      int mid = 0xFF5A1D2C;
+      int tip = mul(acc, 1.0F);
+      float pulse = 0.65F + 0.35F * (float)Math.sin(time * 2.3F);
+      for (int s = -1; s <= 1; s += 2) {
+         // 4-step curved blocky horn sweeping outward & up
+         add(out, s * 0.14F, -0.08F, -0.16F, s * 0.26F, 0.02F, -0.04F, base, false);
+         add(out, s * 0.20F, -0.16F, -0.13F, s * 0.31F, -0.06F, -0.02F, mid, false);
+         add(out, s * 0.25F, -0.26F, -0.10F, s * 0.34F, -0.15F, 0.01F, mid, false);
+         add(out, s * 0.27F, -0.35F, -0.05F, s * 0.34F, -0.25F, 0.04F, tip, false);
+         // Small glowing accent cube on tip
+         add(out, s * 0.265F, -0.365F, -0.055F, s * 0.345F, -0.31F, 0.045F, argb(acc, 0.85F * pulse), true);
       }
+   }
 
-      if (!glow) {
-         float[] r = new float[n + 1];
-         Arrays.fill(r, 0.022F);
-         chain(g, arc, r, FELT, -1, false);
+   private static void buildHeadphones(List<VoxelBox> out, int acc, float time) {
+      int dark = 0xFF1E1E28;
+      int cushion = 0xFF2B2B38;
+      float pulse = 0.72F + 0.28F * (float)Math.sin(time * 3.0F);
+      // Segmented cubic arch headband over the head (y=0 top, y=+0.24 ears)
+      add(out, -0.22F, -0.08F, -0.06F, 0.22F, -0.02F, 0.06F, dark, false);
+      add(out, -0.29F, -0.05F, -0.055F, -0.21F, 0.18F, 0.055F, dark, false);
+      add(out, 0.21F, -0.05F, -0.055F, 0.29F, 0.18F, 0.055F, dark, false);
+      // Top accent pad
+      add(out, -0.14F, -0.095F, -0.05F, 0.14F, -0.075F, 0.05F, acc, false);
+      // Thick cubic earcups on both sides
+      for (int s = -1; s <= 1; s += 2) {
+         float xIn = s * 0.245F;
+         float xMid = s * 0.295F;
+         float xOut = s * 0.365F;
+         add(out, xIn, 0.15F, -0.11F, xMid, 0.36F, 0.11F, cushion, false);
+         add(out, xMid, 0.13F, -0.125F, xOut, 0.38F, 0.125F, dark, false);
+         // Accent LED square ring on outer earcup face
+         float xLed1 = s * 0.362F;
+         float xLed2 = s * 0.380F;
+         add(out, xLed1, 0.175F, -0.08F, xLed2, 0.335F, 0.08F, argb(acc, 0.90F * pulse), true);
+      }
+   }
 
-         for (int side = -1; side <= 1; side += 2) {
-            g.push();
-            g.translate(side * 0.27F, 0.25F, 0.0F);
-            g.rotZ((float) (Math.PI / 2));
-            g.tube(0.0F, 0.0F, 0.0F, 0.0F, side * -0.07F, 0.0F, 0.11F, 0.1F, 28, PLAIN, mul(tint, 0.95F), false);
-            g.tube(0.0F, side * 0.01F, 0.0F, 0.0F, side * 0.035F, 0.0F, 0.105F, 0.095F, 28, FELT, -1, false);
-            g.pop();
-         }
-      } else {
-         float pulse = 0.6F + 0.4F * (float)Math.sin(time * 3.0F);
-
-         for (int side = -1; side <= 1; side += 2) {
-            g.push();
-            g.translate(side * 0.342F, 0.25F, 0.0F);
-            g.rotZ((float) (Math.PI / 2));
-            g.annulus(0.06F, 0.1F, 28, BAND, argb(tint, 0.8F * pulse), true);
-            g.pop();
+   private static void buildCrown(List<VoxelBox> out, int acc) {
+      int gold = 0xFFF2C94C;
+      int goldDark = 0xFFD1A028;
+      // Base cubic gold band wrapping head
+      add(out, -0.28F, -0.12F, -0.28F, 0.28F, -0.02F, 0.28F, goldDark, false);
+      add(out, -0.28F, -0.12F, -0.28F, 0.28F, -0.09F, 0.28F, gold, false);
+      // 4 corner spires + 4 midpoint spires
+      float[] pts = {-0.24F, 0.0F, 0.24F};
+      for (float px : pts) {
+         for (float pz : pts) {
+            if (px == 0.0F && pz == 0.0F) continue;
+            float h = (px == 0.0F || pz == 0.0F) ? 0.24F : 0.20F;
+            add(out, px - 0.045F, -h, pz - 0.045F, px + 0.045F, -0.11F, pz + 0.045F, gold, false);
          }
       }
+      // Accent voxel gems around band
+      add(out, -0.045F, -0.10F, -0.30F, 0.045F, -0.04F, -0.275F, acc, false);
+      add(out, -0.045F, -0.10F, 0.275F, 0.045F, -0.04F, 0.30F, acc, false);
+      add(out, -0.30F, -0.10F, -0.045F, -0.275F, -0.04F, 0.045F, acc, false);
+      add(out, 0.275F, -0.10F, -0.045F, 0.30F, -0.04F, 0.045F, acc, false);
    }
 }

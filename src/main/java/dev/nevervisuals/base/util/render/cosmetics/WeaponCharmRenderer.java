@@ -8,6 +8,7 @@ import dev.nevervisuals.implement.features.modules.cosmetics.WeaponCharms;
 import dev.nevervisuals.implement.features.modules.cosmetics.WeaponCharms.WeaponType;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
@@ -26,26 +27,17 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * First-person 3D weapon charm renderer with damped spring-pendulum physics.
- * Supports swords, axes, bow, crossbow, mace, and trident (main hand + optional offhand).
+ * 1:1 3D voxel weapon charm renderer with dark-iron curved collar ring, silver U-clasp,
+ * all 10 charms from the reference video, and damped spring-pendulum physics.
  */
 public final class WeaponCharmRenderer {
    private static final Identifier WHITE_ID = Identifier.fromNamespaceAndPath("nevervisuals", "dynamic/charm_white");
    private static volatile boolean whiteTextureRegistered = false;
-   private static final Map<String, List<Box>> MESH_CACHE = new java.util.HashMap<>();
+   private static final Map<String, List<Box>> MESH_CACHE = new HashMap<>();
+   private static final List<Box> RING_CACHE = buildRingBoxes();
    private static final Map<InteractionHand, PendulumState> STATES = new EnumMap<>(InteractionHand.class);
 
-   private static Identifier getWhiteTexture() {
-      if (!whiteTextureRegistered) {
-         Minecraft mc = Minecraft.getInstance();
-         if (mc != null && mc.getTextureManager() != null) {
-            NativeImage img = new NativeImage(NativeImage.Format.RGBA, 1, 1, false);
-            img.setPixel(0, 0, 0xFFFFFFFF);
-            mc.getTextureManager().register(WHITE_ID, new DynamicTexture(() -> "nevervisuals_charm_white", img));
-            whiteTextureRegistered = true;
-         }
-      }
-      return WHITE_ID;
+   public record Box(float x1, float y1, float z1, float x2, float y2, float z2, int argb) {
    }
 
    private static final class PendulumState {
@@ -60,10 +52,28 @@ public final class WeaponCharmRenderer {
       boolean init;
    }
 
-   private record Box(float x1, float y1, float z1, float x2, float y2, float z2, int argb) {
+   private WeaponCharmRenderer() {
    }
 
-   private WeaponCharmRenderer() {
+   private static Identifier getWhiteTexture() {
+      if (!whiteTextureRegistered) {
+         Minecraft mc = Minecraft.getInstance();
+         if (mc != null && mc.getTextureManager() != null) {
+            NativeImage img = new NativeImage(NativeImage.Format.RGBA, 1, 1, false);
+            img.setPixel(0, 0, 0xFFFFFFFF);
+            mc.getTextureManager().register(WHITE_ID, new DynamicTexture(() -> "nevervisuals_charm_white", img));
+            whiteTextureRegistered = true;
+         }
+      }
+      return WHITE_ID;
+   }
+
+   public static List<Box> getRingBoxes() {
+      return RING_CACHE;
+   }
+
+   public static List<Box> getCharmBoxes(String name) {
+      return MESH_CACHE.computeIfAbsent(name == null ? "Дракончик" : name, WeaponCharmRenderer::buildCharmMesh);
    }
 
    public static void renderInHand(
@@ -97,19 +107,18 @@ public final class WeaponCharmRenderer {
       boolean rightHand = displayContext == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
       float side = rightHand ? 1.0F : -1.0F;
 
-      // Weapon-specific anchor offsets in first-person item space (raised into clear viewport)
       float ax;
       float ay;
       float az;
       switch (type) {
          case SWORD -> {
-            ax = -0.07F * side;
-            ay = 0.18F;
+            ax = -0.06F * side;
+            ay = 0.16F;
             az = 0.02F;
          }
          case AXE -> {
             ax = -0.05F * side;
-            ay = 0.22F;
+            ay = 0.21F;
             az = 0.0F;
          }
          case BOW -> {
@@ -142,29 +151,40 @@ public final class WeaponCharmRenderer {
       PendulumState st = STATES.computeIfAbsent(hand, h -> new PendulumState());
       updatePhysics(st, player, swingProgress, side, mod.swingPhysics.isValue());
 
-      float s = mod.scale.getValue() * 0.115F;
+      float s = mod.scale.getValue() * 0.12F;
       boolean showChain = mod.showChain.isValue();
-      String charmName = mod.charm.getSelected();
-      List<Box> boxes = MESH_CACHE.computeIfAbsent(charmName, WeaponCharmRenderer::buildCharmMesh);
+      List<Box> boxes = getCharmBoxes(mod.charm.getSelected());
       int lit = LightTexture.pack(Math.max(12, LightTexture.block(light)), Math.max(12, LightTexture.sky(light)));
+      int overlay = OverlayTexture.NO_OVERLAY;
 
+      // Dark-iron collar ring fixed slightly closer to weapon guard
+      if (showChain) {
+         matrices.pushPose();
+         matrices.translate(ax, ay, az);
+         matrices.scale(s, s, s);
+         queue.submitCustomGeometry(matrices, RenderTypes.entityCutoutNoCull(getWhiteTexture()), (pose, vc) -> {
+            for (Box b : RING_CACHE) {
+               emitBox(pose, vc, b.x1, b.y1, b.z1, b.x2, b.y2, b.z2, b.argb, lit, overlay);
+            }
+         });
+         matrices.popPose();
+      }
+
+      // Swinging charm suspended from the clasp hook
       matrices.pushPose();
       matrices.translate(ax, ay, az);
       matrices.mulPose(Axis.XP.rotationDegrees(st.angX));
       matrices.mulPose(Axis.ZP.rotationDegrees(st.angZ));
       matrices.scale(s, s, s);
-
-      final int overlay = OverlayTexture.NO_OVERLAY;
       queue.submitCustomGeometry(matrices, RenderTypes.entityCutoutNoCull(getWhiteTexture()), (pose, vc) -> {
          if (showChain) {
-            emitChain(pose, vc, lit, overlay);
+            emitClasp(pose, vc, lit, overlay);
          }
-         float dropY = showChain ? -0.85F : -0.25F;
+         float dropY = showChain ? -0.92F : -0.25F;
          for (Box b : boxes) {
             emitBox(pose, vc, b.x1, b.y1 + dropY, b.z1, b.x2, b.y2 + dropY, b.z2, b.argb, lit, overlay);
          }
       });
-
       matrices.popPose();
    }
 
@@ -200,12 +220,11 @@ public final class WeaponCharmRenderer {
       st.lastSwing = swingProgress;
 
       Vec3 vel = player.getDeltaMovement();
-      float horizSpeed = (float) Math.hypot(vel.x, vel.z);
+      float horizSpeed = (float)Math.hypot(vel.x, vel.z);
       float timeSec = (now % 600_000_000_000L) * 1.0E-9F;
 
-      // External impulses from camera turn, movement, jumping/falling, weapon swing, and subtle idle sway
-      float targetX = Mth.clamp((float) (-vel.y * 55.0) + dPitch * 1.6F + (dSwing > 0.0F ? dSwing * 140.0F : 0.0F) + Mth.sin(timeSec * 2.1F) * 2.8F, -45.0F, 45.0F);
-      float targetZ = Mth.clamp(dYaw * 1.8F + (horizSpeed * 42.0F * Mth.sin(timeSec * 7.5F) * side) + Mth.cos(timeSec * 1.7F) * 3.2F * side, -45.0F, 45.0F);
+      float targetX = Mth.clamp((float)(-vel.y * 55.0) + dPitch * 1.6F + (dSwing > 0.0F ? dSwing * 145.0F : 0.0F) + Mth.sin(timeSec * 2.1F) * 2.8F, -45.0F, 45.0F);
+      float targetZ = Mth.clamp(dYaw * 1.85F + (horizSpeed * 44.0F * Mth.sin(timeSec * 7.5F) * side) + Mth.cos(timeSec * 1.7F) * 3.2F * side, -45.0F, 45.0F);
 
       float stiffness = 92.0F;
       float damping = 10.5F;
@@ -215,15 +234,39 @@ public final class WeaponCharmRenderer {
       st.angZ = Mth.clamp(st.angZ + st.velZ * dt, -48.0F, 48.0F);
    }
 
-   private static void emitChain(PoseStack.Pose pose, VertexConsumer vc, int light, int overlay) {
-      // Mounting ring at weapon anchor
-      emitBox(pose, vc, -0.14F, -0.14F, -0.14F, 0.14F, 0.14F, 0.14F, 0xFF3A3F4B, light, overlay);
-      // 3 alternating vertical links descending from y = -0.14 to y = -1.10
-      emitBox(pose, vc, -0.07F, -0.46F, -0.05F, 0.07F, -0.14F, 0.05F, 0xFF555C6B, light, overlay);
-      emitBox(pose, vc, -0.05F, -0.78F, -0.07F, 0.05F, -0.44F, 0.07F, 0xFF2B2F3A, light, overlay);
-      emitBox(pose, vc, -0.07F, -1.10F, -0.05F, 0.07F, -0.76F, 0.05F, 0xFF555C6B, light, overlay);
-      // Top hook connecting to charm
-      emitBox(pose, vc, -0.09F, -1.26F, -0.09F, 0.09F, -1.06F, 0.09F, 0xFF3A3F4B, light, overlay);
+   /**
+    * 1:1 curved dark-iron voxel ring/collar hugging the weapon hilt/crossguard.
+    */
+   private static List<Box> buildRingBoxes() {
+      List<Box> ring = new ArrayList<>();
+      int darkIron = 0xFF2B2E38;
+      int midIron  = 0xFF3E4352;
+      int segs = 8;
+      float rx = 0.28F;
+      float ry = 0.34F;
+      for (int i = 0; i < segs; i++) {
+         double a = Math.PI * 2.0 * i / segs;
+         float cx = (float)Math.cos(a) * rx;
+         float cy = (float)Math.sin(a) * ry + 0.14F;
+         int col = (i & 1) == 0 ? darkIron : midIron;
+         add(ring, cx - 0.085F, cy - 0.085F, -0.08F, cx + 0.085F, cy + 0.085F, 0.08F, col);
+      }
+      // Small lower eyelet link joining the ring to the silver clasp
+      add(ring, -0.08F, -0.34F, -0.08F, 0.08F, -0.16F, 0.08F, midIron);
+      return ring;
+   }
+
+   /**
+    * Metallic silver U-shaped clasp/eyelet anchored directly into the top of the charm.
+    */
+   private static void emitClasp(PoseStack.Pose pose, VertexConsumer vc, int light, int overlay) {
+      int silver = 0xFFBAC2D0;
+      int highlight = 0xFFD9E0EC;
+      // Top crossbar
+      emitBox(pose, vc, -0.11F, -0.36F, -0.07F, 0.11F, -0.26F, 0.07F, highlight, light, overlay);
+      // Left & right prongs plunging into charm head
+      emitBox(pose, vc, -0.11F, -0.60F, -0.06F, -0.03F, -0.26F, 0.06F, silver, light, overlay);
+      emitBox(pose, vc, 0.03F, -0.60F, -0.06F, 0.11F, -0.26F, 0.06F, silver, light, overlay);
    }
 
    private static List<Box> buildCharmMesh(String name) {
@@ -231,57 +274,158 @@ public final class WeaponCharmRenderer {
       String key = name == null ? "" : name.trim();
       switch (key) {
          case "Дракончик" -> {
-            // Emerald-teal chibi dragon
-            add(list, -0.34F, -0.40F, -0.28F, 0.34F, 0.16F, 0.28F, 0xFF26A678); // body
-            add(list, -0.24F, -0.36F, 0.24F, 0.24F, 0.08F, 0.30F, 0xFF7CF2C6);  // belly
-            add(list, -0.38F, 0.12F, -0.34F, 0.38F, 0.64F, 0.34F, 0xFF26A678);  // head
-            add(list, -0.20F, 0.16F, 0.32F, 0.20F, 0.38F, 0.50F, 0xFF1E8762);   // snout
-            add(list, -0.34F, 0.64F, -0.18F, -0.16F, 0.90F, 0.00F, 0xFFE8D49E); // left horn
-            add(list, 0.16F, 0.64F, -0.18F, 0.34F, 0.90F, 0.00F, 0xFFE8D49E);   // right horn
-            add(list, -0.29F, 0.36F, 0.33F, -0.11F, 0.50F, 0.37F, 0xFFFFF275);  // left eye
-            add(list, 0.11F, 0.36F, 0.33F, 0.29F, 0.50F, 0.37F, 0xFFFFF275);    // right eye
-            add(list, -0.24F, 0.38F, 0.36F, -0.16F, 0.46F, 0.39F, 0xFF16181D);  // pupil L
-            add(list, 0.16F, 0.38F, 0.36F, 0.24F, 0.46F, 0.39F, 0xFF16181D);    // pupil R
-            add(list, -0.60F, -0.18F, -0.22F, -0.34F, 0.12F, -0.02F, 0xFF186E50); // wing L
-            add(list, 0.34F, -0.18F, -0.22F, 0.60F, 0.12F, -0.02F, 0xFF186E50);   // wing R
-            add(list, -0.14F, -0.36F, -0.66F, 0.14F, -0.16F, -0.28F, 0xFF1E8762); // tail
-            add(list, -0.30F, -0.58F, -0.14F, -0.10F, -0.40F, 0.16F, 0xFF1E8762); // foot L
-            add(list, 0.10F, -0.58F, -0.14F, 0.30F, -0.40F, 0.16F, 0xFF1E8762);   // foot R
+            // 1:1 emerald-mint chibi dragon from reference video close-up
+            add(list, -0.34F, -0.38F, -0.28F, 0.34F, 0.14F, 0.28F, 0xFF28A878); // body
+            add(list, -0.22F, -0.34F, 0.24F, 0.22F, 0.08F, 0.30F, 0xFF8EF5CF);  // belly
+            add(list, -0.38F, 0.10F, -0.34F, 0.38F, 0.62F, 0.34F, 0xFF3ED69E);  // mint head
+            add(list, -0.22F, 0.12F, 0.32F, 0.22F, 0.36F, 0.52F, 0xFF5AE8B5);   // snout
+            add(list, -0.15F, 0.24F, 0.50F, -0.06F, 0.31F, 0.55F, 0xFF184D3A);  // nostril L
+            add(list, 0.06F, 0.24F, 0.50F, 0.15F, 0.31F, 0.55F, 0xFF184D3A);    // nostril R
+            // Segmented cream horns flanking the silver clasp
+            add(list, -0.33F, 0.62F, -0.16F, -0.17F, 0.80F, 0.02F, 0xFFEFE3B4);
+            add(list, -0.31F, 0.80F, -0.14F, -0.19F, 0.94F, 0.00F, 0xFFD9CA93);
+            add(list, 0.17F, 0.62F, -0.16F, 0.33F, 0.80F, 0.02F, 0xFFEFE3B4);
+            add(list, 0.19F, 0.80F, -0.14F, 0.31F, 0.94F, 0.00F, 0xFFD9CA93);
+            // Side mini ears
+            add(list, -0.46F, 0.34F, -0.08F, -0.38F, 0.48F, 0.06F, 0xFF28A878);
+            add(list, 0.38F, 0.34F, -0.08F, 0.46F, 0.48F, 0.06F, 0xFF28A878);
+            // Cute eyes + pink cheek blushes
+            add(list, -0.30F, 0.34F, 0.33F, -0.12F, 0.48F, 0.37F, 0xFFFFEA70);
+            add(list, 0.12F, 0.34F, 0.33F, 0.30F, 0.48F, 0.37F, 0xFFFFEA70);
+            add(list, -0.25F, 0.36F, 0.36F, -0.17F, 0.46F, 0.40F, 0xFF16181D);
+            add(list, 0.17F, 0.36F, 0.36F, 0.25F, 0.46F, 0.40F, 0xFF16181D);
+            add(list, -0.36F, 0.18F, 0.33F, -0.22F, 0.27F, 0.37F, 0xFFFF8AA8);
+            add(list, 0.22F, 0.18F, 0.33F, 0.36F, 0.27F, 0.37F, 0xFFFF8AA8);
+            // Wings, tail, paws
+            add(list, -0.58F, -0.16F, -0.22F, -0.34F, 0.10F, -0.02F, 0xFF1E7E5B);
+            add(list, 0.34F, -0.16F, -0.22F, 0.58F, 0.10F, -0.02F, 0xFF1E7E5B);
+            add(list, -0.13F, -0.34F, -0.64F, 0.13F, -0.16F, -0.28F, 0xFF28A878);
+            add(list, -0.30F, -0.56F, -0.14F, -0.10F, -0.38F, 0.16F, 0xFF1E7E5B);
+            add(list, 0.10F, -0.56F, -0.14F, 0.30F, -0.38F, 0.16F, 0xFF1E7E5B);
          }
          case "Лягушонок" -> {
-            // Cute lime frog
-            add(list, -0.42F, -0.36F, -0.34F, 0.42F, 0.24F, 0.34F, 0xFF67D94A); // body
-            add(list, -0.30F, -0.32F, 0.30F, 0.30F, 0.08F, 0.38F, 0xFFBDF598);  // belly
-            add(list, -0.38F, 0.22F, 0.04F, -0.12F, 0.46F, 0.30F, 0xFF67D94A);  // eye bump L
-            add(list, 0.12F, 0.22F, 0.04F, 0.38F, 0.46F, 0.30F, 0xFF67D94A);    // eye bump R
-            add(list, -0.34F, 0.28F, 0.26F, -0.16F, 0.42F, 0.33F, 0xFFFFFFFF);  // sclera L
-            add(list, 0.16F, 0.28F, 0.26F, 0.34F, 0.42F, 0.33F, 0xFFFFFFFF);    // sclera R
-            add(list, -0.29F, 0.31F, 0.32F, -0.21F, 0.39F, 0.35F, 0xFF16181D);  // pupil L
-            add(list, 0.21F, 0.31F, 0.32F, 0.29F, 0.39F, 0.35F, 0xFF16181D);    // pupil R
-            add(list, -0.38F, 0.02F, 0.33F, -0.22F, 0.14F, 0.37F, 0xFFFF8AA8);  // cheek L
-            add(list, 0.22F, 0.02F, 0.33F, 0.38F, 0.14F, 0.37F, 0xFFFF8AA8);    // cheek R
-            add(list, -0.50F, -0.44F, -0.22F, -0.34F, -0.20F, 0.20F, 0xFF4EB835); // leg L
-            add(list, 0.34F, -0.44F, -0.22F, 0.50F, -0.20F, 0.20F, 0xFF4EB835);   // leg R
+            // 1:1 lime frog from reference video close-up
+            add(list, -0.44F, -0.34F, -0.34F, 0.44F, 0.28F, 0.34F, 0xFF7BE048); // lime body/head
+            add(list, -0.32F, -0.30F, 0.28F, 0.32F, 0.06F, 0.38F, 0xFFC5F79C);  // pale belly
+            // Raised eye turrets
+            add(list, -0.40F, 0.26F, 0.02F, -0.12F, 0.50F, 0.32F, 0xFF7BE048);
+            add(list, 0.12F, 0.26F, 0.02F, 0.40F, 0.50F, 0.32F, 0xFF7BE048);
+            add(list, -0.36F, 0.30F, 0.28F, -0.16F, 0.46F, 0.36F, 0xFFFFFFFF);
+            add(list, 0.16F, 0.30F, 0.28F, 0.36F, 0.46F, 0.36F, 0xFFFFFFFF);
+            add(list, -0.30F, 0.33F, 0.34F, -0.22F, 0.43F, 0.39F, 0xFF14161B);
+            add(list, 0.22F, 0.33F, 0.34F, 0.30F, 0.43F, 0.39F, 0xFF14161B);
+            // Wide dark frog smile & pink blush cheeks
+            add(list, -0.24F, 0.08F, 0.33F, 0.24F, 0.15F, 0.39F, 0xFF1F3D14);
+            add(list, -0.40F, 0.06F, 0.33F, -0.25F, 0.17F, 0.38F, 0xFFFF8AA8);
+            add(list, 0.25F, 0.06F, 0.33F, 0.40F, 0.17F, 0.38F, 0xFFFF8AA8);
+            // Stubby dark-green feet
+            add(list, -0.52F, -0.46F, -0.20F, -0.34F, -0.22F, 0.22F, 0xFF4FB330);
+            add(list, 0.34F, -0.46F, -0.20F, 0.52F, -0.22F, 0.22F, 0xFF4FB330);
+         }
+         case "Осьминожка" -> {
+            // Cute pink/magenta cubic octopus
+            add(list, -0.38F, -0.04F, -0.38F, 0.38F, 0.58F, 0.38F, 0xFFEB4CA6); // dome head
+            add(list, -0.28F, 0.56F, -0.28F, 0.28F, 0.68F, 0.28F, 0xFFF26BB8);  // rounded top
+            add(list, -0.30F, -0.06F, 0.30F, 0.30F, 0.18F, 0.40F, 0xFFFFB3DE);  // belly front
+            // Big cute eyes with pixel sparkles
+            add(list, -0.28F, 0.20F, 0.37F, -0.10F, 0.38F, 0.42F, 0xFF1A1420);
+            add(list, 0.10F, 0.20F, 0.37F, 0.28F, 0.38F, 0.42F, 0xFF1A1420);
+            add(list, -0.26F, 0.30F, 0.41F, -0.20F, 0.36F, 0.44F, 0xFFFFFFFF);
+            add(list, 0.12F, 0.30F, 0.41F, 0.18F, 0.36F, 0.44F, 0xFFFFFFFF);
+            // Blush cheeks
+            add(list, -0.35F, 0.10F, 0.36F, -0.24F, 0.18F, 0.41F, 0xFFFF9EC4);
+            add(list, 0.24F, 0.10F, 0.36F, 0.35F, 0.18F, 0.41F, 0xFFFF9EC4);
+            // 6 chunky curling tentacles below
+            float[][] legs = {
+               {-0.36F, 0.18F}, {0.18F, 0.18F},
+               {-0.40F, -0.08F}, {0.22F, -0.08F},
+               {-0.26F, -0.34F}, {0.08F, -0.34F}
+            };
+            for (int i = 0; i < legs.length; i++) {
+               float lx = legs[i][0], lz = legs[i][1];
+               int tc = (i % 2 == 0) ? 0xFFD63890 : 0xFFEB4CA6;
+               add(list, lx, -0.44F, lz, lx + 0.18F, -0.04F, lz + 0.18F, tc);
+            }
+         }
+         case "Клубничка" -> {
+            // Vivid red voxel strawberry with seeds & leafy calyx crown
+            add(list, -0.34F, -0.14F, -0.34F, 0.34F, 0.40F, 0.34F, 0xFFE63946);
+            add(list, -0.26F, -0.42F, -0.26F, 0.26F, -0.14F, 0.26F, 0xFFC92A37);
+            add(list, -0.16F, -0.54F, -0.16F, 0.16F, -0.42F, 0.16F, 0xFFB0222E);
+            // Leafy green calyx crown + stem
+            add(list, -0.38F, 0.38F, -0.38F, 0.38F, 0.50F, 0.38F, 0xFF47C45A);
+            add(list, -0.24F, 0.50F, -0.24F, 0.24F, 0.58F, 0.24F, 0xFF34A847);
+            add(list, -0.07F, 0.58F, -0.07F, 0.07F, 0.72F, 0.07F, 0xFF288538);
+            // Seed pixels
+            int seed = 0xFFFFE599;
+            add(list, -0.22F, 0.18F, 0.33F, -0.14F, 0.26F, 0.37F, seed);
+            add(list, 0.14F, 0.18F, 0.33F, 0.22F, 0.26F, 0.37F, seed);
+            add(list, -0.04F, -0.02F, 0.33F, 0.04F, 0.06F, 0.37F, seed);
+            add(list, -0.16F, -0.30F, 0.25F, -0.08F, -0.22F, 0.29F, seed);
+            add(list, 0.08F, -0.30F, 0.25F, 0.16F, -0.22F, 0.29F, seed);
+            add(list, -0.22F, 0.16F, -0.37F, -0.14F, 0.24F, -0.33F, seed);
+            add(list, 0.14F, 0.16F, -0.37F, 0.22F, 0.24F, -0.33F, seed);
+         }
+         case "Медвежонок" -> {
+            // Warm cocoa teddy bear
+            int fur = 0xFF8D5524;
+            int dark = 0xFF6B3E17;
+            int tan = 0xFFD9AE7E;
+            add(list, -0.34F, -0.38F, -0.24F, 0.34F, 0.12F, 0.24F, fur); // body
+            add(list, -0.22F, -0.32F, 0.20F, 0.22F, 0.04F, 0.28F, tan); // belly patch
+            add(list, -0.36F, 0.10F, -0.30F, 0.36F, 0.62F, 0.30F, fur); // head
+            // Round-blocky ears with tan inner
+            add(list, -0.44F, 0.50F, -0.14F, -0.20F, 0.76F, 0.14F, fur);
+            add(list, -0.38F, 0.56F, 0.11F, -0.24F, 0.70F, 0.16F, tan);
+            add(list, 0.20F, 0.50F, -0.14F, 0.44F, 0.76F, 0.14F, fur);
+            add(list, 0.24F, 0.56F, 0.11F, 0.38F, 0.70F, 0.16F, tan);
+            // Muzzle + nose + eyes
+            add(list, -0.18F, 0.16F, 0.28F, 0.18F, 0.36F, 0.42F, tan);
+            add(list, -0.07F, 0.26F, 0.41F, 0.07F, 0.34F, 0.46F, 0xFF1E140E);
+            add(list, -0.26F, 0.36F, 0.29F, -0.14F, 0.48F, 0.34F, 0xFF1E140E);
+            add(list, 0.14F, 0.36F, 0.29F, 0.26F, 0.48F, 0.34F, 0xFF1E140E);
+            // Arms & paws
+            add(list, -0.50F, -0.22F, -0.14F, -0.34F, 0.08F, 0.14F, dark);
+            add(list, 0.34F, -0.22F, -0.14F, 0.50F, 0.08F, 0.14F, dark);
+            add(list, -0.30F, -0.54F, -0.14F, -0.08F, -0.38F, 0.18F, dark);
+            add(list, 0.08F, -0.54F, -0.14F, 0.30F, -0.38F, 0.18F, dark);
+         }
+         case "Онигири" -> {
+            // Stepped triangular white rice-ball pyramid with dark nori wrap
+            int rice = 0xFFF4F6FA;
+            int riceD = 0xFFE3E7F0;
+            int nori = 0xFF1F2B25;
+            add(list, -0.44F, -0.34F, -0.22F, 0.44F, 0.04F, 0.22F, rice);
+            add(list, -0.34F, 0.04F, -0.20F, 0.34F, 0.28F, 0.20F, riceD);
+            add(list, -0.20F, 0.28F, -0.18F, 0.20F, 0.48F, 0.18F, rice);
+            add(list, -0.10F, 0.48F, -0.14F, 0.10F, 0.60F, 0.14F, riceD);
+            // Dark nori seaweed wrap across bottom center
+            add(list, -0.22F, -0.36F, -0.24F, 0.22F, -0.04F, 0.24F, nori);
+            // Kawaii dot eyes + blush
+            add(list, -0.24F, 0.08F, 0.20F, -0.14F, 0.18F, 0.25F, 0xFF181920);
+            add(list, 0.14F, 0.08F, 0.20F, 0.24F, 0.18F, 0.25F, 0xFF181920);
+            add(list, -0.32F, 0.02F, 0.20F, -0.22F, 0.10F, 0.24F, 0xFFFF9EC4);
+            add(list, 0.22F, 0.02F, 0.20F, 0.32F, 0.10F, 0.24F, 0xFFFF9EC4);
          }
          case "Слаймик" -> {
-            // Minecraft slime charm
-            add(list, -0.42F, -0.42F, -0.42F, 0.42F, 0.42F, 0.42F, 0xFF74E354); // outer cube
-            add(list, -0.24F, -0.24F, -0.24F, 0.24F, 0.24F, 0.44F, 0xFF42A828); // core tint front
-            add(list, -0.30F, 0.06F, 0.41F, -0.10F, 0.24F, 0.46F, 0xFF1A2E14);  // eye L
-            add(list, 0.10F, 0.06F, 0.41F, 0.30F, 0.24F, 0.46F, 0xFF1A2E14);    // eye R
-            add(list, -0.10F, -0.18F, 0.41F, 0.06F, -0.06F, 0.46F, 0xFF1A2E14); // mouth
-            add(list, -0.36F, 0.26F, 0.26F, -0.16F, 0.44F, 0.44F, 0xFFD8FFD0);  // highlight 1
-            add(list, 0.16F, -0.34F, 0.28F, 0.34F, -0.18F, 0.44F, 0xFFD8FFD0);  // highlight 2
+            // Vivid lime Minecraft slime charm
+            add(list, -0.42F, -0.42F, -0.42F, 0.42F, 0.42F, 0.42F, 0xFF76E852);
+            add(list, -0.24F, -0.24F, -0.24F, 0.24F, 0.24F, 0.44F, 0xFF3FA329);
+            add(list, -0.30F, 0.06F, 0.41F, -0.10F, 0.24F, 0.46F, 0xFF1A2E14);
+            add(list, 0.10F, 0.06F, 0.41F, 0.30F, 0.24F, 0.46F, 0xFF1A2E14);
+            add(list, -0.10F, -0.18F, 0.41F, 0.06F, -0.06F, 0.46F, 0xFF1A2E14);
+            add(list, -0.36F, 0.26F, 0.26F, -0.16F, 0.44F, 0.44F, 0xFFD8FFD0);
+            add(list, 0.16F, -0.34F, 0.28F, 0.34F, -0.18F, 0.44F, 0xFFD8FFD0);
          }
          case "Пряник" -> {
-            // Gingerbread man
-            add(list, -0.26F, -0.36F, -0.12F, 0.26F, 0.16F, 0.12F, 0xFFB8733A); // torso
-            add(list, -0.24F, 0.16F, -0.14F, 0.24F, 0.58F, 0.14F, 0xFFB8733A);  // head
-            add(list, -0.56F, -0.04F, -0.10F, -0.26F, 0.14F, 0.10F, 0xFFB8733A); // arm L
-            add(list, 0.26F, -0.04F, -0.10F, 0.56F, 0.14F, 0.10F, 0xFFB8733A);   // arm R
-            add(list, -0.24F, -0.66F, -0.10F, -0.04F, -0.36F, 0.10F, 0xFFB8733A); // leg L
-            add(list, 0.04F, -0.66F, -0.10F, 0.24F, -0.36F, 0.10F, 0xFFB8733A);   // leg R
-            // White icing accents
+            // Gingerbread cookie man with icing accents
+            add(list, -0.26F, -0.36F, -0.12F, 0.26F, 0.16F, 0.12F, 0xFFBC7438);
+            add(list, -0.24F, 0.16F, -0.14F, 0.24F, 0.58F, 0.14F, 0xFFBC7438);
+            add(list, -0.56F, -0.04F, -0.10F, -0.26F, 0.14F, 0.10F, 0xFFBC7438);
+            add(list, 0.26F, -0.04F, -0.10F, 0.56F, 0.14F, 0.10F, 0xFFBC7438);
+            add(list, -0.24F, -0.66F, -0.10F, -0.04F, -0.36F, 0.10F, 0xFFBC7438);
+            add(list, 0.04F, -0.66F, -0.10F, 0.24F, -0.36F, 0.10F, 0xFFBC7438);
+            // White icing
             add(list, -0.20F, 0.13F, -0.15F, 0.20F, 0.19F, 0.15F, 0xFFF6F6FA);
             add(list, -0.54F, -0.05F, -0.11F, -0.46F, 0.15F, 0.11F, 0xFFF6F6FA);
             add(list, 0.46F, -0.05F, -0.11F, 0.54F, 0.15F, 0.11F, 0xFFF6F6FA);
@@ -295,32 +439,30 @@ public final class WeaponCharmRenderer {
             add(list, -0.08F, -0.22F, 0.11F, 0.08F, -0.10F, 0.16F, 0xFF2EC460);
          }
          case "Ёлочный шар" -> {
-            // Festive faceted ruby bauble
-            add(list, -0.18F, 0.34F, -0.18F, 0.18F, 0.54F, 0.18F, 0xFFF4C430); // gold cap
-            add(list, -0.08F, 0.54F, -0.08F, 0.08F, 0.66F, 0.08F, 0xFFFFD166); // gold loop
-            add(list, -0.34F, -0.44F, -0.34F, 0.34F, 0.34F, 0.34F, 0xFFD62839); // main core
-            add(list, -0.44F, -0.30F, -0.30F, 0.44F, 0.20F, 0.30F, 0xFFD62839); // bevel X
-            add(list, -0.30F, -0.30F, -0.44F, 0.30F, 0.20F, 0.44F, 0xFFB51D2C); // bevel Z
-            add(list, -0.24F, -0.52F, -0.24F, 0.24F, 0.40F, 0.24F, 0xFFB51D2C); // bevel Y
-            add(list, -0.45F, -0.08F, -0.45F, 0.45F, 0.03F, 0.45F, 0xFFFFD166); // gold belt
-            add(list, -0.26F, 0.10F, 0.30F, -0.08F, 0.26F, 0.42F, 0xFFFFF5F5);  // specular glint
+            // Festive stepped ruby bauble with gold cap, band & white snowflake
+            add(list, -0.18F, 0.34F, -0.18F, 0.18F, 0.54F, 0.18F, 0xFFF4C430);
+            add(list, -0.08F, 0.54F, -0.08F, 0.08F, 0.66F, 0.08F, 0xFFFFD166);
+            add(list, -0.34F, -0.44F, -0.34F, 0.34F, 0.34F, 0.34F, 0xFFD92638);
+            add(list, -0.44F, -0.30F, -0.30F, 0.44F, 0.20F, 0.30F, 0xFFD92638);
+            add(list, -0.30F, -0.30F, -0.44F, 0.30F, 0.20F, 0.44F, 0xFFB51D2C);
+            add(list, -0.24F, -0.52F, -0.24F, 0.24F, 0.40F, 0.24F, 0xFFB51D2C);
+            add(list, -0.45F, -0.08F, -0.45F, 0.45F, 0.03F, 0.45F, 0xFFFFD166);
+            add(list, -0.26F, 0.12F, 0.32F, -0.08F, 0.26F, 0.44F, 0xFFFFFFFF);
          }
          default -> {
             // "Капибара" with tangerine on head
-            add(list, -0.38F, -0.42F, -0.46F, 0.38F, 0.20F, 0.36F, 0xFF9E6B43); // body
-            add(list, -0.32F, 0.06F, 0.16F, 0.32F, 0.56F, 0.72F, 0xFFA8744B);   // head
-            add(list, -0.26F, 0.08F, 0.66F, 0.26F, 0.40F, 0.90F, 0xFF5D3D26);   // snout
-            add(list, -0.10F, 0.24F, 0.89F, 0.10F, 0.34F, 0.93F, 0xFF1F1814);   // nose
-            add(list, -0.34F, 0.34F, 0.42F, -0.26F, 0.42F, 0.54F, 0xFF1F1814);  // eye L
-            add(list, 0.26F, 0.34F, 0.42F, 0.34F, 0.42F, 0.54F, 0xFF1F1814);    // eye R
-            add(list, -0.32F, 0.56F, 0.18F, -0.16F, 0.70F, 0.32F, 0xFF7A4F30);  // ear L
-            add(list, 0.16F, 0.56F, 0.18F, 0.32F, 0.70F, 0.32F, 0xFF7A4F30);    // ear R
-            // 4 paws
+            add(list, -0.38F, -0.42F, -0.46F, 0.38F, 0.20F, 0.36F, 0xFF9E6B43);
+            add(list, -0.32F, 0.06F, 0.16F, 0.32F, 0.56F, 0.72F, 0xFFA8744B);
+            add(list, -0.26F, 0.08F, 0.66F, 0.26F, 0.40F, 0.90F, 0xFF5D3D26);
+            add(list, -0.10F, 0.24F, 0.89F, 0.10F, 0.34F, 0.93F, 0xFF1F1814);
+            add(list, -0.34F, 0.34F, 0.42F, -0.26F, 0.42F, 0.54F, 0xFF1F1814);
+            add(list, 0.26F, 0.34F, 0.42F, 0.34F, 0.42F, 0.54F, 0xFF1F1814);
+            add(list, -0.32F, 0.56F, 0.18F, -0.16F, 0.70F, 0.32F, 0xFF7A4F30);
+            add(list, 0.16F, 0.56F, 0.18F, 0.32F, 0.70F, 0.32F, 0xFF7A4F30);
             add(list, -0.34F, -0.60F, 0.10F, -0.14F, -0.42F, 0.32F, 0xFF6B4429);
             add(list, 0.14F, -0.60F, 0.10F, 0.34F, -0.42F, 0.32F, 0xFF6B4429);
             add(list, -0.34F, -0.60F, -0.40F, -0.14F, -0.42F, -0.18F, 0xFF6B4429);
             add(list, 0.14F, -0.60F, -0.40F, 0.34F, -0.42F, -0.18F, 0xFF6B4429);
-            // Tangerine + leaf on head
             add(list, -0.16F, 0.56F, 0.34F, 0.16F, 0.84F, 0.66F, 0xFFFF8C1A);
             add(list, -0.04F, 0.84F, 0.46F, 0.14F, 0.94F, 0.54F, 0xFF38A849);
          }
@@ -341,48 +483,40 @@ public final class WeaponCharmRenderer {
    }
 
    private static void emitBox(
-      PoseStack.Pose p,
-      VertexConsumer vc,
-      float x1,
-      float y1,
-      float z1,
-      float x2,
-      float y2,
-      float z2,
-      int argb,
-      int light,
-      int overlay
+      PoseStack.Pose p, VertexConsumer vc,
+      float x1, float y1, float z1, float x2, float y2, float z2,
+      int argb, int light, int overlay
    ) {
       int cTop = shade(argb, 1.00F);
       int cBot = shade(argb, 0.65F);
-      int cFB = shade(argb, 0.90F);
-      int cLR = shade(argb, 0.80F);
-      // +Y top
+      int cFB  = shade(argb, 0.90F);
+      int cLR  = shade(argb, 0.80F);
+      // +Y
       v(p, vc, x1, y2, z1, 0, 1, 0, cTop, light, overlay);
       v(p, vc, x1, y2, z2, 0, 1, 0, cTop, light, overlay);
       v(p, vc, x2, y2, z2, 0, 1, 0, cTop, light, overlay);
       v(p, vc, x2, y2, z1, 0, 1, 0, cTop, light, overlay);
-      // -Y bottom
+      // -Y
       v(p, vc, x1, y1, z2, 0, -1, 0, cBot, light, overlay);
       v(p, vc, x1, y1, z1, 0, -1, 0, cBot, light, overlay);
       v(p, vc, x2, y1, z1, 0, -1, 0, cBot, light, overlay);
       v(p, vc, x2, y1, z2, 0, -1, 0, cBot, light, overlay);
-      // +Z front
+      // +Z
       v(p, vc, x1, y1, z2, 0, 0, 1, cFB, light, overlay);
       v(p, vc, x2, y1, z2, 0, 0, 1, cFB, light, overlay);
       v(p, vc, x2, y2, z2, 0, 0, 1, cFB, light, overlay);
       v(p, vc, x1, y2, z2, 0, 0, 1, cFB, light, overlay);
-      // -Z back
+      // -Z
       v(p, vc, x2, y1, z1, 0, 0, -1, cFB, light, overlay);
       v(p, vc, x1, y1, z1, 0, 0, -1, cFB, light, overlay);
       v(p, vc, x1, y2, z1, 0, 0, -1, cFB, light, overlay);
       v(p, vc, x2, y2, z1, 0, 0, -1, cFB, light, overlay);
-      // +X right
+      // +X
       v(p, vc, x2, y1, z2, 1, 0, 0, cLR, light, overlay);
       v(p, vc, x2, y1, z1, 1, 0, 0, cLR, light, overlay);
       v(p, vc, x2, y2, z1, 1, 0, 0, cLR, light, overlay);
       v(p, vc, x2, y2, z2, 1, 0, 0, cLR, light, overlay);
-      // -X left
+      // -X
       v(p, vc, x1, y1, z1, -1, 0, 0, cLR, light, overlay);
       v(p, vc, x1, y1, z2, -1, 0, 0, cLR, light, overlay);
       v(p, vc, x1, y2, z2, -1, 0, 0, cLR, light, overlay);

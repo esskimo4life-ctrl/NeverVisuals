@@ -3,7 +3,6 @@ package dev.nevervisuals.implement.features.draggables;
 import dev.nevervisuals.api.feature.draggable.AbstractDraggable;
 import dev.nevervisuals.api.system.font.FontRenderer;
 import dev.nevervisuals.api.system.font.Fonts;
-import dev.nevervisuals.base.util.entity.PlayerIntersectionUtil;
 import dev.nevervisuals.base.util.other.StringUtil;
 import dev.nevervisuals.base.util.render.HudStyleRenderer;
 import dev.nevervisuals.implement.menu.styled.UiIcons;
@@ -12,72 +11,67 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.resources.Identifier;
 
 /**
- * Clean NeverHud-style segmented top watermark synced to client Theme.
+ * 1:1 two-row detached borderless pill Watermark synced to client Theme.
  * Keeps literal "Never Visuals" brand & NEVER_LOGO.
  */
 public class Watermark extends AbstractDraggable {
    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
-   private record Part(String text, boolean accent, boolean brand) {
+   private record Pill(Identifier icon, String text) {
    }
 
-   private final List<Part> leftParts = new ArrayList<>();
-   private final List<Part> centerParts = new ArrayList<>();
-   private final List<Part> rightParts = new ArrayList<>();
-   private String coordsText = "";
-   private boolean showIcon = true;
+   private final List<Pill> row1 = new ArrayList<>();
+   private final List<Pill> row2 = new ArrayList<>();
    private int cpuTickCounter = 0;
    private long cachedCpuLoad = 0L;
 
    public Watermark() {
-      super("Watermark", 10, 10, 168, 21, true);
+      super("Watermark", 10, 10, 220, 41, true);
    }
 
    @Override
    public void tick() {
       dev.nevervisuals.implement.features.modules.hud.Watermark mod = dev.nevervisuals.implement.features.modules.hud.Watermark.getInstance();
-      this.leftParts.clear();
-      this.centerParts.clear();
-      this.rightParts.clear();
-      this.coordsText = "";
+      this.row1.clear();
+      this.row2.clear();
       if (mod == null) {
          return;
       }
       var flags = mod.watermarkComponents;
-      this.showIcon = flags.isSelected("Icon");
-      if (flags.isSelected("FPS")) {
-         this.leftParts.add(new Part(Math.max(0, mc.getFps()) + " FPS", true, false));
-      }
-      if (flags.isSelected("Client Name")) {
-         this.centerParts.add(new Part(UiIcons.BRAND, false, true)); // "Never Visuals"
+      boolean showIcon = flags.isSelected("Icon");
+      boolean showName = flags.isSelected("Client Name");
+      if (showIcon || showName) {
+         this.row1.add(new Pill(showIcon ? UiIcons.NEVER_LOGO : null, showName ? "Never Visuals" : ""));
       }
       if (flags.isSelected("User") && mc.getUser() != null) {
-         this.centerParts.add(new Part(mc.getUser().getName(), false, false));
+         this.row1.add(new Pill(UiIcons.HUD_USER, mc.getUser().getName()));
       }
       if (flags.isSelected("Role")) {
-         this.centerParts.add(new Part(StringUtil.getUserRole(), true, false));
+         this.row1.add(new Pill(UiIcons.HUD_ROLE, StringUtil.getUserRole()));
+      }
+      if (flags.isSelected("FPS")) {
+         this.row1.add(new Pill(UiIcons.HUD_FPS, Math.max(0, mc.getFps()) + " fps"));
       }
       if (flags.isSelected("Ping")) {
-         this.rightParts.add(new Part(resolvePing() + " ms", false, false));
+         this.row1.add(new Pill(UiIcons.HUD_PING, resolvePing() + " ms"));
       }
       if (flags.isSelected("Speed") && mc.player != null) {
          double speed = Math.hypot(mc.player.getX() - mc.player.xo, mc.player.getZ() - mc.player.zo) * 20.0;
-         this.rightParts.add(new Part(String.format(java.util.Locale.ROOT, "%.1f bps", speed), false, false));
-      }
-      if (flags.isSelected("Time")) {
-         this.rightParts.add(new Part(LocalTime.now().format(TIME_FMT), false, false));
+         this.row1.add(new Pill(UiIcons.HUD_SPEED, String.format(Locale.ROOT, "%.1f bps", speed)));
       }
       if (flags.isSelected("Server IP")) {
-         String ip = mc.isLocalServer() ? "Local" : (mc.getCurrentServer() != null ? mc.getCurrentServer().ip : LocalTime.now().format(TIME_FMT));
-         this.rightParts.add(new Part(ip, false, false));
+         String ip = mc.isLocalServer() ? "Local" : (mc.getCurrentServer() != null ? mc.getCurrentServer().ip : "Singleplayer");
+         this.row1.add(new Pill(UiIcons.HUD_SERVER, ip));
       }
       if (flags.isSelected("Memory")) {
          long usedMb = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024L * 1024L);
-         this.rightParts.add(new Part(usedMb + " MB", false, false));
+         this.row1.add(new Pill(UiIcons.HUD_RAM, usedMb + " MB"));
       }
       if (flags.isSelected("CPU")) {
          if (this.cpuTickCounter % 20 == 0) {
@@ -90,11 +84,15 @@ public class Watermark extends AbstractDraggable {
             }
          }
          this.cpuTickCounter++;
-         this.rightParts.add(new Part(this.cachedCpuLoad + "%", false, false));
+         this.row1.add(new Pill(UiIcons.HUD_CPU, this.cachedCpuLoad + "%"));
+      }
+
+      if (flags.isSelected("Time")) {
+         this.row2.add(new Pill(UiIcons.HUD_TIME, LocalTime.now().format(TIME_FMT)));
       }
       if (flags.isSelected("Coords") && mc.player != null) {
          var pos = mc.player.blockPosition();
-         this.coordsText = "X " + pos.getX() + "  Y " + pos.getY() + "  Z " + pos.getZ();
+         this.row2.add(new Pill(UiIcons.HUD_COORDS, pos.getX() + " " + pos.getY() + " " + pos.getZ()));
       }
    }
 
@@ -106,13 +104,32 @@ public class Watermark extends AbstractDraggable {
       return 0;
    }
 
-   private float measureSegment(List<Part> parts, FontRenderer font, FontRenderer sepFont, float sepW) {
+   private float pillWidth(Pill pill, FontRenderer font) {
+      boolean hasIcon = pill.icon() != null;
+      boolean hasText = pill.text() != null && !pill.text().isEmpty();
+      float w = 13.0F;
+      if (hasIcon) {
+         w += 9.5F;
+      }
+      if (hasIcon && hasText) {
+         w += 4.5F;
+      }
+      if (hasText) {
+         w += font.getStringWidth(pill.text());
+      }
+      return w;
+   }
+
+   private float rowWidth(List<Pill> pills, FontRenderer font, float gap) {
+      if (pills.isEmpty()) {
+         return 0.0F;
+      }
       float w = 0.0F;
-      for (int i = 0; i < parts.size(); i++) {
+      for (int i = 0; i < pills.size(); i++) {
          if (i > 0) {
-            w += sepW;
+            w += gap;
          }
-         w += font.getStringWidth(parts.get(i).text());
+         w += pillWidth(pills.get(i), font);
       }
       return w;
    }
@@ -121,110 +138,68 @@ public class Watermark extends AbstractDraggable {
    public void drawDraggable(GuiGraphics e) {
       var mod = dev.nevervisuals.implement.features.modules.hud.Watermark.getInstance();
       boolean bg = mod == null || mod.showBackground.isValue();
-      boolean editing = PlayerIntersectionUtil.isChatOrMenu(mc.screen);
       FontRenderer font = Fonts.getSize(11, Fonts.Type.SF_BOLD);
-      FontRenderer sepFont = Fonts.getSize(10, Fonts.Type.INTER_DEFAULT);
-      String sep = "  ·  ";
-      float sepW = sepFont.getStringWidth(sep);
 
-      float pillH = 20.0F;
-      float padX = 8.5F;
-      float padR = editing ? 19.0F : padX;
-      float logoSize = 11.5F;
-      float divGap = 11.0F;
+      float pillH = 18.5F;
+      float gap = 4.0F;
+      float rowGap = 3.5F;
 
-      boolean hasLeft = !this.leftParts.isEmpty();
-      boolean hasCenter = this.showIcon || !this.centerParts.isEmpty();
-      boolean hasRight = !this.rightParts.isEmpty();
-
-      float leftW = hasLeft ? measureSegment(this.leftParts, font, sepFont, sepW) : 0.0F;
-      float centerW = (this.showIcon ? logoSize + (this.centerParts.isEmpty() ? 0.0F : 5.5F) : 0.0F) + measureSegment(this.centerParts, font, sepFont, sepW);
-      float rightW = hasRight ? measureSegment(this.rightParts, font, sepFont, sepW) : 0.0F;
-
-      int segCount = (hasLeft ? 1 : 0) + (hasCenter ? 1 : 0) + (hasRight ? 1 : 0);
-      float mainW = segCount > 0 ? padX + leftW + centerW + rightW + Math.max(0, segCount - 1) * divGap + padR : 0.0F;
-
-      float coordsW = this.coordsText.isEmpty() ? 0.0F : 23.0F + font.getStringWidth(this.coordsText);
-      float totalW = Math.max(mainW, coordsW);
-      float totalH = !this.coordsText.isEmpty() && mainW > 0.0F ? (pillH * 2.0F + 4.0F) : pillH;
-      this.setWidth((int)Math.ceil(totalW));
-      this.setHeight((int)Math.ceil(totalH));
+      float w1 = rowWidth(this.row1, font, gap);
+      float w2 = rowWidth(this.row2, font, gap);
+      boolean has1 = !this.row1.isEmpty();
+      boolean has2 = !this.row2.isEmpty();
+      float totalW = Math.max(w1, w2);
+      float totalH = (has1 && has2) ? (pillH * 2.0F + rowGap) : ((has1 || has2) ? pillH : 0.0F);
+      this.setWidth((int)Math.ceil(Math.max(1.0F, totalW)));
+      this.setHeight((int)Math.ceil(Math.max(1.0F, totalH)));
 
       Object matrix = e.pose();
       float x = this.getX();
       float y = this.getY();
       int accent = HudStyleRenderer.getAccentColor();
       int textCol = HudStyleRenderer.getTextColor();
-      int sepCol = 0xFF6B6879;
 
-      if (mainW > 0.0F) {
-         if (bg) {
-            HudStyleRenderer.drawPanel(matrix, x, y, mainW, pillH, 7.5F);
-         }
-         float cx = x + padX;
-         boolean drewAny = false;
-
-         if (hasLeft) {
-            cx = drawParts(matrix, this.leftParts, cx, y, pillH, font, sepFont, sep, sepW, accent, textCol, sepCol);
-            drewAny = true;
-         }
-         if (hasCenter) {
-            if (drewAny) {
-               HudStyleRenderer.drawVerticalSeparator(matrix, cx + divGap * 0.5F - 0.35F, y + 5.0F, pillH - 10.0F);
-               cx += divGap;
-            }
-            if (this.showIcon) {
-               HudStyleRenderer.drawIcon(matrix, UiIcons.NEVER_LOGO, cx, y + (pillH - logoSize) * 0.5F, logoSize, logoSize, accent);
-               cx += logoSize + (this.centerParts.isEmpty() ? 0.0F : 5.5F);
-            }
-            cx = drawParts(matrix, this.centerParts, cx, y, pillH, font, sepFont, sep, sepW, accent, textCol, sepCol);
-            drewAny = true;
-         }
-         if (hasRight) {
-            if (drewAny) {
-               HudStyleRenderer.drawVerticalSeparator(matrix, cx + divGap * 0.5F - 0.35F, y + 5.0F, pillH - 10.0F);
-               cx += divGap;
-            }
-            drawParts(matrix, this.rightParts, cx, y, pillH, font, sepFont, sep, sepW, accent, textCol, sepCol);
-         }
-         if (editing) {
-            HudStyleRenderer.drawDragHandle(matrix, x + mainW - 10.0F, y + pillH * 0.5F);
-         }
+      if (has1) {
+         drawRow(matrix, this.row1, x + (totalW - w1) * 0.5F, y, pillH, gap, bg, font, accent, textCol);
       }
-
-      if (!this.coordsText.isEmpty()) {
-         float cy = mainW > 0.0F ? y + pillH + 4.0F : y;
-         if (bg) {
-            HudStyleRenderer.drawPanel(matrix, x, cy, coordsW, pillH, 7.5F);
-         }
-         HudStyleRenderer.drawIcon(matrix, UiIcons.HUD_COORDS, x + 7.5F, cy + (pillH - 8.5F) * 0.5F, 8.5F, 8.5F, accent);
-         font.drawLeftInRow(matrix, this.coordsText, x + 19.5F, cy, pillH, textCol);
+      if (has2) {
+         float y2 = has1 ? y + pillH + rowGap : y;
+         drawRow(matrix, this.row2, x + (totalW - w2) * 0.5F, y2, pillH, gap, bg, font, accent, textCol);
       }
    }
 
-   private static float drawParts(
+   private void drawRow(
       Object matrix,
-      List<Part> parts,
-      float cx,
+      List<Pill> pills,
+      float startX,
       float y,
       float h,
+      float gap,
+      boolean bg,
       FontRenderer font,
-      FontRenderer sepFont,
-      String sep,
-      float sepW,
       int accent,
-      int textCol,
-      int sepCol
+      int textCol
    ) {
-      for (int i = 0; i < parts.size(); i++) {
-         if (i > 0) {
-            sepFont.drawLeftInRow(matrix, sep, cx, y, h, sepCol);
-            cx += sepW;
+      float cx = startX;
+      for (int i = 0; i < pills.size(); i++) {
+         Pill p = pills.get(i);
+         float pw = pillWidth(p, font);
+         if (bg) {
+            HudStyleRenderer.drawPanel(matrix, cx, y, pw, h, 6.5F);
          }
-         Part part = parts.get(i);
-         font.drawLeftInRow(matrix, part.text(), cx, y, h, part.accent() ? accent : textCol);
-         cx += font.getStringWidth(part.text());
+         float tx = cx + 6.5F;
+         if (p.icon() != null) {
+            float icSz = p.icon() == UiIcons.NEVER_LOGO ? 10.0F : 9.0F;
+            HudStyleRenderer.drawIcon(matrix, p.icon(), tx, y + (h - icSz) * 0.5F, icSz, icSz, accent);
+            tx += 9.5F;
+            if (p.text() != null && !p.text().isEmpty()) {
+               tx += 4.5F;
+            }
+         }
+         if (p.text() != null && !p.text().isEmpty()) {
+            font.drawLeftInRow(matrix, p.text(), tx, y, h, textCol);
+         }
+         cx += pw + gap;
       }
-      return cx;
    }
 }
