@@ -78,6 +78,7 @@ public class Main implements ModInitializer, NeverAPI {
       this.initBox();
       this.initConfigManager();
       this.initFileManager();
+      dev.nevervisuals.implement.features.modules.client.scripts.ScriptManager.getInstance().init();
       this.initListeners();
       this.initDiscordRPC();
       this.initActivityManager();
@@ -102,6 +103,8 @@ public class Main implements ModInitializer, NeverAPI {
          if (this.discordManager != null) {
             this.discordManager.stopRPC();
          }
+         dev.nevervisuals.implement.features.modules.client.scripts.mcp.ScriptMcpServer.getInstance().stop();
+         dev.nevervisuals.implement.features.modules.client.scripts.ai.AiAuthManager.getInstance().stopOAuthServer();
          this.disableAddons();
       }, "NeverVisuals-Shutdown"));
    }

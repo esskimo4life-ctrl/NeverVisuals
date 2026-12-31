@@ -50,7 +50,7 @@ public final class BentoDockClickGui implements QuickImports {
    private static final String[] SETTINGS_LABELS = new String[]{"Основные", "Друзья", "Метки"};
 
    private enum ViewMode {
-      CATEGORY, HOLYWORLD, CONFIGS, THEMES, SETTINGS
+      CATEGORY, HOLYWORLD, CONFIGS, THEMES, SETTINGS, SCRIPTS
    }
 
    private static final int HIT_MODULE = 1;
@@ -297,7 +297,7 @@ public final class BentoDockClickGui implements QuickImports {
       }
 
       FontRenderer verFont = Fonts.getSize(9, Fonts.Type.INTER_DEFAULT);
-      String ver = "1.1.37";
+      String ver = "1.1.41";
       verFont.drawLeftInRow(matrix, ver, sx + SIDEBAR_W - 10.0F - verFont.getStringWidth(ver), sy + 0.5F, BRAND_H, p.textMuted);
 
       rectangle.render(ShapeProperties.create(matrix, sx + 10.0F, sy + BRAND_H, SIDEBAR_W - 20.0F, 0.65F).color(p.divider).build());
@@ -305,9 +305,9 @@ public final class BentoDockClickGui implements QuickImports {
       // Navigation list
       float navX = sx + 8.0F;
       float navW = SIDEBAR_W - 16.0F;
-      float navY = sy + BRAND_H + 8.0F;
-      float rowH = 22.0F;
-      float rowGap = 2.0F;
+      float navY = sy + BRAND_H + 6.0F;
+      float rowH = 19.5F;
+      float rowGap = 1.5F;
       boolean browsingCat = this.viewMode == ViewMode.CATEGORY && this.state.searchText.isEmpty();
 
       for (GuiSharedState.NavTab tab : tabs) {
@@ -320,9 +320,13 @@ public final class BentoDockClickGui implements QuickImports {
       }
 
       // Utility section divider
-      navY += 4.0F;
+      navY += 3.0F;
       rectangle.render(ShapeProperties.create(matrix, sx + 12.0F, navY, SIDEBAR_W - 24.0F, 0.65F).color(p.divider).build());
-      navY += 6.0F;
+      navY += 5.0F;
+
+      this.drawNavRow(matrix, p, navX, navY, navW, rowH, "Скрипты (ИИ)", UiIcons.ICON_MISC, false, null, mx, my);
+      this.hits.add(new Hit(navX, navY, navW, rowH, HIT_VIEW_MODE, ViewMode.SCRIPTS));
+      navY += rowH + rowGap;
 
       this.drawNavRow(matrix, p, navX, navY, navW, rowH, "HolyWorld", UiIcons.SERVER_HOLYWORLD, this.viewMode == ViewMode.HOLYWORLD && this.state.searchText.isEmpty(), null, mx, my);
       this.hits.add(new Hit(navX, navY, navW, rowH, HIT_VIEW_MODE, ViewMode.HOLYWORLD));
@@ -953,6 +957,12 @@ public final class BentoDockClickGui implements QuickImports {
             }
             case HIT_VIEW_MODE -> {
                ViewMode next = (ViewMode) h.payload;
+               if (next == ViewMode.SCRIPTS) {
+                  mc.setScreen(new dev.nevervisuals.implement.features.modules.client.scripts.ScriptsScreen(
+                     mc.screen, dev.nevervisuals.implement.features.modules.client.scripts.ScriptsScreen.Tab.AI_CHAT
+                  ));
+                  return true;
+               }
                this.viewMode = next;
                this.state.settingsOpen = next == ViewMode.SETTINGS;
                if (next == ViewMode.SETTINGS && ("configs".equals(this.state.activeSettingsTab) || "themes".equals(this.state.activeSettingsTab))) {

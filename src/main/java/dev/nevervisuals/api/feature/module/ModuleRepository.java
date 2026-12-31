@@ -226,6 +226,7 @@ public class ModuleRepository {
          new PvpAlerts(),
          new RwHelper(),
          new ScoreboardHP(),
+         new dev.nevervisuals.implement.features.modules.client.Scripts(),
          new StreamerMode(),
          new Theme(),
          new ToggleSneak()
