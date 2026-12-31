@@ -17,7 +17,7 @@ public final class HatMesh {
    private static final Geo.Region STAR  = new Geo.Region(0.5F, 0.5F, 1.0F, 1.0F);
 
    public static final String[] STYLES = new String[]{
-      "China Hat", "Top Hat", "Witch Hat", "Santa Hat", "Cowboy Hat",
+      "Top Hat", "Witch Hat", "Santa Hat", "Cowboy Hat",
       "Cat Ears", "Fox Ears", "Bunny Ears", "Devil Horns", "Headphones", "Crown"
    };
 
@@ -90,22 +90,9 @@ public final class HatMesh {
          case "devil horns" -> buildDevilHorns(out, acc, time);
          case "headphones" -> buildHeadphones(out, acc, time);
          case "crown" -> buildCrown(out, acc);
-         default -> buildChinaHat(out, acc, time);
+         default -> buildDevilHorns(out, acc, time);
       }
       return out;
-   }
-
-   private static void buildChinaHat(List<VoxelBox> out, int acc, float time) {
-      float pulse = 0.80F + 0.20F * (float)Math.sin(time * 2.4F);
-      // 4-tier stepped cubic conical straw/accent hat
-      add(out, -0.56F, -0.05F, -0.56F, 0.56F, 0.02F, 0.56F, mul(acc, 0.72F), false);
-      add(out, -0.44F, -0.12F, -0.44F, 0.44F, -0.05F, 0.44F, mul(acc, 0.88F), false);
-      add(out, -0.30F, -0.19F, -0.30F, 0.30F, -0.12F, 0.30F, mul(acc, 1.00F), false);
-      add(out, -0.16F, -0.26F, -0.16F, 0.16F, -0.19F, 0.16F, mul(acc, 1.12F), false);
-      add(out, -0.06F, -0.33F, -0.06F, 0.06F, -0.26F, 0.06F, 0xFFFFF5FA, false);
-      // Translucent glowing accent brim & top finial pixel
-      add(out, -0.58F, -0.04F, -0.58F, 0.58F, 0.01F, 0.58F, argb(acc, 0.42F * pulse), true);
-      add(out, -0.09F, -0.39F, -0.09F, 0.09F, -0.31F, 0.09F, argb(0xFFFFFFFF, 0.75F * pulse), true);
    }
 
    private static void buildTopHat(List<VoxelBox> out, int acc) {

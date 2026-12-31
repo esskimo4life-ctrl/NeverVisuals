@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import dev.nevervisuals.base.util.render.ChinaHatFeatureRenderer;
 import dev.nevervisuals.base.util.render.NeverCosmeticsFeatureRenderer;
 import dev.nevervisuals.implement.features.modules.cosmetics.figura.FiguraAvatarLayer;
 
@@ -24,8 +23,7 @@ public abstract class PlayerEntityRendererMixin extends LivingEntityRenderer<Pla
    }
 
    @Inject(method = "<init>", at = @At("TAIL"))
-   private void addChinaHatFeature(Context ctx, boolean slim, CallbackInfo ci) {
-      this.addLayer(new ChinaHatFeatureRenderer(this));
+   private void addCosmeticsFeatures(Context ctx, boolean slim, CallbackInfo ci) {
       this.addLayer(new NeverCosmeticsFeatureRenderer(this));
       this.addLayer(new FiguraAvatarLayer(this));
    }

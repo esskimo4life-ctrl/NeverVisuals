@@ -9,7 +9,7 @@ import dev.nevervisuals.api.feature.module.setting.implement.ValueSetting;
 import dev.nevervisuals.base.util.other.Instance;
 import dev.nevervisuals.base.util.render.cosmetics.CosmeticStyleData;
 
-public class ExtraCosmetics extends Module {
+public class Hats extends Module {
    public final SelectSetting style = new SelectSetting("setting.extracosmetics.style.name", "setting.extracosmetics.style.desc")
       .value(
          "Devil Horns",
@@ -20,8 +20,7 @@ public class ExtraCosmetics extends Module {
          "Top Hat",
          "Witch Hat",
          "Santa Hat",
-         "Cowboy Hat",
-         "China Hat"
+         "Cowboy Hat"
       )
       .selected("Devil Horns");
    public final ColorSetting color = new ColorSetting("setting.extracosmetics.color.name", "setting.extracosmetics.color.desc").value(0xFFF472B6);
@@ -32,12 +31,12 @@ public class ExtraCosmetics extends Module {
    public final BooleanSetting rainbow = new BooleanSetting("Rainbow", "Cycle cosmetic color").setValue(false);
    public final BooleanSetting showOnFriends = new BooleanSetting("Show On Friends", "Render on friends").setValue(true);
 
-   public static ExtraCosmetics getInstance() {
-      return Instance.get(ExtraCosmetics.class);
+   public static Hats getInstance() {
+      return Instance.get(Hats.class);
    }
 
-   public ExtraCosmetics() {
-      super("module.extracosmetics.name", ModuleCategory.COSMETICS);
+   public Hats() {
+      super("module.hats.name", ModuleCategory.COSMETICS);
       this.setup(this.style, this.color, this.size, this.glow, this.rainbow, this.showOnFriends);
    }
 

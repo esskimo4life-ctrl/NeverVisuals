@@ -32,10 +32,9 @@ import dev.nevervisuals.implement.features.modules.client.StreamerMode;
 import dev.nevervisuals.implement.features.modules.client.Theme;
 import dev.nevervisuals.implement.features.modules.client.ToggleSneak;
 import dev.nevervisuals.implement.features.modules.cosmetics.Cape;
-import dev.nevervisuals.implement.features.modules.cosmetics.ChinaHat;
-import dev.nevervisuals.implement.features.modules.cosmetics.ExtraCosmetics;
 import dev.nevervisuals.implement.features.modules.cosmetics.FakePlayer;
 import dev.nevervisuals.implement.features.modules.cosmetics.Halo;
+import dev.nevervisuals.implement.features.modules.cosmetics.Hats;
 import dev.nevervisuals.implement.features.modules.cosmetics.Pet;
 import dev.nevervisuals.implement.features.modules.cosmetics.Wings;
 import dev.nevervisuals.implement.features.modules.effects.Afterimage;
@@ -165,12 +164,11 @@ public class ModuleRepository {
 
          // COSMETICS
          new Cape(),
-         new ChinaHat(),
          new dev.nevervisuals.implement.features.modules.cosmetics.EmoteEditor(),
          new dev.nevervisuals.implement.features.modules.cosmetics.Figura(),
-         new ExtraCosmetics(),
          new FakePlayer(),
          new Halo(),
+         new Hats(),
          new Pet(),
          new dev.nevervisuals.implement.features.modules.cosmetics.WeaponCharms(),
          new Wings(),

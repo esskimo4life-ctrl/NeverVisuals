@@ -5,6 +5,7 @@ import dev.nevervisuals.api.system.font.Fonts;
 import dev.nevervisuals.api.system.shape.ShapeProperties;
 import dev.nevervisuals.base.QuickImports;
 import dev.nevervisuals.base.util.render.compat.GuiMatrixCompat;
+import dev.nevervisuals.base.util.render.compat.GuiRenderFlusher;
 import dev.nevervisuals.core.Main;
 import java.util.ArrayList;
 import java.util.List;
@@ -79,6 +80,25 @@ public abstract class NeverStyledScreen extends Screen implements QuickImports {
 
    protected void registerHit(float x, float y, float w, float h, Runnable leftClick, Runnable rightClick) {
       this.hits.add(new StyledHit(x, y, w, h, leftClick, rightClick));
+   }
+
+   protected void registerClippedHit(
+      float x, float y, float w, float h,
+      float minX, float minY, float maxX, float maxY,
+      Runnable leftClick, Runnable rightClick
+   ) {
+      float x0 = Math.max(x, minX);
+      float y0 = Math.max(y, minY);
+      float x1 = Math.min(x + w, maxX);
+      float y1 = Math.min(y + h, maxY);
+      if (x1 > x0 && y1 > y0) {
+         this.hits.add(new StyledHit(x0, y0, x1 - x0, y1 - y0, leftClick, rightClick));
+      }
+   }
+
+   @Override
+   public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
+      // Suppress vanilla 1.21.11 deferred blur backdrop so custom screen renders cleanly on top
    }
 
    protected void drawBackdrop(Object matrix, float dimAlpha) {
@@ -265,6 +285,9 @@ public abstract class NeverStyledScreen extends Screen implements QuickImports {
 
    @Override
    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+      if (mc != null && mc.gameRenderer instanceof GuiRenderFlusher flusher) {
+         flusher.never$flushExtractedGui();
+      }
       this.lastMx = mouseX;
       this.lastMy = mouseY;
       this.hits.clear();

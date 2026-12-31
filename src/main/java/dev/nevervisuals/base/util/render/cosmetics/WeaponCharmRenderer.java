@@ -22,6 +22,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -112,36 +113,50 @@ public final class WeaponCharmRenderer {
       float az;
       switch (type) {
          case SWORD -> {
-            ax = -0.06F * side;
-            ay = 0.16F;
-            az = 0.02F;
+            ax = -0.045F * side;
+            ay = 0.275F;
+            az = 0.015F;
          }
          case AXE -> {
-            ax = -0.05F * side;
-            ay = 0.21F;
-            az = 0.0F;
+            ax = -0.04F * side;
+            ay = 0.315F;
+            az = 0.005F;
          }
          case BOW -> {
             float draw = player.isUsingItem() && player.getUsedItemHand() == hand
                ? Math.min(1.0F, player.getTicksUsingItem() / 20.0F) : 0.0F;
             ax = -0.03F * side;
-            ay = 0.08F - draw * 0.02F;
-            az = 0.04F;
+            ay = 0.24F - draw * 0.03F;
+            az = 0.02F;
          }
          case CROSSBOW -> {
-            ax = 0.07F * side;
-            ay = 0.10F;
-            az = -0.08F;
+            boolean charged = CrossbowItem.isCharged(stack);
+            boolean charging = player.isUsingItem() && player.getUsedItemHand() == hand && !charged;
+            if (charged) {
+               // Charged crossbow is shifted to screen center (-0.641864*side, rotated 10 deg Y) and held horizontally.
+               // Anchor clearly on the visible crossbow arm/rail well above the hotbar.
+               ax = 0.14F * side;
+               ay = 0.265F;
+               az = -0.10F;
+            } else if (charging) {
+               ax = 0.06F * side;
+               ay = 0.235F;
+               az = -0.05F;
+            } else {
+               ax = 0.055F * side;
+               ay = 0.265F;
+               az = -0.04F;
+            }
          }
          case MACE -> {
-            ax = -0.05F * side;
-            ay = 0.22F;
-            az = 0.0F;
+            ax = -0.04F * side;
+            ay = 0.325F;
+            az = 0.005F;
          }
          case TRIDENT -> {
-            ax = -0.05F * side;
-            ay = 0.24F;
-            az = 0.0F;
+            ax = -0.04F * side;
+            ay = 0.335F;
+            az = 0.005F;
          }
          default -> {
             return;
@@ -151,7 +166,7 @@ public final class WeaponCharmRenderer {
       PendulumState st = STATES.computeIfAbsent(hand, h -> new PendulumState());
       updatePhysics(st, player, swingProgress, side, mod.swingPhysics.isValue());
 
-      float s = mod.scale.getValue() * 0.12F;
+      float s = mod.scale.getValue() * 0.115F;
       boolean showChain = mod.showChain.isValue();
       List<Box> boxes = getCharmBoxes(mod.charm.getSelected());
       int lit = LightTexture.pack(Math.max(12, LightTexture.block(light)), Math.max(12, LightTexture.sky(light)));
@@ -180,7 +195,7 @@ public final class WeaponCharmRenderer {
          if (showChain) {
             emitClasp(pose, vc, lit, overlay);
          }
-         float dropY = showChain ? -0.92F : -0.25F;
+         float dropY = showChain ? -0.72F : -0.22F;
          for (Box b : boxes) {
             emitBox(pose, vc, b.x1, b.y1 + dropY, b.z1, b.x2, b.y2 + dropY, b.z2, b.argb, lit, overlay);
          }
@@ -263,10 +278,10 @@ public final class WeaponCharmRenderer {
       int silver = 0xFFBAC2D0;
       int highlight = 0xFFD9E0EC;
       // Top crossbar
-      emitBox(pose, vc, -0.11F, -0.36F, -0.07F, 0.11F, -0.26F, 0.07F, highlight, light, overlay);
+      emitBox(pose, vc, -0.11F, -0.24F, -0.07F, 0.11F, -0.16F, 0.07F, highlight, light, overlay);
       // Left & right prongs plunging into charm head
-      emitBox(pose, vc, -0.11F, -0.60F, -0.06F, -0.03F, -0.26F, 0.06F, silver, light, overlay);
-      emitBox(pose, vc, 0.03F, -0.60F, -0.06F, 0.11F, -0.26F, 0.06F, silver, light, overlay);
+      emitBox(pose, vc, -0.11F, -0.48F, -0.06F, -0.03F, -0.22F, 0.06F, silver, light, overlay);
+      emitBox(pose, vc, 0.03F, -0.48F, -0.06F, 0.11F, -0.22F, 0.06F, silver, light, overlay);
    }
 
    private static List<Box> buildCharmMesh(String name) {

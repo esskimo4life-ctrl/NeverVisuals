@@ -34,9 +34,9 @@ import dev.nevervisuals.base.util.render.cosmetics.WingAnimator;
 import dev.nevervisuals.base.util.render.cosmetics.WingStyle;
 import dev.nevervisuals.base.util.render.cosmetics.WingsMesh;
 import dev.nevervisuals.implement.features.modules.cosmetics.Cape;
-import dev.nevervisuals.implement.features.modules.cosmetics.ExtraCosmetics;
 import dev.nevervisuals.implement.features.modules.cosmetics.FakePlayerEntity;
 import dev.nevervisuals.implement.features.modules.cosmetics.Halo;
+import dev.nevervisuals.implement.features.modules.cosmetics.Hats;
 import dev.nevervisuals.implement.features.modules.cosmetics.Pet;
 import dev.nevervisuals.implement.features.modules.cosmetics.Wings;
 
@@ -88,9 +88,9 @@ public class NeverCosmeticsFeatureRenderer extends RenderLayer<AvatarRenderState
          this.renderHalo(matrices, queue, light, overlay, target, halo, time);
       }
 
-      ExtraCosmetics extra = ExtraCosmetics.getInstance();
-      if (extra != null && extra.isEnabled() && (isSelf || isFake || extra.showOnFriends.isValue())) {
-         this.renderExtra(matrices, queue, light, overlay, state, target, extra, time);
+      Hats hats = Hats.getInstance();
+      if (hats != null && hats.isEnabled() && (isSelf || isFake || hats.showOnFriends.isValue())) {
+         this.renderHats(matrices, queue, light, overlay, state, target, hats, time);
       }
 
       Pet pet = Pet.getInstance();
@@ -273,17 +273,17 @@ public class NeverCosmeticsFeatureRenderer extends RenderLayer<AvatarRenderState
       matrices.popPose();
    }
 
-   private void renderExtra(
+   private void renderHats(
       PoseStack matrices,
       SubmitNodeCollector queue,
       int light,
       int overlay,
       AvatarRenderState state,
       Player player,
-      ExtraCosmetics extra,
+      Hats hats,
       float time
    ) {
-      CosmeticStyleData data = extra.toCosmeticData();
+      CosmeticStyleData data = hats.toCosmeticData();
       int seed = player.getId();
       matrices.pushPose();
       this.getParentModel().head.translateAndRotate(matrices);
@@ -294,7 +294,7 @@ public class NeverCosmeticsFeatureRenderer extends RenderLayer<AvatarRenderState
       queue.submitCustomGeometry(
          matrices, RenderTypes.entityCutout(HATS), (p, vc) -> HatMesh.emit(new Geo(p, vc, light, overlay), false, data, time, seed)
       );
-      if (extra.glow.isValue()) {
+      if (hats.glow.isValue()) {
          queue.submitCustomGeometry(
             matrices,
             RenderTypes.entityTranslucentEmissive(HATS_GLOW),

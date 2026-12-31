@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.nevervisuals.api.feature.module.Module;
 import dev.nevervisuals.base.util.color.ColorUtil;
 import dev.nevervisuals.base.util.render.compat.GLCompat;
 import dev.nevervisuals.base.util.render.compat.LegacyShaderProgram;
@@ -17,9 +18,8 @@ import dev.nevervisuals.base.util.render.cosmetics.HaloMesh;
 import dev.nevervisuals.base.util.render.cosmetics.HatMesh;
 import dev.nevervisuals.base.util.render.cosmetics.WeaponCharmRenderer;
 import dev.nevervisuals.implement.features.modules.cosmetics.Cape;
-import dev.nevervisuals.implement.features.modules.cosmetics.ChinaHat;
-import dev.nevervisuals.implement.features.modules.cosmetics.ExtraCosmetics;
 import dev.nevervisuals.implement.features.modules.cosmetics.Halo;
+import dev.nevervisuals.implement.features.modules.cosmetics.Hats;
 import dev.nevervisuals.implement.features.modules.cosmetics.Pet;
 import dev.nevervisuals.implement.features.modules.cosmetics.WeaponCharms;
 import dev.nevervisuals.implement.features.modules.cosmetics.Wings;
@@ -34,18 +34,29 @@ import dev.nevervisuals.implement.features.modules.visuals.TargetRender;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gl.ShaderProgramKey;
+import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.ShaderDefines;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL33;
 
 /**
  * Clean matte dark obsidian 3D Studio viewport for offline previewing of cosmetics & visual effects.
- * Uses the exact same cubic models from HatMesh, CatModel & WeaponCharmRenderer.
+ * Renders real Minecraft item models via ItemModelResolver + BakedQuad, shared voxel cosmetic meshes,
+ * and glowing additive textured visual effects.
  */
 public final class Studio3DStage {
    private static final ShaderProgramKey POS_COL_KEY = new ShaderProgramKey(
@@ -59,10 +70,17 @@ public final class Studio3DStage {
       ShaderDefines.EMPTY
    );
    private static final Identifier STEVE_SKIN = Identifier.fromNamespaceAndPath("minecraft", "textures/entity/player/wide/steve.png");
+   private static final Identifier TEX_BLOOM = Identifier.parse("textures/particles/bloom/bloom.png");
+   private static final Identifier TEX_STAR = Identifier.parse("textures/particles/star.png");
+   private static final Identifier TEX_HEART = Identifier.parse("textures/particles/heart.png");
+   private static final Identifier TEX_SHOCKWAVE = Identifier.fromNamespaceAndPath("nevervisuals", "textures/fx/shockwave.png");
+   private static final Identifier TEX_JUMP_MAGIC = Identifier.fromNamespaceAndPath("nevervisuals", "textures/fx/jump_magic.png");
+   private static final Identifier TEX_TARGET_RING = Identifier.fromNamespaceAndPath("nevervisuals", "textures/targetesp/targetesp_2.png");
 
    private static final Matrix4f PROJ = new Matrix4f();
    private static final Matrix4f VIEW = new Matrix4f();
    private static final Matrix4f MODEL = new Matrix4f();
+   private static final Matrix4f WEAPON_MAT = new Matrix4f();
    private static final Matrix4f TMP = new Matrix4f();
 
    public enum FocusMode {
@@ -71,16 +89,35 @@ public final class Studio3DStage {
       COMBAT_DUEL
    }
 
-   private float camYaw = 22.0F;
-   private float camPitch = 12.0F;
+   public enum PreviewWeapon {
+      SWORD(Items.DIAMOND_SWORD, "Меч"),
+      AXE(Items.DIAMOND_AXE, "Топор"),
+      BOW(Items.BOW, "Лук"),
+      CROSSBOW(Items.CROSSBOW, "Арбалет"),
+      MACE(Items.MACE, "Булава");
+
+      public final Item item;
+      public final String label;
+
+      PreviewWeapon(Item item, String label) {
+         this.item = item;
+         this.label = label;
+      }
+   }
+
+   private final ItemStackRenderState itemState = new ItemStackRenderState();
+   private PreviewWeapon previewWeapon = PreviewWeapon.SWORD;
+
+   private float camYaw = 20.0F;
+   private float camPitch = 11.0F;
    private float camDist = 3.55F;
-   private float targetYaw = 22.0F;
-   private float targetPitch = 12.0F;
+   private float targetYaw = 20.0F;
+   private float targetPitch = 11.0F;
    private float targetDist = 3.55F;
    private float targetFocusX = 0.0F;
-   private float targetFocusY = 0.96F;
+   private float targetFocusY = 0.98F;
    private float focusX = 0.0F;
-   private float focusY = 0.96F;
+   private float focusY = 0.98F;
 
    private float animTime = 0.0F;
    private float effectBurstTime = 0.0F;
@@ -89,6 +126,16 @@ public final class Studio3DStage {
    private FocusMode mode = FocusMode.CHARACTER;
    private String previewEmote = null;
 
+   public PreviewWeapon getPreviewWeapon() {
+      return this.previewWeapon;
+   }
+
+   public void setPreviewWeapon(PreviewWeapon weapon) {
+      if (weapon != null) {
+         this.previewWeapon = weapon;
+      }
+   }
+
    public void setFocusMode(FocusMode mode) {
       if (this.mode == mode) {
          return;
@@ -96,18 +143,18 @@ public final class Studio3DStage {
       this.mode = mode;
       switch (mode) {
          case CHARM_CLOSEUP -> {
-            this.targetYaw = -34.0F;
-            this.targetPitch = 10.0F;
-            this.targetDist = 1.68F;
-            this.targetFocusX = -0.38F;
-            this.targetFocusY = 1.06F;
+            this.targetYaw = -28.0F;
+            this.targetPitch = 8.0F;
+            this.targetDist = 1.45F;
+            this.targetFocusX = -0.36F;
+            this.targetFocusY = 0.98F;
          }
          case COMBAT_DUEL -> {
-            this.targetYaw = 18.0F;
-            this.targetPitch = 15.0F;
-            this.targetDist = 4.6F;
-            this.targetFocusX = 0.72F;
-            this.targetFocusY = 1.02F;
+            this.targetYaw = 12.0F;
+            this.targetPitch = 14.0F;
+            this.targetDist = 3.75F;
+            this.targetFocusX = 0.0F;
+            this.targetFocusY = 0.98F;
          }
          default -> {
             this.targetYaw = 20.0F;
@@ -140,10 +187,10 @@ public final class Studio3DStage {
    }
 
    public void onScroll(double vertical) {
-      this.targetDist = Mth.clamp(this.targetDist - (float)vertical * 0.28F, 1.35F, 6.8F);
+      this.targetDist = Mth.clamp(this.targetDist - (float)vertical * 0.28F, 1.15F, 6.8F);
    }
 
-   public void render(float sw, float sh, float dt, int accentArgb, String activeEffectModule) {
+   public void render(float sw, float sh, float dt, int accentArgb, Module selectedVisualModule, boolean visualsTabActive) {
       this.animTime += dt;
       if (this.effectBurstTime > 0.0F) {
          this.effectBurstTime += dt;
@@ -185,6 +232,16 @@ public final class Studio3DStage {
       float cz = Mth.cos(yr) * cosP * this.camDist;
       VIEW.setLookAt(cx, cy, cz, this.focusX, this.focusY, 0.0F, 0.0F, 1.0F, 0.0F);
 
+      boolean duel = this.mode == FocusMode.COMBAT_DUEL;
+      float mainX = duel ? -0.62F : 0.0F;
+      float mainZ = 0.0F;
+      float mainRotY = duel ? 1.15F : 0.0F;
+      float dummyX = 0.62F;
+      float dummyZ = 0.0F;
+
+      WeaponCharms wc = WeaponCharms.getInstance();
+      boolean showWeapon = (wc != null && wc.isEnabled()) || this.mode == FocusMode.CHARM_CLOSEUP || duel;
+
       try (RawGlState ignoredState = RawGlState.capture(); RawFramebuffer.Binding ignoredFb = RawFramebuffer.bind(target)) {
          GL11.glClearDepth(1.0);
          GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
@@ -196,32 +253,24 @@ public final class Studio3DStage {
          GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
          GLCompat.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
-         // PASS 1: Matte floor grid, soft contact shadow, pedestal
+         // PASS 1: Matte studio floor grid & soft contact shadows
          LegacyShaderProgram pc = LegacyShaderProgram.bind(POS_COL_KEY);
          pc.setMatrices(VIEW, PROJ);
          BufferBuilder floorVb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-         buildStudioFloor(floorVb, accentArgb);
+         buildStudioFloor(floorVb, duel, mainX, mainZ, dummyX, dummyZ);
          MeshData floorMesh = floorVb.build();
          if (floorMesh != null) {
             RawShaderDraw.drawWithoutClearing(floorMesh);
          }
 
-         // PASS 2: Real textured 3D player model (+ optional target dummy)
-         int skinGlId = resolveSkinGlId(mc);
+         // PASS 2: Real textured 3D player model (+ combat duel dummy)
+         int skinGlId = resolveGlTexId(mc, resolvePlayerSkin(mc));
          if (skinGlId > 0) {
-            LegacyShaderProgram tc = LegacyShaderProgram.bind(TEX_COL_KEY);
-            tc.setMatrices(VIEW, PROJ);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
-            GL33.glBindSampler(0, 0);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, skinGlId);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-            tc.getUniform("Sampler0").set(0);
-
+            bindTexturedShader(skinGlId, GL11.GL_NEAREST);
             BufferBuilder pb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            buildPlayerModel(pb, 0.0F, 0.0F, 0.0F, this.animTime, this.previewEmote, true);
-            if (this.mode == FocusMode.COMBAT_DUEL) {
-               buildPlayerModel(pb, 1.48F, 0.0F, -0.15F, this.animTime + 1.2F, null, false);
+            buildPlayerModel(pb, mainX, 0.0F, mainZ, mainRotY, this.animTime, this.previewEmote, true);
+            if (duel) {
+               buildPlayerModel(pb, dummyX, 0.0F, dummyZ, -1.25F, this.animTime + 1.2F, null, false);
             }
             MeshData playerMesh = pb.build();
             if (playerMesh != null) {
@@ -230,32 +279,141 @@ public final class Studio3DStage {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
          }
 
-         // PASS 3: Cosmetics (Hats, Halo, Wings, Cape, Cubic Pet, 1:1 Sword + Weapon Charm) & Visual Effects
+         // Compute hand-attached weapon transform & render REAL Minecraft item model via ItemModelResolver + BakedQuad
+         float[] charmAnchor = computeWeaponMatrix(mainX, mainZ, mainRotY, this.previewWeapon);
+         if (showWeapon) {
+            renderRealMinecraftWeapon(mc, this.previewWeapon);
+         }
+
+         // PASS 3: 3D Cosmetics (Hats, Halo, Wings, Cape, Cubic Pet, 1:1 Weapon Charm)
          LegacyShaderProgram pc2 = LegacyShaderProgram.bind(POS_COL_KEY);
          pc2.setMatrices(VIEW, PROJ);
          BufferBuilder cb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-
-         buildEquippedCosmetics(cb, accentArgb);
-         buildActiveEffects(cb, accentArgb, activeEffectModule);
-
+         buildEquippedCosmetics(cb, accentArgb, mainX, mainZ, mainRotY, charmAnchor);
          MeshData accMesh = cb.build();
          if (accMesh != null) {
             RawShaderDraw.drawWithoutClearing(accMesh);
          }
 
-         LegacyShaderProgram.restoreEngineProgram();
+         // PASS 4: Glowing Textured & Additive Visual Effects
+         renderVisualEffects(mc, accentArgb, selectedVisualModule, visualsTabActive, mainX, mainZ, dummyX, dummyZ, duel);
+      } catch (Throwable ignored) {
+      } finally {
+         try {
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+            GL11.glDepthMask(true);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            LegacyShaderProgram.restoreEngineProgram();
+         } catch (Throwable ignored) {
+         }
+      }
+   }
+
+   private void renderRealMinecraftWeapon(Minecraft mc, PreviewWeapon weapon) {
+      if (mc.getItemModelResolver() == null) {
+         return;
+      }
+      try {
+         ItemStack stack = new ItemStack(weapon.item);
+         this.itemState.clear();
+         mc.getItemModelResolver().updateForTopItem(this.itemState, stack, ItemDisplayContext.NONE, mc.level, null, 0);
+         boolean empty = this.itemState.activeLayerCount == 0
+            || this.itemState.layers[0].prepareQuadList().isEmpty();
+         if (empty) {
+            this.itemState.clear();
+            mc.getItemModelResolver().updateForTopItem(this.itemState, stack, ItemDisplayContext.GUI, mc.level, null, 0);
+         }
+
+         int lastAtlasTexId = -1;
+         BufferBuilder vb = null;
+         for (int l = 0; l < this.itemState.activeLayerCount; l++) {
+            List<BakedQuad> quads = this.itemState.layers[l].prepareQuadList();
+            if (quads == null || quads.isEmpty()) {
+               continue;
+            }
+            for (BakedQuad quad : quads) {
+               if (quad.sprite() == null) {
+                  continue;
+               }
+               int atlasTexId = resolveGlTexId(mc, quad.sprite().atlasLocation());
+               if (atlasTexId <= 0) {
+                  continue;
+               }
+               if (atlasTexId != lastAtlasTexId) {
+                  if (vb != null) {
+                     MeshData md = vb.build();
+                     if (md != null) {
+                        RawShaderDraw.drawWithoutClearing(md);
+                     }
+                  }
+                  bindTexturedShader(atlasTexId, GL11.GL_NEAREST);
+                  vb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+                  lastAtlasTexId = atlasTexId;
+               }
+               float shade = directionShade(quad.direction());
+               int col = shiftCol(0xFFFFFFFF, shade);
+               for (int v = 0; v < 4; v++) {
+                  Vector3fc pos = quad.position(v);
+                  long packedUv = quad.packedUV(v);
+                  float u = UVPair.unpackU(packedUv);
+                  float tv = UVPair.unpackV(packedUv);
+                  vb.addVertex(WEAPON_MAT, pos.x() - 0.5F, pos.y() - 0.5F, pos.z() - 0.5F)
+                     .setUv(u, tv)
+                     .setColor(col);
+               }
+            }
+         }
+         if (vb != null) {
+            MeshData md = vb.build();
+            if (md != null) {
+               RawShaderDraw.drawWithoutClearing(md);
+            }
+         }
+         GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
       } catch (Throwable ignored) {
       }
    }
 
-   private void buildStudioFloor(BufferBuilder vb, int accentArgb) {
-      // Subtle matte studio pedestal disc
+   private float[] computeWeaponMatrix(float mainX, float mainZ, float mainRotY, PreviewWeapon weapon) {
+      float px = 1.0F / 16.0F;
+      float breathe = Mth.sin(this.animTime * 2.1F) * 0.015F;
+      WEAPON_MAT.identity()
+         .translate(mainX, 0.0F, mainZ)
+         .rotateY(mainRotY)
+         .translate(-6.0F * px, 13.5F * px + breathe * 0.25F, 3.8F * px);
+
+      // Rotate real vanilla item quad (oriented diagonally in XY plane) into right hand grip
+      return switch (weapon) {
+         case AXE -> {
+            WEAPON_MAT.rotateX(-0.35F).rotateY(-1.57F).rotateZ(-0.55F).scale(0.86F, 0.86F, 0.86F);
+            yield new float[]{0.02F, -0.02F, 0.02F};
+         }
+         case BOW -> {
+            WEAPON_MAT.translate(0.0F, 0.08F, 0.14F).rotateY(-1.57F).rotateZ(0.25F).scale(0.88F, 0.88F, 0.88F);
+            yield new float[]{-0.06F, -0.04F, 0.03F};
+         }
+         case CROSSBOW -> {
+            WEAPON_MAT.translate(0.0F, 0.06F, 0.16F).rotateX(1.38F).rotateZ(0.78F).scale(0.82F, 0.82F, 0.82F);
+            yield new float[]{0.14F, 0.06F, -0.04F};
+         }
+         case MACE -> {
+            WEAPON_MAT.rotateX(-0.35F).rotateY(-1.57F).rotateZ(-0.48F).scale(0.95F, 0.95F, 0.95F);
+            yield new float[]{0.04F, -0.02F, 0.02F};
+         }
+         default -> { // SWORD
+            WEAPON_MAT.rotateX(-0.32F).rotateY(-1.57F).rotateZ(-0.62F).scale(0.88F, 0.88F, 0.88F);
+            yield new float[]{-0.11F, -0.14F, 0.02F};
+         }
+      };
+   }
+
+   private void buildStudioFloor(BufferBuilder vb, boolean duel, float mainX, float mainZ, float dummyX, float dummyZ) {
       MODEL.identity();
-      addShadedBox(vb, MODEL, -1.6F, -0.05F, -1.6F, 1.6F, 0.0F, 1.6F, 0xFF15161F, 0xFF101119);
-      if (this.mode == FocusMode.COMBAT_DUEL) {
-         addShadedBox(vb, MODEL, 0.45F, -0.05F, -1.35F, 2.5F, 0.0F, 1.15F, 0xFF15161F, 0xFF101119);
+      if (duel) {
+         addShadedBox(vb, MODEL, -1.75F, -0.05F, -1.25F, 1.75F, 0.0F, 1.25F, 0xFF15161F, 0xFF101119);
+      } else {
+         addShadedBox(vb, MODEL, -1.6F, -0.05F, -1.6F, 1.6F, 0.0F, 1.6F, 0xFF15161F, 0xFF101119);
       }
-      // Subtle neutral grid lines (NO mega neon glow!)
       int gridCol = 0x1AFFFFFF;
       for (int i = -5; i <= 5; i++) {
          float pos = i * 0.65F;
@@ -263,47 +421,30 @@ public final class Studio3DStage {
          addFlatQuad(vb, pos - 0.008F, 0.002F, -half, pos + 0.008F, 0.002F, half, gridCol);
          addFlatQuad(vb, -half, 0.002F, pos - 0.008F, half, 0.002F, pos + 0.008F, gridCol);
       }
-      // Soft contact shadow under player
-      addFlatQuad(vb, -0.36F, 0.004F, -0.28F, 0.36F, 0.004F, 0.28F, 0x66000000);
-      if (this.mode == FocusMode.COMBAT_DUEL) {
-         addFlatQuad(vb, 1.48F - 0.36F, 0.004F, -0.15F - 0.28F, 1.48F + 0.36F, 0.004F, -0.15F + 0.28F, 0x66000000);
+      // Soft contact shadows under player & target dummy
+      addFlatQuad(vb, mainX - 0.36F, 0.004F, mainZ - 0.28F, mainX + 0.36F, 0.004F, mainZ + 0.28F, 0x66000000);
+      if (duel) {
+         addFlatQuad(vb, dummyX - 0.36F, 0.004F, dummyZ - 0.28F, dummyX + 0.36F, 0.004F, dummyZ + 0.28F, 0x66000000);
       }
    }
 
-   private void buildEquippedCosmetics(BufferBuilder vb, int accentArgb) {
+   private void buildEquippedCosmetics(BufferBuilder vb, int accentArgb, float mainX, float mainZ, float mainRotY, float[] charmAnchor) {
       float px = 1.0F / 16.0F;
       float breathe = Mth.sin(this.animTime * 2.0F) * 0.015F;
 
-      // 1. Hats (ChinaHat or ExtraCosmetics)
-      ChinaHat chinaHat = ChinaHat.getInstance();
-      ExtraCosmetics extra = ExtraCosmetics.getInstance();
-      String activeHatStyle = null;
-      int hatTint = accentArgb;
-      float hatScale = 1.0F;
-      if (chinaHat != null && chinaHat.isEnabled()) {
-         String s = chinaHat.getHatStyle().getSelected();
-         activeHatStyle = switch (s) {
-            case "ChinaHat 3D", "ChinaHat" -> "China Hat";
-            case "TopHat" -> "Top Hat";
-            case "Wizard" -> "Witch Hat";
-            case "DevilHorns" -> "Devil Horns";
-            case "CatEars" -> "Cat Ears";
-            case "FoxEars" -> "Fox Ears";
-            case "BunnyEars" -> "Bunny Ears";
-            case "SantaHat" -> "Santa Hat";
-            case "CowboyHat" -> "Cowboy Hat";
-            default -> s;
-         };
-         int[] custom = chinaHat.getCustomColors();
-         hatTint = (custom != null && custom.length > 0) ? custom[0] : accentArgb;
-      } else if (extra != null && extra.isEnabled()) {
-         activeHatStyle = extra.style.getSelected();
-         hatTint = extra.color.getColor();
-         hatScale = extra.size.getValue();
-      }
-      if (activeHatStyle != null) {
+      // 1. Hats (unified Hats module)
+      Hats hats = Hats.getInstance();
+      if (hats != null && hats.isEnabled()) {
+         String activeHatStyle = hats.style.getSelected();
+         int hatTint = hats.rainbow.isValue()
+            ? ColorUtil.rainbow(8, 0, 0.72F, 1.0F, 1.0F)
+            : hats.color.getColor();
+         float hatScale = hats.size.getValue();
          List<HatMesh.VoxelBox> boxes = HatMesh.buildStudioBoxes(activeHatStyle, hatTint, this.animTime);
-         MODEL.identity().translate(0.0F, 32 * px + breathe * 0.4F, 0.0F).scale(hatScale, hatScale, hatScale);
+         MODEL.identity()
+            .translate(mainX, 32 * px + breathe * 0.4F, mainZ)
+            .rotateY(mainRotY)
+            .scale(hatScale, hatScale, hatScale);
          for (HatMesh.VoxelBox b : boxes) {
             addShadedBox(vb, MODEL, b.x1(), b.y1(), b.z1(), b.x2(), b.y2(), b.z2(), b.argb(), b.argb());
          }
@@ -320,7 +461,7 @@ public final class Studio3DStage {
          float hy = "Crown".equals(hs)
             ? (32.0F * px + breathe * 0.4F)
             : (34.5F * px + halo.height.getValue() * 0.25F + Mth.sin(this.animTime * 2.4F) * 0.025F);
-         MODEL.identity().translate(0.0F, hy, 0.0F);
+         MODEL.identity().translate(mainX, hy, mainZ).rotateY(mainRotY);
          if (!"Crown".equals(hs)) {
             MODEL.rotateY(this.animTime * halo.rotateSpeed.getValue() * 0.75F);
             if ("Halo".equals(hs)) {
@@ -340,7 +481,7 @@ public final class Studio3DStage {
          int c2 = cape.secondaryColor.getColor();
          float sz = cape.size.getValue();
          float swing = 0.16F + Mth.sin(this.animTime * 2.0F) * 0.05F;
-         MODEL.identity().translate(0.0F, 23 * px, -2.2F * px).rotateX(-swing).scale(sz, sz, sz);
+         MODEL.identity().translate(mainX, 23 * px, mainZ).rotateY(mainRotY).translate(0.0F, 0.0F, -2.2F * px).rotateX(-swing).scale(sz, sz, sz);
          addShadedBox(vb, MODEL, -4.6F * px, -15.0F * px, -0.9F * px, 4.6F * px, 0.0F, 0.0F, c1, shiftCol(c1, 0.82F));
          addShadedBox(vb, MODEL, -3.2F * px, -14.2F * px, -1.0F * px, 3.2F * px, -7.0F * px, -0.85F * px, c2, c2);
       }
@@ -361,13 +502,14 @@ public final class Studio3DStage {
          float flap = Mth.sin(this.animTime * wings.flapSpeed.getValue() * 2.4F) * 0.22F;
          for (int s = -1; s <= 1; s += 2) {
             MODEL.identity()
-               .translate(s * 2.8F * px, 20.5F * px, -2.4F * px)
+               .translate(mainX, 20.5F * px, mainZ)
+               .rotateY(mainRotY)
+               .translate(s * 2.8F * px, 0.0F, -2.4F * px)
                .rotateY(s * (0.48F + flap))
                .rotateZ(-s * 0.12F)
                .scale(sz, sz, sz);
             float xA = s < 0 ? -1.0F : 0.0F;
             float xB = s < 0 ? 0.0F : 1.0F;
-            // Multi-feather stepped cubic wings
             addShadedBox(vb, MODEL, xA * 0.92F, 0.08F, -0.025F, xB * 0.92F, 0.28F, 0.025F, wc, wcDark);
             addShadedBox(vb, MODEL, xA * 0.78F, -0.10F, -0.02F, xB * 0.78F, 0.10F, 0.02F, wcDark, shiftCol(wcDark, 0.8F));
             addShadedBox(vb, MODEL, xA * 0.56F, -0.28F, -0.018F, xB * 0.56F, -0.08F, 0.018F, wc, wcDark);
@@ -380,8 +522,7 @@ public final class Studio3DStage {
       if (pet != null && pet.isEnabled()) {
          CatModel.StudioPetData pd = CatModel.getStudioData(pet.style.getSelected());
          float ps = pet.scale.getValue() * (pet.baby.isValue() ? 0.032F : 0.044F);
-         MODEL.identity().translate(-0.88F, 0.0F, 0.32F).rotateY(0.45F).scale(ps, ps, ps);
-         // 4 paws
+         MODEL.identity().translate(mainX - 0.86F, 0.0F, mainZ + 0.30F).rotateY(0.45F).scale(ps, ps, ps);
          for (int sx : new int[]{-1, 1}) {
             for (int sz : new int[]{-1, 1}) {
                TMP.set(MODEL).translate(sx * 2.95F, 3.2F, sz * 4.5F);
@@ -390,16 +531,13 @@ public final class Studio3DStage {
                }
             }
          }
-         // Torso
          for (CatModel.VoxelBox b : pd.torso()) {
             addShadedBox(vb, MODEL, b.x1(), b.y1(), b.z1(), b.x2(), b.y2(), b.z2(), b.argb(), b.argb());
          }
-         // Wagging tail
          TMP.set(MODEL).translate(0.0F, 9.2F, -6.4F).rotateZ((float)Math.toRadians(22.0F * Mth.sin(this.animTime * 3.2F))).rotateX(-0.52F);
          for (CatModel.VoxelBox b : pd.tail()) {
             addShadedBox(vb, TMP, b.x1(), b.y1(), b.z1(), b.x2(), b.y2(), b.z2(), b.argb(), b.argb());
          }
-         // Bobbing head
          TMP.set(MODEL).translate(0.0F, 13.0F + 0.22F * Mth.sin(this.animTime * 3.0F), 6.0F)
             .rotateZ((float)Math.toRadians(pd.tiltDeg() + 2.0F * Mth.sin(this.animTime * 2.0F)))
             .rotateY((float)Math.toRadians(9.0F * Mth.sin(this.animTime * 1.5F)));
@@ -408,199 +546,417 @@ public final class Studio3DStage {
          }
       }
 
-      // 6. Held 3D Diamond Sword + Exact 1:1 Weapon Charm & Dark-Iron Ring
+      // 6. 1:1 Weapon Charm attached to the real Minecraft weapon
       WeaponCharms wc = WeaponCharms.getInstance();
-      if (wc != null && wc.isEnabled() || this.mode == FocusMode.CHARM_CLOSEUP || this.mode == FocusMode.COMBAT_DUEL) {
-         MODEL.identity().translate(-6 * px, 13.0F * px, 3.0F * px).rotateX(-0.55F).rotateY(-0.22F).rotateZ(0.18F);
-         // Sword handle
-         addShadedBox(vb, MODEL, -0.032F, -0.10F, -0.032F, 0.032F, 0.14F, 0.032F, 0xFF5A3921, 0xFF422816);
-         // Crossguard
-         addShadedBox(vb, MODEL, -0.16F, 0.13F, -0.042F, 0.16F, 0.20F, 0.042F, 0xFF1F7A72, 0xFF14544F);
-         // Diamond blade
-         addShadedBox(vb, MODEL, -0.055F, 0.20F, -0.025F, 0.055F, 0.88F, 0.025F, 0xFF52F5E5, 0xFF21B8AA);
-         addShadedBox(vb, MODEL, -0.035F, 0.88F, -0.022F, 0.035F, 0.96F, 0.022F, 0xFF8CFFF4, 0xFF33CFC0);
+      if (wc != null && wc.isEnabled()) {
+         float cs = wc.scale.getValue() * 0.115F;
+         boolean showChain = wc.showChain.isValue();
+         List<WeaponCharmRenderer.Box> ring = WeaponCharmRenderer.getRingBoxes();
+         List<WeaponCharmRenderer.Box> charm = WeaponCharmRenderer.getCharmBoxes(wc.charm.getSelected());
 
-         if (wc != null && wc.isEnabled()) {
-            float cs = wc.scale.getValue() * 0.115F;
-            boolean showChain = wc.showChain.isValue();
-            List<WeaponCharmRenderer.Box> ring = WeaponCharmRenderer.getRingBoxes();
-            List<WeaponCharmRenderer.Box> charm = WeaponCharmRenderer.getCharmBoxes(wc.charm.getSelected());
-
-            TMP.set(MODEL).translate(-0.11F, 0.16F, 0.01F);
-            if (showChain) {
-               Matrix4f rMat = new Matrix4f(TMP).scale(cs, cs, cs);
-               for (WeaponCharmRenderer.Box b : ring) {
-                  addShadedBox(vb, rMat, b.x1(), b.y1(), b.z1(), b.x2(), b.y2(), b.z2(), b.argb(), b.argb());
-               }
+         // Transform charm anchor point from WEAPON_MAT space into world space so charm always hangs straight down (Y-up)
+         Vector3f worldAnchor = WEAPON_MAT.transformPosition(charmAnchor[0], charmAnchor[1], charmAnchor[2], new Vector3f());
+         TMP.identity().translate(worldAnchor.x, worldAnchor.y, worldAnchor.z);
+         if (showChain) {
+            Matrix4f rMat = new Matrix4f(TMP).scale(cs, cs, cs);
+            for (WeaponCharmRenderer.Box b : ring) {
+               addShadedBox(vb, rMat, b.x1(), b.y1(), b.z1(), b.x2(), b.y2(), b.z2(), b.argb(), b.argb());
             }
-            TMP.rotateZ((float)Math.toRadians(this.charmAngZ)).scale(cs, cs, cs);
-            float dropY = showChain ? -0.92F : -0.25F;
-            if (showChain) {
-               addShadedBox(vb, TMP, -0.11F, -0.36F, -0.07F, 0.11F, -0.26F, 0.07F, 0xFFD9E0EC, 0xFFBAC2D0);
-               addShadedBox(vb, TMP, -0.11F, -0.60F, -0.06F, -0.03F, -0.26F, 0.06F, 0xFFBAC2D0, 0xFF9AA3B3);
-               addShadedBox(vb, TMP, 0.03F, -0.60F, -0.06F, 0.11F, -0.26F, 0.06F, 0xFFBAC2D0, 0xFF9AA3B3);
-            }
-            for (WeaponCharmRenderer.Box b : charm) {
-               addShadedBox(vb, TMP, b.x1(), b.y1() + dropY, b.z1(), b.x2(), b.y2() + dropY, b.z2(), b.argb(), b.argb());
-            }
+         }
+         TMP.rotateZ((float)Math.toRadians(this.charmAngZ)).scale(cs, cs, cs);
+         float dropY = showChain ? -0.72F : -0.22F;
+         if (showChain) {
+            addShadedBox(vb, TMP, -0.11F, -0.24F, -0.07F, 0.11F, -0.16F, 0.07F, 0xFFD9E0EC, 0xFFBAC2D0);
+            addShadedBox(vb, TMP, -0.11F, -0.48F, -0.06F, -0.03F, -0.22F, 0.06F, 0xFFBAC2D0, 0xFF9AA3B3);
+            addShadedBox(vb, TMP, 0.03F, -0.48F, -0.06F, 0.11F, -0.22F, 0.06F, 0xFFBAC2D0, 0xFF9AA3B3);
+         }
+         for (WeaponCharmRenderer.Box b : charm) {
+            addShadedBox(vb, TMP, b.x1(), b.y1() + dropY, b.z1(), b.x2(), b.y2() + dropY, b.z2(), b.argb(), b.argb());
          }
       }
    }
 
-   private void buildActiveEffects(BufferBuilder vb, int accentArgb, String activeEffectModule) {
+   private void renderVisualEffects(
+      Minecraft mc, int accentArgb, Module sel, boolean visualsTab,
+      float mainX, float mainZ, float dummyX, float dummyZ, boolean duel
+   ) {
       int acc = accentArgb | 0xFF000000;
 
-      // TargetRender around dummy
-      TargetRender tr = TargetRender.getInstance();
-      if (this.mode == FocusMode.COMBAT_DUEL && tr != null && tr.isEnabled()) {
-         float tx = 1.48F;
-         float tz = -0.15F;
-         float ry = 0.95F + Mth.sin(this.animTime * 2.4F) * 0.65F;
-         int segs = 24;
-         float rad = 0.56F;
-         MODEL.identity().translate(tx, ry, tz).rotateY(this.animTime * 1.8F);
-         for (int i = 0; i < segs; i++) {
-            double a = Math.PI * 2.0 * i / segs;
-            float rx = (float)Math.cos(a) * rad;
-            float rz = (float)Math.sin(a) * rad;
-            addShadedBox(vb, MODEL, rx - 0.035F, -0.025F, rz - 0.035F, rx + 0.035F, 0.025F, rz + 0.035F, acc, acc);
-         }
-         // Orbiting soul cubes
-         for (int i = 0; i < 4; i++) {
-            double a = this.animTime * 2.6F + i * (Math.PI * 0.5);
-            float sx = tx + (float)Math.cos(a) * 0.62F;
-            float sz = tz + (float)Math.sin(a) * 0.62F;
-            float sy = 1.05F + Mth.sin(this.animTime * 3.0F + i * 1.6F) * 0.45F;
-            MODEL.identity().translate(sx, sy, sz).rotateY(this.animTime * 3.0F).rotateX(this.animTime * 2.0F);
-            addShadedBox(vb, MODEL, -0.06F, -0.06F, -0.06F, 0.06F, 0.06F, 0.06F, acc, acc);
-         }
+      boolean showTarget = visualsTab && (sel instanceof TargetRender || isOn(TargetRender.getInstance()));
+      boolean showKill = visualsTab && (sel instanceof KillEffect || isOn(KillEffect.getInstance()));
+      boolean showHitPart = visualsTab && (sel instanceof HitParticles || isOn(HitParticles.getInstance()));
+      boolean showHitBub = visualsTab && (sel instanceof HitBubbles || isOn(HitBubbles.getInstance()));
+      boolean showHitWave = visualsTab && (sel instanceof HitWaves || isOn(HitWaves.getInstance()));
+      boolean showSouls = visualsTab && (sel instanceof Souls || isOn(Souls.getInstance()));
+      boolean showJump = visualsTab && (sel instanceof JumpCircles || isOn(JumpCircles.getInstance()));
+      boolean showTrails = visualsTab && (sel instanceof Trails || isOn(Trails.getInstance()));
+
+      // Always also show enabled jump circles/trails only on Visuals tab so Cosmetics stays uncluttered
+      if (!showTarget && !showKill && !showHitPart && !showHitBub && !showHitWave && !showSouls && !showJump && !showTrails) {
+         return;
       }
 
-      // KillEffect preview on dummy (looping or manually triggered)
-      KillEffect ke = KillEffect.getInstance();
-      if (this.mode == FocusMode.COMBAT_DUEL && (ke != null && ke.isEnabled() || "KillEffect".equals(activeEffectModule))) {
-         float t = this.effectBurstTime > 0.0F ? (this.effectBurstTime / 3.0F) : ((this.animTime * 0.42F) % 1.0F);
-         float tx = 1.48F;
-         float tz = -0.15F;
-         int alpha = Math.round(Mth.clamp(1.0F - t * 0.7F, 0.0F, 1.0F) * 230.0F);
-         int ec = (alpha << 24) | (acc & 0x00FFFFFF);
-         // Rising voxel burst / pillar
-         MODEL.identity().translate(tx, 0.0F, tz);
-         float ph = t * 2.8F;
-         addShadedBox(vb, MODEL, -0.18F * (1.0F - t * 0.5F), 0.0F, -0.18F * (1.0F - t * 0.5F),
-            0.18F * (1.0F - t * 0.5F), ph, 0.18F * (1.0F - t * 0.5F), ec, ec);
-         for (int i = 0; i < 10; i++) {
-            double a = i * (Math.PI * 2.0 / 10.0) + t * 2.5;
-            float dist = t * 1.15F;
-            float px = tx + (float)Math.cos(a) * dist;
-            float pz = tz + (float)Math.sin(a) * dist;
-            float py = 0.9F + (float)Math.sin(t * Math.PI) * 1.15F - (i % 3) * 0.18F;
-            MODEL.identity().translate(px, py, pz).rotateY(t * 6.0F);
-            addShadedBox(vb, MODEL, -0.055F, -0.055F, -0.055F, 0.055F, 0.055F, 0.055F, ec, ec);
-         }
-      }
+      // Camera basis vectors extracted from VIEW matrix rows for crisp billboards
+      float rx = VIEW.m00(), ry = VIEW.m10(), rz = VIEW.m20();
+      float ux = VIEW.m01(), uy = VIEW.m11(), uz = VIEW.m21();
 
-      // HitParticles / HitBubbles / HitWaves / Souls preview
-      boolean hitActive = (HitParticles.getInstance() != null && HitParticles.getInstance().isEnabled())
-         || (HitBubbles.getInstance() != null && HitBubbles.getInstance().isEnabled())
-         || (HitWaves.getInstance() != null && HitWaves.getInstance().isEnabled())
-         || (Souls.getInstance() != null && Souls.getInstance().isEnabled());
-      if (this.mode == FocusMode.COMBAT_DUEL && hitActive) {
-         float tx = 1.48F;
-         float tz = -0.15F;
-         for (int i = 0; i < 8; i++) {
-            float phase = (this.animTime * 0.85F + i * 0.125F) % 1.0F;
-            double a = i * 0.785 + this.animTime * 0.8;
-            float r = phase * 0.85F;
-            float py = 1.0F + Mth.sin(phase * (float)Math.PI) * 0.65F;
-            int aCol = (Math.round((1.0F - phase) * 220.0F) << 24) | (acc & 0x00FFFFFF);
-            MODEL.identity().translate(tx + (float)Math.cos(a) * r, py, tz + (float)Math.sin(a) * r).rotateY(phase * 5.0F);
-            addShadedBox(vb, MODEL, -0.045F, -0.045F, -0.045F, 0.045F, 0.045F, 0.045F, aCol, aCol);
-         }
-      }
+      GL11.glDepthMask(false);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
 
-      // JumpCircles expanding rings beneath player
-      JumpCircles jc = JumpCircles.getInstance();
-      if (jc != null && jc.isEnabled() || "JumpCircles".equals(activeEffectModule)) {
-         for (int ring = 0; ring < 2; ring++) {
-            float phase = (this.animTime * 0.62F + ring * 0.5F) % 1.0F;
-            float rad = 0.25F + phase * 1.15F;
-            int aCol = (Math.round((1.0F - phase) * 200.0F) << 24) | (acc & 0x00FFFFFF);
-            int segs = 24;
-            MODEL.identity().translate(0.0F, 0.02F, 0.0F);
+      try {
+         // 1. Continuous solid/additive ribbon & beam geometry (POS_COL)
+         LegacyShaderProgram pc = LegacyShaderProgram.bind(POS_COL_KEY);
+         pc.setMatrices(VIEW, PROJ);
+         BufferBuilder gb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+         boolean anyGeo = false;
+
+         if (showTarget && duel) {
+            // Luminous ascending/descending neon ring around target dummy
+            float ringY = 0.96F + Mth.sin(this.animTime * 2.4F) * 0.68F;
+            addGlowRing(gb, dummyX, ringY, dummyZ, 0.54F, 0.58F, 0.14F, acc, 0.85F, 0.0F);
+            anyGeo = true;
+         }
+
+         if (showKill && duel) {
+            float t = this.effectBurstTime > 0.0F ? Math.min(1.0F, this.effectBurstTime / 2.2F) : ((this.animTime * 0.48F) % 1.0F);
+            float fade = (float)Math.sin(t * Math.PI);
+            // Glowing vertical energy beam pillar
+            float beamR = 0.24F * (1.0F - t * 0.55F);
+            addGlowRing(gb, dummyX, 0.05F, dummyZ, beamR, beamR + 0.06F, 2.5F * Math.min(1.0F, t * 2.0F), acc, 0.72F * fade, 0.0F);
+            // Expanding floor shockwave ring
+            float rad = 0.20F + t * 1.35F;
+            addFloorRing(gb, dummyX, 0.025F, dummyZ, rad - 0.07F, rad + 0.07F, acc, 0.85F * (1.0F - t));
+            anyGeo = true;
+         }
+
+         if (showHitWave && duel) {
+            for (int i = 0; i < 3; i++) {
+               float phase = (this.animTime * 0.65F + i * 0.333F) % 1.0F;
+               float rad = 0.18F + phase * 1.25F;
+               addFloorRing(gb, dummyX, 0.022F, dummyZ, rad - 0.06F, rad + 0.06F, acc, 0.82F * (1.0F - phase));
+            }
+            anyGeo = true;
+         }
+
+         if (showTrails) {
+            // Smooth continuous translucent vertical ribbon arcing behind the player
+            int segs = 28;
             for (int i = 0; i < segs; i++) {
-               double a = Math.PI * 2.0 * i / segs;
-               float rx = (float)Math.cos(a) * rad;
-               float rz = (float)Math.sin(a) * rad;
-               addShadedBox(vb, MODEL, rx - 0.03F, 0.0F, rz - 0.03F, rx + 0.03F, 0.02F, rz + 0.03F, aCol, aCol);
+               float t0 = i / (float)segs;
+               float t1 = (i + 1) / (float)segs;
+               double a0 = this.animTime * 2.1 - t0 * 2.8;
+               double a1 = this.animTime * 2.1 - t1 * 2.8;
+               float r = 0.78F;
+               float x0 = mainX + (float)Math.cos(a0) * r;
+               float z0 = mainZ + (float)Math.sin(a0) * r;
+               float x1 = mainX + (float)Math.cos(a1) * r;
+               float z1 = mainZ + (float)Math.sin(a1) * r;
+               float y0 = 0.55F + Mth.sin(this.animTime * 2.8F - t0 * 4.5F) * 0.22F + t0 * 0.45F;
+               float y1 = 0.55F + Mth.sin(this.animTime * 2.8F - t1 * 4.5F) * 0.22F + t1 * 0.45F;
+               float h0 = 0.24F * (1.0F - t0 * 0.55F);
+               float h1 = 0.24F * (1.0F - t1 * 0.55F);
+               int c0 = withAlpha(acc, (1.0F - t0) * 0.72F);
+               int c1 = withAlpha(acc, (1.0F - t1) * 0.72F);
+               MODEL.identity();
+               gb.addVertex(MODEL, x0, y0 - h0, z0).setColor(c0);
+               gb.addVertex(MODEL, x1, y1 - h1, z1).setColor(c1);
+               gb.addVertex(MODEL, x1, y1 + h1, z1).setColor(c1);
+               gb.addVertex(MODEL, x0, y0 + h0, z0).setColor(c0);
+            }
+            anyGeo = true;
+         }
+
+         MeshData geoMesh = gb.build();
+         if (anyGeo && geoMesh != null) {
+            RawShaderDraw.drawWithoutClearing(geoMesh);
+         } else if (geoMesh != null) {
+            geoMesh.close();
+         }
+
+         // 2. Textured additive billboards & floor decals
+         int bloomId = resolveGlTexId(mc, TEX_BLOOM);
+         if (bloomId > 0) {
+            bindTexturedShader(bloomId, GL11.GL_LINEAR);
+            BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            boolean anyBloom = false;
+
+            if (showTarget && duel) {
+               // 4 orbiting glowing ghost orbs + trailing glow wisps
+               for (int i = 0; i < 4; i++) {
+                  double base = this.animTime * 2.6 + i * (Math.PI * 0.5);
+                  for (int tail = 0; tail < 4; tail++) {
+                     double a = base - tail * 0.18;
+                     float ox = dummyX + (float)Math.cos(a) * 0.62F;
+                     float oz = dummyZ + (float)Math.sin(a) * 0.62F;
+                     float oy = 1.02F + Mth.sin(this.animTime * 3.0F + i * 1.6F - tail * 0.25F) * 0.42F;
+                     float sz = (0.28F - tail * 0.048F);
+                     addBillboard(bb, ox, oy, oz, sz, rx, ry, rz, ux, uy, uz, withAlpha(acc, 0.85F - tail * 0.18F));
+                  }
+               }
+               anyBloom = true;
+            }
+
+            if (showSouls && duel) {
+               for (int i = 0; i < 6; i++) {
+                  float phase = (this.animTime * 0.55F + i / 6.0F) % 1.0F;
+                  double a = phase * 5.0 + i * 1.05;
+                  float rad = 0.22F + phase * 0.42F;
+                  float sx = dummyX + (float)Math.cos(a) * rad;
+                  float sz = dummyZ + (float)Math.sin(a) * rad;
+                  float sy = 0.35F + phase * 2.05F;
+                  float alpha = (float)Math.sin(phase * Math.PI) * 0.92F;
+                  addBillboard(bb, sx, sy, sz, 0.26F, rx, ry, rz, ux, uy, uz, withAlpha(acc, alpha));
+                  addBillboard(bb, sx, sy, sz, 0.12F, rx, ry, rz, ux, uy, uz, withAlpha(0xFFFFFFFF, alpha * 0.85F));
+               }
+               anyBloom = true;
+            }
+
+            if (showKill && duel) {
+               float t = this.effectBurstTime > 0.0F ? Math.min(1.0F, this.effectBurstTime / 2.2F) : ((this.animTime * 0.48F) % 1.0F);
+               float fade = 1.0F - t * 0.85F;
+               addBillboard(bb, dummyX, 1.05F, dummyZ, 0.65F + t * 0.45F, rx, ry, rz, ux, uy, uz, withAlpha(acc, 0.72F * fade));
+               for (int i = 0; i < 16; i++) {
+                  double a = i * (Math.PI * 2.0 / 16.0) + t * 2.4;
+                  float dist = t * 1.25F;
+                  float px = dummyX + (float)Math.cos(a) * dist;
+                  float pz = dummyZ + (float)Math.sin(a) * dist;
+                  float py = 0.92F + (float)Math.sin(t * Math.PI) * 1.05F - (i % 3) * 0.16F;
+                  addBillboard(bb, px, py, pz, 0.22F * (1.0F - t * 0.4F), rx, ry, rz, ux, uy, uz, withAlpha(i % 2 == 0 ? acc : 0xFFFFFFFF, 0.90F * fade));
+               }
+               anyBloom = true;
+            }
+
+            MeshData bm = bb.build();
+            if (anyBloom && bm != null) {
+               RawShaderDraw.drawWithoutClearing(bm);
+            } else if (bm != null) {
+               bm.close();
             }
          }
-      }
 
-      // Trails curved ribbon floating behind player
-      Trails trails = Trails.getInstance();
-      if (trails != null && trails.isEnabled() || "Trails".equals(activeEffectModule)) {
-         for (int i = 0; i < 18; i++) {
-            float age = i / 18.0F;
-            double a = this.animTime * 1.8 - age * 2.6;
-            float rx = (float)Math.cos(a) * 0.92F;
-            float rz = (float)Math.sin(a) * 0.92F;
-            float ry = 0.45F + age * 0.9F + Mth.sin(this.animTime * 2.2F - age * 4.0F) * 0.14F;
-            int aCol = (Math.round((1.0F - age) * 210.0F) << 24) | (acc & 0x00FFFFFF);
-            MODEL.identity().translate(rx, ry, rz);
-            addShadedBox(vb, MODEL, -0.03F, -0.06F, -0.03F, 0.03F, 0.06F, 0.03F, aCol, aCol);
+         if (showTarget && duel) {
+            TargetRender tr = TargetRender.getInstance();
+            Identifier markerTex = tr != null ? tr.getLegacyTexture() : TEX_TARGET_RING;
+            int markerId = resolveGlTexId(mc, markerTex);
+            if (markerId <= 0) markerId = resolveGlTexId(mc, TEX_TARGET_RING);
+            if (markerId > 0) {
+               bindTexturedShader(markerId, GL11.GL_LINEAR);
+               BufferBuilder mb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+               addRotatedBillboard(mb, dummyX, 1.04F, dummyZ, 0.68F, this.animTime * 1.6F, rx, ry, rz, ux, uy, uz, withAlpha(acc, 0.92F));
+               MeshData mm = mb.build();
+               if (mm != null) RawShaderDraw.drawWithoutClearing(mm);
+            }
          }
+
+         if (showJump) {
+            JumpCircles jc = JumpCircles.getInstance();
+            Identifier jcTex = jc != null ? jc.getCircleTexture() : TEX_JUMP_MAGIC;
+            int jcId = resolveGlTexId(mc, jcTex);
+            if (jcId <= 0) jcId = resolveGlTexId(mc, TEX_JUMP_MAGIC);
+            if (jcId > 0) {
+               bindTexturedShader(jcId, GL11.GL_LINEAR);
+               BufferBuilder jb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+               for (int i = 0; i < 2; i++) {
+                  float phase = (this.animTime * 0.58F + i * 0.5F) % 1.0F;
+                  float half = 0.35F + phase * 1.15F;
+                  float alpha = (float)Math.sin(phase * Math.PI) * 0.95F;
+                  addFloorTexturedQuad(jb, mainX, 0.028F + i * 0.002F, mainZ, half, this.animTime * 1.1F + i, withAlpha(acc, alpha));
+               }
+               MeshData jm = jb.build();
+               if (jm != null) RawShaderDraw.drawWithoutClearing(jm);
+            }
+         }
+
+         if (showHitBub && duel) {
+            HitBubbles hb = HitBubbles.getInstance();
+            Identifier hbTex = hb != null ? hb.getBubbleTexture() : TEX_SHOCKWAVE;
+            int hbId = resolveGlTexId(mc, hbTex);
+            if (hbId <= 0) hbId = resolveGlTexId(mc, TEX_SHOCKWAVE);
+            if (hbId > 0) {
+               bindTexturedShader(hbId, GL11.GL_LINEAR);
+               BufferBuilder hbb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+               for (int i = 0; i < 2; i++) {
+                  float phase = (this.animTime * 0.85F + i * 0.5F) % 1.0F;
+                  float sz = 0.25F + phase * 0.72F;
+                  addRotatedBillboard(hbb, dummyX - 0.12F, 1.06F, dummyZ + 0.12F, sz, phase * 1.5F, rx, ry, rz, ux, uy, uz, withAlpha(acc, (1.0F - phase) * 0.95F));
+               }
+               MeshData hbm = hbb.build();
+               if (hbm != null) RawShaderDraw.drawWithoutClearing(hbm);
+            }
+         }
+
+         if (showHitPart && duel) {
+            int starId = resolveGlTexId(mc, TEX_STAR);
+            if (starId <= 0) starId = resolveGlTexId(mc, TEX_HEART);
+            if (starId > 0) {
+               bindTexturedShader(starId, GL11.GL_LINEAR);
+               BufferBuilder sb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+               for (int i = 0; i < 14; i++) {
+                  float phase = (this.animTime * 0.90F + i * 0.071F) % 1.0F;
+                  double a = i * 2.399 + this.animTime * 0.4;
+                  float speed = 0.65F + (i % 3) * 0.22F;
+                  float px = dummyX + (float)Math.cos(a) * phase * speed;
+                  float pz = dummyZ + (float)Math.sin(a) * phase * speed;
+                  float py = 1.05F + phase * 0.65F - phase * phase * 0.95F;
+                  addRotatedBillboard(sb, px, py, pz, 0.16F * (1.0F - phase * 0.35F), phase * 4.0F + i, rx, ry, rz, ux, uy, uz, withAlpha(acc, 1.0F - phase));
+               }
+               MeshData sm = sb.build();
+               if (sm != null) RawShaderDraw.drawWithoutClearing(sm);
+            }
+         }
+      } finally {
+         GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+         GL11.glDepthMask(true);
       }
    }
 
-   private static void buildPlayerModel(BufferBuilder vb, float ox, float oy, float oz, float time, String emote, boolean isMain) {
+   private static boolean isOn(Module m) {
+      return m != null && m.isEnabled();
+   }
+
+   private static void bindTexturedShader(int glTexId, int filter) {
+      LegacyShaderProgram tc = LegacyShaderProgram.bind(TEX_COL_KEY);
+      tc.setMatrices(VIEW, PROJ);
+      GL13.glActiveTexture(GL13.GL_TEXTURE0);
+      GL33.glBindSampler(0, 0);
+      GL11.glBindTexture(GL11.GL_TEXTURE_2D, glTexId);
+      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, filter);
+      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, filter);
+      tc.getUniform("Sampler0").set(0);
+   }
+
+   private static void buildPlayerModel(BufferBuilder vb, float ox, float oy, float oz, float rotY, float time, String emote, boolean isMain) {
       float px = 1.0F / 16.0F;
       float breathe = Mth.sin(time * 2.1F) * 0.02F;
       float armSwing = Mth.sin(time * 1.5F) * 0.06F;
       boolean wave = isMain && emote != null && !emote.isEmpty();
 
-      MODEL.identity().translate(ox, oy, oz).rotateY(isMain ? 0.0F : -2.65F);
+      MODEL.identity().translate(ox, oy, oz).rotateY(rotY);
 
-      // Legs
       addSkinBox(vb, MODEL, -4 * px, 0, -2 * px, 0, 12 * px, 2 * px, 0, 16, 4, 12, 4, 0xFFFFFFFF);
       addSkinBox(vb, MODEL, 0, 0, -2 * px, 4 * px, 12 * px, 2 * px, 16, 48, 4, 12, 4, 0xFFFFFFFF);
-      // Torso
       addSkinBox(vb, MODEL, -4 * px, 12 * px, -2 * px, 4 * px, 24 * px + breathe * 0.3F, 2 * px, 16, 16, 8, 12, 4, 0xFFFFFFFF);
-      // Right arm (raises smoothly when holding sword or emoting)
       TMP.set(MODEL).translate(-6 * px, 22 * px, 0)
          .rotateX(wave ? -2.2F + Mth.sin(time * 6.0F) * 0.35F : -0.45F + armSwing)
          .rotateZ(-0.08F);
       addSkinBox(vb, TMP, -2 * px, -10 * px, -2 * px, 2 * px, 2 * px, 2 * px, 40, 16, 4, 12, 4, 0xFFFFFFFF);
-      // Left arm
       TMP.set(MODEL).translate(6 * px, 22 * px, 0)
          .rotateX(wave ? -0.6F + Mth.cos(time * 4.5F) * 0.4F : -armSwing)
          .rotateZ(0.08F);
       addSkinBox(vb, TMP, -2 * px, -10 * px, -2 * px, 2 * px, 2 * px, 2 * px, 32, 48, 4, 12, 4, 0xFFFFFFFF);
-      // Head + outer hat layer
       TMP.set(MODEL).translate(0, 24 * px + breathe * 0.4F, 0).rotateY(Mth.sin(time * 0.9F) * 0.14F);
       addSkinBox(vb, TMP, -4 * px, 0, -4 * px, 4 * px, 8 * px, 4 * px, 0, 0, 8, 8, 8, 0xFFFFFFFF);
       addSkinBox(vb, TMP, -4.28F * px, -0.28F * px, -4.28F * px, 4.28F * px, 8.28F * px, 4.28F * px, 32, 0, 8, 8, 8, 0xFFFFFFFF);
    }
 
-   private static int resolveSkinGlId(Minecraft mc) {
-      Identifier skinId = STEVE_SKIN;
+   private static Identifier resolvePlayerSkin(Minecraft mc) {
       try {
          if (mc.player != null) {
             Identifier s = mc.player.getSkin().body().texturePath();
             if (s != null) {
-               skinId = s;
+               return s;
             }
          }
       } catch (Throwable ignored) {
       }
+      return STEVE_SKIN;
+   }
+
+   private static int resolveGlTexId(Minecraft mc, Identifier id) {
+      if (id == null) {
+         return 0;
+      }
       try {
-         AbstractTexture tex = mc.getTextureManager().getTexture(skinId);
+         AbstractTexture tex = mc.getTextureManager().getTexture(id);
          if (tex != null && tex.getTexture() != null && !tex.getTexture().isClosed()) {
             return RawFramebuffer.textureId(tex.getTexture());
          }
       } catch (Throwable ignored) {
       }
       return 0;
+   }
+
+   private static float directionShade(Direction d) {
+      if (d == null) return 1.0F;
+      return switch (d) {
+         case UP -> 1.0F;
+         case DOWN -> 0.65F;
+         case NORTH, SOUTH -> 0.90F;
+         case EAST, WEST -> 0.80F;
+      };
+   }
+
+   private static void addGlowRing(BufferBuilder vb, float cx, float y, float cz, float rIn, float rOut, float height, int rgb, float alpha, float rot) {
+      MODEL.identity();
+      int segs = 28;
+      int cBot = withAlpha(rgb, alpha);
+      int cTop = withAlpha(rgb, 0.0F);
+      for (int i = 0; i < segs; i++) {
+         double a0 = rot + Math.PI * 2.0 * i / segs;
+         double a1 = rot + Math.PI * 2.0 * (i + 1) / segs;
+         float x0 = cx + (float)Math.cos(a0) * rOut;
+         float z0 = cz + (float)Math.sin(a0) * rOut;
+         float x1 = cx + (float)Math.cos(a1) * rOut;
+         float z1 = cz + (float)Math.sin(a1) * rOut;
+         vb.addVertex(MODEL, x0, y, z0).setColor(cBot);
+         vb.addVertex(MODEL, x1, y, z1).setColor(cBot);
+         vb.addVertex(MODEL, x1, y + height, z1).setColor(cTop);
+         vb.addVertex(MODEL, x0, y + height, z0).setColor(cTop);
+      }
+   }
+
+   private static void addFloorRing(BufferBuilder vb, float cx, float y, float cz, float rIn, float rOut, int rgb, float alpha) {
+      MODEL.identity();
+      int segs = 32;
+      int col = withAlpha(rgb, alpha);
+      for (int i = 0; i < segs; i++) {
+         double a0 = Math.PI * 2.0 * i / segs;
+         double a1 = Math.PI * 2.0 * (i + 1) / segs;
+         float c0 = (float)Math.cos(a0), s0 = (float)Math.sin(a0);
+         float c1 = (float)Math.cos(a1), s1 = (float)Math.sin(a1);
+         vb.addVertex(MODEL, cx + c0 * rIn, y, cz + s0 * rIn).setColor(col);
+         vb.addVertex(MODEL, cx + c1 * rIn, y, cz + s1 * rIn).setColor(col);
+         vb.addVertex(MODEL, cx + c1 * rOut, y, cz + s1 * rOut).setColor(col);
+         vb.addVertex(MODEL, cx + c0 * rOut, y, cz + s0 * rOut).setColor(col);
+      }
+   }
+
+   private static void addFloorTexturedQuad(BufferBuilder vb, float cx, float y, float cz, float half, float rot, int argb) {
+      MODEL.identity().translate(cx, y, cz).rotateY(rot);
+      vb.addVertex(MODEL, -half, 0.0F, -half).setUv(0.0F, 0.0F).setColor(argb);
+      vb.addVertex(MODEL, -half, 0.0F, half).setUv(0.0F, 1.0F).setColor(argb);
+      vb.addVertex(MODEL, half, 0.0F, half).setUv(1.0F, 1.0F).setColor(argb);
+      vb.addVertex(MODEL, half, 0.0F, -half).setUv(1.0F, 0.0F).setColor(argb);
+   }
+
+   private static void addBillboard(
+      BufferBuilder vb, float x, float y, float z, float half,
+      float rx, float ry, float rz, float ux, float uy, float uz, int argb
+   ) {
+      MODEL.identity();
+      vb.addVertex(MODEL, x - rx * half - ux * half, y - ry * half - uy * half, z - rz * half - uz * half).setUv(0.0F, 1.0F).setColor(argb);
+      vb.addVertex(MODEL, x + rx * half - ux * half, y + ry * half - uy * half, z + rz * half - uz * half).setUv(1.0F, 1.0F).setColor(argb);
+      vb.addVertex(MODEL, x + rx * half + ux * half, y + ry * half + uy * half, z + rz * half + uz * half).setUv(1.0F, 0.0F).setColor(argb);
+      vb.addVertex(MODEL, x - rx * half + ux * half, y - ry * half + uy * half, z - rz * half + uz * half).setUv(0.0F, 0.0F).setColor(argb);
+   }
+
+   private static void addRotatedBillboard(
+      BufferBuilder vb, float x, float y, float z, float half, float angle,
+      float rx, float ry, float rz, float ux, float uy, float uz, int argb
+   ) {
+      float c = Mth.cos(angle), s = Mth.sin(angle);
+      float rrx = (rx * c + ux * s) * half;
+      float rry = (ry * c + uy * s) * half;
+      float rrz = (rz * c + uz * s) * half;
+      float uux = (-rx * s + ux * c) * half;
+      float uuy = (-ry * s + uy * c) * half;
+      float uuz = (-rz * s + uz * c) * half;
+      MODEL.identity();
+      vb.addVertex(MODEL, x - rrx - uux, y - rry - uuy, z - rrz - uuz).setUv(0.0F, 1.0F).setColor(argb);
+      vb.addVertex(MODEL, x + rrx - uux, y + rry - uuy, z + rrz - uuz).setUv(1.0F, 1.0F).setColor(argb);
+      vb.addVertex(MODEL, x + rrx + uux, y + rry + uuy, z + rrz + uuz).setUv(1.0F, 0.0F).setColor(argb);
+      vb.addVertex(MODEL, x - rrx + uux, y - rry + uuy, z - rrz + uuz).setUv(0.0F, 0.0F).setColor(argb);
    }
 
    private static void addFlatQuad(BufferBuilder vb, float x1, float y, float z1, float x2, float y2, float z2, int argb) {
@@ -677,6 +1033,11 @@ public final class Studio3DStage {
       vb.addVertex(m, bx, by, bz).setUv(u1, v1).setColor(argb);
       vb.addVertex(m, cx, cy, cz).setUv(u1, v0).setColor(argb);
       vb.addVertex(m, dx, dy, dz).setUv(u0, v0).setColor(argb);
+   }
+
+   private static int withAlpha(int rgb, float alpha) {
+      int a = Math.max(0, Math.min(255, Math.round(alpha * 255.0F)));
+      return (a << 24) | (rgb & 0x00FFFFFF);
    }
 
    private static int shiftCol(int argb, float f) {
