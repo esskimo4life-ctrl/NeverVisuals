@@ -29,6 +29,8 @@ public abstract class AbstractContainerScreenMixin {
    protected int leftPos;
    @Shadow
    protected int topPos;
+   @Shadow
+   protected int imageWidth;
 
    @Unique
    private long never$lastScroll;
@@ -49,17 +51,45 @@ public abstract class AbstractContainerScreenMixin {
 
    @Inject(method = "getTooltipFromContainerItem", at = @At("RETURN"), cancellable = true)
    private void never$auctionPricesTooltip(ItemStack stack, CallbackInfoReturnable<List<Component>> cir) {
+      List<Component> current = cir.getReturnValue();
+      boolean changed = false;
       AuctionPrices prices = AuctionPrices.getInstance();
       if (prices != null && prices.isEnabled()) {
-         List<Component> updated = prices.decorateTooltip((AbstractContainerScreen<?>)(Object)this, stack, cir.getReturnValue());
-         if (updated != cir.getReturnValue()) {
-            cir.setReturnValue(updated);
+         List<Component> updated = prices.decorateTooltip((AbstractContainerScreen<?>)(Object)this, stack, current);
+         if (updated != current) {
+            current = updated;
+            changed = true;
+         }
+      }
+      AuctionHelper helper = AuctionHelper.getInstance();
+      if (helper != null && helper.isEnabled()) {
+         List<Component> updated = helper.decorateTooltip((AbstractContainerScreen<?>)(Object)this, stack, current);
+         if (updated != current) {
+            current = updated;
+            changed = true;
+         }
+      }
+      if (changed) {
+         cir.setReturnValue(current);
+      }
+   }
+
+   @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
+   private void never$auctionQuickSearch(MouseButtonEvent mouseButtonEvent, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
+      if (mouseButtonEvent.button() == 2 && this.hoveredSlot != null) {
+         AuctionHelper helper = AuctionHelper.getInstance();
+         if (helper != null && helper.tryQuickSearch(this.hoveredSlot)) {
+            cir.setReturnValue(true);
          }
       }
    }
 
    @Inject(method = "render", at = @At("RETURN"))
    private void never$scrollItems(GuiGraphics context, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+      AuctionHelper helper = AuctionHelper.getInstance();
+      if (helper != null && helper.isEnabled()) {
+         helper.renderBestBanner((AbstractContainerScreen<?>)(Object)this, context, this.leftPos, this.topPos, this.imageWidth);
+      }
       AuctionPrices prices = AuctionPrices.getInstance();
       if (prices != null && prices.isEnabled()) {
          prices.scanScreen((AbstractContainerScreen<?>)(Object)this);

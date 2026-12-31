@@ -50,8 +50,16 @@ public abstract class GameRendererMixin implements GuiRenderFlusher {
    @Inject(method = "render", at = @At("HEAD"))
    private void never$startFrame(CallbackInfo ci) {
       Blur.nextFrame();
+      dev.nevervisuals.base.util.render.EnchantGlintEngine.syncFrame();
       if (this.overlayTexture instanceof dev.nevervisuals.api.accessor.IHitColorOverlay hitOverlay) {
          hitOverlay.never$syncHitColor();
+      }
+   }
+
+   @Inject(method = "displayItemActivation", at = @At("HEAD"))
+   private void never$onTotemActivation(net.minecraft.world.item.ItemStack stack, CallbackInfo ci) {
+      if (stack != null && stack.is(net.minecraft.world.item.Items.TOTEM_OF_UNDYING)) {
+         dev.nevervisuals.base.util.render.cosmetics.CustomTotemRenderer.onTotemPop();
       }
    }
 

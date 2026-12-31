@@ -68,16 +68,24 @@ public abstract class HeldItemRendererMixin {
          matrices.pushPose();
          float scale = scaleEvent.getScale();
          matrices.scale(scale, scale, scale);
-         original.call(new Object[]{instance, entity, stack, mode, matrices, orderedRenderCommandQueue, light});
-         dev.nevervisuals.base.util.render.cosmetics.WeaponCharmRenderer.renderInHand(
-            entity, stack, mode, hand, swingProgress, matrices, orderedRenderCommandQueue, light
-         );
+         if (!dev.nevervisuals.base.util.render.cosmetics.CustomTotemRenderer.renderFirstPerson(
+               entity, stack, mode, hand, matrices, orderedRenderCommandQueue, light
+            )) {
+            original.call(new Object[]{instance, entity, stack, mode, matrices, orderedRenderCommandQueue, light});
+            dev.nevervisuals.base.util.render.cosmetics.WeaponCharmRenderer.renderInHand(
+               entity, stack, mode, hand, swingProgress, matrices, orderedRenderCommandQueue, light
+            );
+         }
          matrices.popPose();
       } else {
-         original.call(new Object[]{instance, entity, stack, mode, matrices, orderedRenderCommandQueue, light});
-         dev.nevervisuals.base.util.render.cosmetics.WeaponCharmRenderer.renderInHand(
-            entity, stack, mode, hand, swingProgress, matrices, orderedRenderCommandQueue, light
-         );
+         if (!dev.nevervisuals.base.util.render.cosmetics.CustomTotemRenderer.renderFirstPerson(
+               entity, stack, mode, hand, matrices, orderedRenderCommandQueue, light
+            )) {
+            original.call(new Object[]{instance, entity, stack, mode, matrices, orderedRenderCommandQueue, light});
+            dev.nevervisuals.base.util.render.cosmetics.WeaponCharmRenderer.renderInHand(
+               entity, stack, mode, hand, swingProgress, matrices, orderedRenderCommandQueue, light
+            );
+         }
       }
    }
 

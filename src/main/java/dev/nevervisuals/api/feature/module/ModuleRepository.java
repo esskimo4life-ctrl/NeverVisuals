@@ -105,11 +105,13 @@ public class ModuleRepository {
    public void setup() {
       this.register(
          // VISUALS
+         new dev.nevervisuals.implement.features.modules.visuals.ArmorDurability(),
          new AspectRatio(),
          new BlockHighLight(),
          new CrossHair(),
          new CustomF5(),
          new dev.nevervisuals.implement.features.modules.visuals.CustomSwords(),
+         new dev.nevervisuals.implement.features.modules.visuals.EnchantGlint(),
          new dev.nevervisuals.implement.features.modules.visuals.HandShaders(),
          new FreeLook(),
          new FriendsTargetRender(),
@@ -164,6 +166,7 @@ public class ModuleRepository {
 
          // COSMETICS
          new Cape(),
+         new dev.nevervisuals.implement.features.modules.cosmetics.CustomTotem(),
          new dev.nevervisuals.implement.features.modules.cosmetics.EmoteEditor(),
          new dev.nevervisuals.implement.features.modules.cosmetics.Figura(),
          new FakePlayer(),

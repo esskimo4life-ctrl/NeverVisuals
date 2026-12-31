@@ -47,13 +47,23 @@ public class WeaponCharms extends Module {
    public final BooleanSetting showOffhand = new BooleanSetting("setting.weaponcharms.offhand.name", "setting.weaponcharms.offhand.desc")
       .setValue(true);
 
+   public final BooleanSetting showThirdPerson = new BooleanSetting("setting.weaponcharms.thirdperson.name", "setting.weaponcharms.thirdperson.desc")
+      .setValue(true);
+
+   public final BooleanSetting showOnFriends = new BooleanSetting("setting.weaponcharms.friends.name", "setting.weaponcharms.friends.desc")
+      .setValue(true);
+
+   public final BooleanSetting showOnOthers = new BooleanSetting("setting.weaponcharms.others.name", "setting.weaponcharms.others.desc")
+      .setValue(false);
+
    public static WeaponCharms getInstance() {
       return Instance.get(WeaponCharms.class);
    }
 
    public WeaponCharms() {
       super("module.weaponcharms.name", ModuleCategory.COSMETICS);
-      this.setup(this.charm, this.weapons, this.scale, this.swingPhysics, this.showChain, this.showOffhand);
+      this.setup(this.charm, this.weapons, this.scale, this.swingPhysics, this.showChain, this.showOffhand,
+         this.showThirdPerson, this.showOnFriends, this.showOnOthers);
    }
 
    public WeaponType matchesWeapon(ItemStack stack) {

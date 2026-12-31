@@ -66,7 +66,11 @@ public class KillEffect extends Module {
          "Divine Beam",
          "Divine Wrath",
          "Soul Ascension",
-         "Coffin"
+         "Coffin",
+         "Ice Prison",
+         "End Portal",
+         "UFO",
+         "Anvil Drop"
       )
       .selected("Shahed");
 
@@ -95,7 +99,11 @@ public class KillEffect extends Module {
          "Divine Beam",
          "Divine Wrath",
          "Soul Ascension",
-         "Coffin"
+         "Coffin",
+         "Ice Prison",
+         "End Portal",
+         "UFO",
+         "Anvil Drop"
       )
       .selected("Lightning");
 

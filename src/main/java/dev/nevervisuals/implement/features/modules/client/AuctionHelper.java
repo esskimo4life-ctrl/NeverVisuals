@@ -16,6 +16,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
@@ -46,6 +47,12 @@ public class AuctionHelper extends Module {
    private final BooleanSetting dimExpired = new BooleanSetting("setting.auchelper.expired.name", "setting.auchelper.expired.desc").setValue(true);
    private final BooleanSetting highlightTop3 = new BooleanSetting("setting.auchelper.top3.name", "setting.auchelper.top3.desc").setValue(true);
    private final BooleanSetting byBalance = new BooleanSetting("setting.auchelper.bybalance.name", "setting.auchelper.bybalance.desc").setValue(true);
+   private final SelectSetting highlightStyle = new SelectSetting("Стиль подсветки", "Как выделять выгодные лоты")
+      .value("Рамка + заливка", "Только рамка", "Заливка")
+      .selected("Рамка + заливка");
+   private final BooleanSetting showPerUnitTooltip = new BooleanSetting("Цена за 1 шт. в тултипе", "Показывать цену за 1 штуку и сравнение с минимальной").setValue(true);
+   private final BooleanSetting showBestBanner = new BooleanSetting("Панель лучшего лота", "Показывать лучший лот сверху над окном аукциона").setValue(true);
+   private final BooleanSetting quickSearch = new BooleanSetting("Быстрый /ah по СКМ", "Клик колёсиком мыши по предмету запускает /ah search").setValue(true);
 
    private final BooleanSetting relist = new BooleanSetting("Авто перевыставление", "Только FunTime").setValue(false);
    private final SelectSetting method = new SelectSetting("Способ", "Через хранилище или команду")
@@ -170,7 +177,11 @@ public class AuctionHelper extends Module {
 
    private AbstractContainerScreen<?> cachedScreen;
    private long lastScanMs = 0L;
+   private long lastQuickSearchMs = 0L;
    private final Map<Integer, Integer> slotColors = new HashMap<>();
+   private final Map<Integer, Integer> slotRank = new HashMap<>();
+   private final Map<Integer, SlotPrice> slotPrices = new HashMap<>();
+   private SlotPrice bestLot = null;
 
    public static AuctionHelper getInstance() {
       return Instance.get(AuctionHelper.class);
@@ -191,6 +202,7 @@ public class AuctionHelper extends Module {
    public AuctionHelper() {
       super("module.auctionhelper.name", ModuleCategory.CLIENT);
       this.setup(this.server, this.priceForOneItem, this.dimExpired, this.highlightTop3, this.byBalance,
+         this.highlightStyle, this.showPerUnitTooltip, this.showBestBanner, this.quickSearch,
          relist,method,interval,command,listing,sellKey,capture,item,count,price,delay);
    }
 
@@ -208,10 +220,138 @@ public class AuctionHelper extends Module {
          this.lastScanMs = now;
       }
 
+      Integer rank = this.slotRank.get(slot.index);
       Integer color = this.slotColors.get(slot.index);
-      if (color != null) {
+      if (color == null) {
+         return;
+      }
+      boolean drawFill = !this.highlightStyle.isSelected("Только рамка");
+      boolean drawBorder = !this.highlightStyle.isSelected("Заливка");
+      if (drawFill) {
          context.fill(x, y, x + 16, y + 16, color);
       }
+      if (drawBorder) {
+         int borderCol = (color & 0x00FFFFFF) | 0xEE000000;
+         context.fill(x, y, x + 16, y + 1, borderCol);
+         context.fill(x, y + 15, x + 16, y + 16, borderCol);
+         context.fill(x, y + 1, x + 1, y + 15, borderCol);
+         context.fill(x + 15, y + 1, x + 16, y + 15, borderCol);
+      }
+      if (rank != null && rank >= 1 && rank <= 3) {
+         int pipCol = rank == 1 ? 0xFF4ADE80 : 0xFFFACC15;
+         context.fill(x, y, x + 3, y + 3, pipCol);
+      }
+   }
+
+   public void renderBestBanner(AbstractContainerScreen<?> screen, GuiGraphics context, int leftPos, int topPos, int imageWidth) {
+      if (!this.isEnabled() || !this.showBestBanner.isValue() || screen == null || mc == null || mc.font == null) {
+         return;
+      }
+      if (!this.isAuctionScreen(screen) || this.bestLot == null) {
+         return;
+      }
+      SlotPrice b = this.bestLot;
+      String name = b.itemName.length() > 18 ? b.itemName.substring(0, 17) + "…" : b.itemName;
+      String text = "Лучший: " + name + " • " + formatCompact(b.totalPrice) + b.currency
+         + (b.count > 1 ? " (" + formatCompact(b.unitPrice) + b.currency + "/шт)" : "");
+      int tw = mc.font.width(text);
+      int pw = tw + 14;
+      int ph = 14;
+      int px = leftPos + (imageWidth - pw) / 2;
+      int py = Math.max(4, topPos - 18);
+      context.fill(px, py, px + pw, py + ph, 0xDC0E1016);
+      context.fill(px, py, px + 2, py + ph, 0xFF22C55E);
+      context.fill(px, py, px + pw, py + 1, 0x5522C55E);
+      context.fill(px, py + ph - 1, px + pw, py + ph, 0x5522C55E);
+      context.drawString(mc.font, text, px + 7, py + 3, 0xFFF1F5F9, true);
+   }
+
+   public List<Component> decorateTooltip(AbstractContainerScreen<?> screen, ItemStack stack, List<Component> lines) {
+      if (!this.isEnabled() || !this.showPerUnitTooltip.isValue() || screen == null || stack == null || stack.isEmpty() || lines == null || lines.isEmpty()) {
+         return lines;
+      }
+      if (!this.isAuctionScreen(screen)) {
+         return lines;
+      }
+      ItemLore lore = stack.get(DataComponents.LORE);
+      if (lore == null) {
+         return lines;
+      }
+      double perOne = -1.0;
+      double total = -1.0;
+      String currency = this.server.isSelected("HolyWorld") ? "¤" : "$";
+      for (Component line : lore.lines()) {
+         String plain = ColorUtil.FORMATTING_CODE_PATTERN.matcher(line.getString()).replaceAll("").trim();
+         if (plain.isEmpty() || BUYER_LINE.matcher(plain).find()) {
+            continue;
+         }
+         if (perOne < 0.0) {
+            Matcher pm = PRICE_PER_ONE.matcher(plain);
+            if (pm.find()) {
+               perOne = this.parseNum(pm.group(1), pm.group(2));
+               if (pm.group(3) != null && !pm.group(3).isEmpty()) currency = pm.group(3);
+               continue;
+            }
+         }
+         if (total < 0.0) {
+            double p = this.extractPrice(plain);
+            if (p > 0.0) {
+               total = p;
+               if (plain.contains("¤")) currency = "¤";
+               else if (plain.contains("$")) currency = "$";
+            }
+         }
+      }
+      int cnt = Math.max(1, stack.getCount());
+      if (perOne <= 0.0 && total > 0.0) {
+         perOne = total / cnt;
+      }
+      if (perOne <= 0.0) {
+         return lines;
+      }
+      String msg = "За 1 шт.: " + formatCompact(perOne) + currency;
+      int col = 0xFF4ADE80;
+      if (this.bestLot != null && this.bestLot.unitPrice > 0.0) {
+         double ratio = perOne / this.bestLot.unitPrice;
+         if (ratio <= 1.01) {
+            msg += " (лучшая цена!)";
+            col = 0xFF4ADE80;
+         } else {
+            int pct = Math.max(1, (int)Math.round((ratio - 1.0) * 100.0));
+            msg += " (+" + pct + "% от мин.)";
+            col = pct <= 25 ? 0xFFFACC15 : 0xFFF87171;
+         }
+      }
+      List<Component> out = new ArrayList<>(lines.size() + 1);
+      out.addAll(lines);
+      out.add(Component.literal(msg).setStyle(Style.EMPTY.withColor(col).withItalic(false)));
+      return out;
+   }
+
+   public boolean tryQuickSearch(Slot hoveredSlot) {
+      if (!this.isEnabled() || !this.quickSearch.isValue() || hoveredSlot == null || !hoveredSlot.hasItem() || mc.getConnection() == null) {
+         return false;
+      }
+      long now = System.currentTimeMillis();
+      if (now - this.lastQuickSearchMs < 400L) {
+         return false;
+      }
+      String raw = ColorUtil.FORMATTING_CODE_PATTERN.matcher(hoveredSlot.getItem().getHoverName().getString()).replaceAll("");
+      String clean = raw.replaceAll("\\[[^\\]]*\\]|[★☆✦✧⭐⚔☠❖◆◇►▶•⚡❄]+", " ").replaceAll("\\s+", " ").trim();
+      if (clean.isEmpty()) {
+         return false;
+      }
+      this.lastQuickSearchMs = now;
+      mc.getConnection().sendCommand("ah search " + clean);
+      return true;
+   }
+
+   private static String formatCompact(double v) {
+      long r = Math.round(v);
+      if (r >= 1_000_000_000L) return String.format(Locale.US, "%.2fB", v / 1_000_000_000.0);
+      if (r >= 1_000_000L) return String.format(Locale.US, "%.2fM", v / 1_000_000.0);
+      if (r >= 10_000L) return String.format(Locale.US, "%.1fK", v / 1_000.0);
+      return String.valueOf(r);
    }
 
    private boolean isAuctionScreen(AbstractContainerScreen<?> screen) {
@@ -221,7 +361,11 @@ public class AuctionHelper extends Module {
 
    private void scanAuctionSlots(AbstractContainerScreen<?> screen) {
       this.slotColors.clear();
+      this.slotRank.clear();
+      this.slotPrices.clear();
+      this.bestLot = null;
       List<SlotPrice> priced = new ArrayList<>();
+      String defaultCurrency = this.server.isSelected("HolyWorld") ? "¤" : "$";
 
       for (Slot slot : screen.getMenu().slots) {
          if (slot.container == mc.player.getInventory()) {
@@ -238,6 +382,7 @@ public class AuctionHelper extends Module {
          boolean expired = false;
          double perOne = -1.0;
          double total = -1.0;
+         String currency = defaultCurrency;
 
          for (Component line : lore.lines()) {
             String plain = ColorUtil.FORMATTING_CODE_PATTERN.matcher(line.getString()).replaceAll("").trim();
@@ -256,6 +401,7 @@ public class AuctionHelper extends Module {
                Matcher pm = PRICE_PER_ONE.matcher(plain);
                if (pm.find()) {
                   perOne = this.parseNum(pm.group(1), pm.group(2));
+                  if (pm.group(3) != null && !pm.group(3).isEmpty()) currency = pm.group(3);
                   continue;
                }
             }
@@ -263,12 +409,14 @@ public class AuctionHelper extends Module {
                double p = this.extractPrice(plain);
                if (p > 0.0) {
                   total = p;
+                  if (plain.contains("¤")) currency = "¤";
+                  else if (plain.contains("$")) currency = "$";
                }
             }
          }
 
          if (expired && this.dimExpired.isValue()) {
-            this.slotColors.put(slot.index, 0x77EF4444);
+            this.slotColors.put(slot.index, 0x66EF4444);
             continue;
          }
 
@@ -280,7 +428,10 @@ public class AuctionHelper extends Module {
          }
          if (total > 0.0) {
             double rankPrice = this.priceForOneItem.isValue() ? perOne : total;
-            priced.add(new SlotPrice(slot.index, rankPrice, total));
+            String itemName = ColorUtil.FORMATTING_CODE_PATTERN.matcher(stack.getHoverName().getString()).replaceAll("").trim();
+            SlotPrice sp = new SlotPrice(slot.index, rankPrice, total, itemName, count, currency);
+            priced.add(sp);
+            this.slotPrices.put(slot.index, sp);
          }
       }
 
@@ -302,10 +453,13 @@ public class AuctionHelper extends Module {
 
       candidates.sort(Comparator.comparingDouble(p -> p.unitPrice));
       if (!candidates.isEmpty()) {
-         this.slotColors.put(candidates.get(0).slotIndex, 0x8822C55E);
+         this.bestLot = candidates.get(0);
+         this.slotColors.put(candidates.get(0).slotIndex, 0x5522C55E);
+         this.slotRank.put(candidates.get(0).slotIndex, 1);
          if (this.highlightTop3.isValue()) {
             for (int i = 1; i < Math.min(3, candidates.size()); i++) {
-               this.slotColors.put(candidates.get(i).slotIndex, 0x66FACC15);
+               this.slotColors.put(candidates.get(i).slotIndex, 0x48FACC15);
+               this.slotRank.put(candidates.get(i).slotIndex, i + 1);
             }
          }
       }
@@ -388,6 +542,6 @@ public class AuctionHelper extends Module {
       }
    }
 
-   private record SlotPrice(int slotIndex, double unitPrice, double totalPrice) {
+   private record SlotPrice(int slotIndex, double unitPrice, double totalPrice, String itemName, int count, String currency) {
    }
 }

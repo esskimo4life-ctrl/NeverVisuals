@@ -106,6 +106,7 @@ final class CustomKillVisual {
          case DIVINE_WRATH -> 52;
          case SOUL_ASCENSION -> 24;
          case COFFIN -> 40;
+         case ICE_PRISON, END_PORTAL, UFO, ANVIL_DROP -> 48;
          default -> 0;
       };
       if (count == 0) {

@@ -4,22 +4,24 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import dev.nevervisuals.api.repository.friend.FriendUtils;
 import dev.nevervisuals.implement.features.modules.cosmetics.WeaponCharms;
 import dev.nevervisuals.implement.features.modules.cosmetics.WeaponCharms.WeaponType;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CrossbowItem;
@@ -36,7 +38,7 @@ public final class WeaponCharmRenderer {
    private static volatile boolean whiteTextureRegistered = false;
    private static final Map<String, List<Box>> MESH_CACHE = new HashMap<>();
    private static final List<Box> RING_CACHE = buildRingBoxes();
-   private static final Map<InteractionHand, PendulumState> STATES = new EnumMap<>(InteractionHand.class);
+   private static final Map<Long, PendulumState> STATES = new HashMap<>();
 
    public record Box(float x1, float y1, float z1, float x2, float y2, float z2, int argb) {
    }
@@ -163,7 +165,11 @@ public final class WeaponCharmRenderer {
          }
       }
 
-      PendulumState st = STATES.computeIfAbsent(hand, h -> new PendulumState());
+      if (STATES.size() > 64) {
+         STATES.clear();
+      }
+      long key = ((long)player.getId() << 2) | (rightHand ? 1L : 0L);
+      PendulumState st = STATES.computeIfAbsent(key, h -> new PendulumState());
       updatePhysics(st, player, swingProgress, side, mod.swingPhysics.isValue());
 
       float s = mod.scale.getValue() * 0.115F;
@@ -188,6 +194,99 @@ public final class WeaponCharmRenderer {
       // Swinging charm suspended from the clasp hook
       matrices.pushPose();
       matrices.translate(ax, ay, az);
+      matrices.mulPose(Axis.XP.rotationDegrees(st.angX));
+      matrices.mulPose(Axis.ZP.rotationDegrees(st.angZ));
+      matrices.scale(s, s, s);
+      queue.submitCustomGeometry(matrices, RenderTypes.entityCutoutNoCull(getWhiteTexture()), (pose, vc) -> {
+         if (showChain) {
+            emitClasp(pose, vc, lit, overlay);
+         }
+         float dropY = showChain ? -0.72F : -0.22F;
+         for (Box b : boxes) {
+            emitBox(pose, vc, b.x1, b.y1 + dropY, b.z1, b.x2, b.y2 + dropY, b.z2, b.argb, lit, overlay);
+         }
+      });
+      matrices.popPose();
+   }
+
+   public static void renderThirdPerson(
+      AvatarRenderState state,
+      ItemStack stack,
+      HumanoidArm arm,
+      PoseStack matrices,
+      SubmitNodeCollector queue,
+      int light
+   ) {
+      WeaponCharms mod = WeaponCharms.getInstance();
+      if (mod == null || !mod.isEnabled()) {
+         return;
+      }
+      Minecraft mc = Minecraft.getInstance();
+      if (mc == null || mc.player == null || mc.level == null) {
+         return;
+      }
+      boolean isSelf = state.id == mc.player.getId();
+      Player player = isSelf ? mc.player : (mc.level.getEntity(state.id) instanceof Player p ? p : null);
+      if (player == null) {
+         return;
+      }
+      boolean isFriend = !isSelf && FriendUtils.isFriend(player);
+      boolean visible = (isSelf && mod.showThirdPerson.isValue())
+         || (isFriend && mod.showOnFriends.isValue())
+         || (!isSelf && !isFriend && mod.showOnOthers.isValue());
+      if (!visible) {
+         return;
+      }
+      if (arm != state.mainArm && !mod.showOffhand.isValue()) {
+         return;
+      }
+      WeaponType type = mod.matchesWeapon(stack);
+      if (type == null) {
+         return;
+      }
+
+      boolean rightHand = arm == HumanoidArm.RIGHT;
+      float side = rightHand ? 1.0F : -1.0F;
+      float ax;
+      float ay;
+      float az;
+      switch (type) {
+         case SWORD -> { ax = 0.0F; ay = 0.24F; az = 0.16F; }
+         case AXE -> { ax = 0.0F; ay = 0.28F; az = 0.18F; }
+         case BOW -> { ax = -0.04F * side; ay = 0.18F; az = 0.12F; }
+         case CROSSBOW -> { ax = 0.10F * side; ay = 0.22F; az = -0.08F; }
+         case MACE -> { ax = 0.0F; ay = 0.30F; az = 0.16F; }
+         case TRIDENT -> { ax = 0.0F; ay = 0.32F; az = 0.14F; }
+         default -> { return; }
+      }
+
+      if (STATES.size() > 64) {
+         STATES.clear();
+      }
+      long key = ((long)player.getId() << 2) | (rightHand ? 3L : 2L);
+      PendulumState st = STATES.computeIfAbsent(key, h -> new PendulumState());
+      updatePhysics(st, player, state.attackTime, side, mod.swingPhysics.isValue());
+
+      float s = mod.scale.getValue() * 0.105F;
+      boolean showChain = mod.showChain.isValue();
+      List<Box> boxes = getCharmBoxes(mod.charm.getSelected());
+      int lit = LightTexture.pack(Math.max(10, LightTexture.block(light)), Math.max(10, LightTexture.sky(light)));
+      int overlay = OverlayTexture.NO_OVERLAY;
+
+      // In ItemInHandLayer hand space, rotate XP +90 so the charm hangs straight down with gravity
+      matrices.pushPose();
+      matrices.translate(ax, ay, az);
+      matrices.mulPose(Axis.XP.rotationDegrees(90.0F));
+      if (showChain) {
+         matrices.pushPose();
+         matrices.scale(s, s, s);
+         queue.submitCustomGeometry(matrices, RenderTypes.entityCutoutNoCull(getWhiteTexture()), (pose, vc) -> {
+            for (Box b : RING_CACHE) {
+               emitBox(pose, vc, b.x1, b.y1, b.z1, b.x2, b.y2, b.z2, b.argb, lit, overlay);
+            }
+         });
+         matrices.popPose();
+      }
       matrices.mulPose(Axis.XP.rotationDegrees(st.angX));
       matrices.mulPose(Axis.ZP.rotationDegrees(st.angZ));
       matrices.scale(s, s, s);

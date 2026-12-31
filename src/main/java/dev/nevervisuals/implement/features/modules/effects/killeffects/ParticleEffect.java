@@ -584,6 +584,22 @@ final class ParticleEffect {
             EffectAudio.playSpatial(this.origin, SoundEvents.NOTE_BLOCK_BELL.value(), this.volume, 0.95F, 1.15F);
             EffectAudio.playSpatial(this.origin, SoundEvents.NOTE_BLOCK_SNARE.value(), this.volume, 0.65F, 1.05F);
          }
+         case ICE_PRISON -> {
+            EffectAudio.playSpatial(this.origin, SoundEvents.PLAYER_HURT_FREEZE, this.volume, 1.00F, 1.05F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.GLASS_BREAK, this.volume, 0.95F, 1.25F);
+         }
+         case END_PORTAL -> {
+            EffectAudio.playSpatial(this.origin, SoundEvents.PORTAL_TRIGGER, this.volume * 0.7F, 0.90F, 1.15F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.ENDERMAN_TELEPORT, this.volume, 0.90F, 1.05F);
+         }
+         case UFO -> {
+            EffectAudio.playSpatial(this.origin, SoundEvents.BEACON_ACTIVATE, this.volume * 0.85F, 1.15F, 1.35F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.AMETHYST_BLOCK_CHIME, this.volume, 0.90F, 1.40F);
+         }
+         case ANVIL_DROP -> {
+            EffectAudio.playSpatial(this.origin, SoundEvents.ANVIL_LAND, this.volume, 0.92F, 1.05F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.GENERIC_EXPLODE.value(), this.volume * 0.65F, 1.15F, 1.30F);
+         }
       }
    }
 
