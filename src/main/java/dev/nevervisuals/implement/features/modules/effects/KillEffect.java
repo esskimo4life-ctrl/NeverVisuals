@@ -67,7 +67,6 @@ public class KillEffect extends Module {
          "Divine Wrath",
          "Soul Ascension",
          "Coffin",
-         "Ice Prison",
          "End Portal",
          "UFO",
          "Anvil Drop"
@@ -100,7 +99,6 @@ public class KillEffect extends Module {
          "Divine Wrath",
          "Soul Ascension",
          "Coffin",
-         "Ice Prison",
          "End Portal",
          "UFO",
          "Anvil Drop"

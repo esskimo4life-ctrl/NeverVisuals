@@ -50,6 +50,7 @@ public final class EmoteAnimation {
    public float length;
    public boolean isLoop;
    public boolean isEmotecraft;
+   public boolean usesPixelCoords;
    public boolean isMovement;
    public boolean isDance;
    public float returnTime;
@@ -252,13 +253,8 @@ public final class EmoteAnimation {
       }
       float d = next.time > prev.time ? (time - prev.time) / (next.time - prev.time) : 0.0F;
       float ed = applyEasing(prev.easing, d);
-      if (angle) {
-         return new float[]{
-            lerpAngleDegrees(prev.x, next.x, ed),
-            lerpAngleDegrees(prev.y, next.y, ed),
-            lerpAngleDegrees(prev.z, next.z, ed)
-         };
-      }
+      // Direct linear interpolation between keyframes preserves full 360-degree flips & spins!
+      // Shortest-arc blending is used only in blendPart() when fading into/out of vanilla idle pose.
       return new float[]{
          lerp(prev.x, next.x, ed),
          lerp(prev.y, next.y, ed),

@@ -104,7 +104,7 @@ public final class HaloMesh {
       List<HatMesh.VoxelBox> raw = buildVoxelBoxes(style == null ? "halo" : style.trim().toLowerCase(Locale.ROOT), c1, c2, size, time);
       List<HatMesh.VoxelBox> yUp = new ArrayList<>(raw.size());
       for (HatMesh.VoxelBox b : raw) {
-         yUp.add(new HatMesh.VoxelBox(b.x1(), -b.y2(), b.z1(), b.x2(), -b.y1(), b.z2(), b.argb(), b.emissive()));
+         yUp.add(new HatMesh.VoxelBox(b.x1(), -b.y2(), -b.z2(), b.x2(), -b.y1(), -b.z1(), b.argb(), b.emissive()));
       }
       return yUp;
    }

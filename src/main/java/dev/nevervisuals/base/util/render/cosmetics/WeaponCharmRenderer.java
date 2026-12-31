@@ -110,55 +110,67 @@ public final class WeaponCharmRenderer {
       boolean rightHand = displayContext == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
       float side = rightHand ? 1.0F : -1.0F;
 
+      float yOff = mod.offsetY.getValue();
       float ax;
       float ay;
       float az;
       switch (type) {
          case SWORD -> {
-            ax = -0.045F * side;
-            ay = 0.275F;
-            az = 0.015F;
+            // Hangs cleanly from the crossguard / pommel base
+            ax = -0.055F * side;
+            ay = 0.085F + yOff;
+            az = 0.045F;
          }
          case AXE -> {
-            ax = -0.04F * side;
-            ay = 0.315F;
-            az = 0.005F;
+            // Collar right underneath the axe head
+            ax = -0.045F * side;
+            ay = 0.135F + yOff;
+            az = 0.035F;
          }
          case BOW -> {
+            // Lower grip / riser, smoothly tracking draw tension
             float draw = player.isUsingItem() && player.getUsedItemHand() == hand
                ? Math.min(1.0F, player.getTicksUsingItem() / 20.0F) : 0.0F;
-            ax = -0.03F * side;
-            ay = 0.24F - draw * 0.03F;
-            az = 0.02F;
+            ax = -0.032F * side;
+            ay = 0.065F - draw * 0.025F + yOff;
+            az = 0.048F;
          }
          case CROSSBOW -> {
             boolean charged = CrossbowItem.isCharged(stack);
             boolean charging = player.isUsingItem() && player.getUsedItemHand() == hand && !charged;
             if (charged) {
-               // Charged crossbow is shifted to screen center (-0.641864*side, rotated 10 deg Y) and held horizontally.
-               // Anchor clearly on the visible crossbow arm/rail well above the hotbar.
-               ax = 0.14F * side;
-               ay = 0.265F;
-               az = -0.10F;
+               // Side rail / stock hook when crossbow is held horizontally
+               ax = 0.115F * side;
+               ay = 0.105F + yOff;
+               az = -0.075F;
             } else if (charging) {
-               ax = 0.06F * side;
-               ay = 0.235F;
-               az = -0.05F;
-            } else {
                ax = 0.055F * side;
-               ay = 0.265F;
-               az = -0.04F;
+               ay = 0.090F + yOff;
+               az = -0.040F;
+            } else {
+               ax = 0.045F * side;
+               ay = 0.095F + yOff;
+               az = -0.030F;
             }
          }
          case MACE -> {
-            ax = -0.04F * side;
-            ay = 0.325F;
-            az = 0.005F;
+            // Metal collar right below the heavy mace head
+            ax = -0.042F * side;
+            ay = 0.140F + yOff;
+            az = 0.038F;
          }
          case TRIDENT -> {
-            ax = -0.04F * side;
-            ay = 0.335F;
-            az = 0.005F;
+            // Grip ring on the trident shaft; shifts smoothly when raised to throw
+            boolean aiming = player.isUsingItem() && player.getUsedItemHand() == hand;
+            if (aiming) {
+               ax = -0.020F * side;
+               ay = 0.060F + yOff;
+               az = 0.055F;
+            } else {
+               ax = -0.026F * side;
+               ay = 0.110F + yOff;
+               az = 0.025F;
+            }
          }
          default -> {
             return;
@@ -247,16 +259,17 @@ public final class WeaponCharmRenderer {
 
       boolean rightHand = arm == HumanoidArm.RIGHT;
       float side = rightHand ? 1.0F : -1.0F;
+      float yOff3 = mod.offsetY.getValue();
       float ax;
       float ay;
       float az;
       switch (type) {
-         case SWORD -> { ax = 0.0F; ay = 0.24F; az = 0.16F; }
-         case AXE -> { ax = 0.0F; ay = 0.28F; az = 0.18F; }
-         case BOW -> { ax = -0.04F * side; ay = 0.18F; az = 0.12F; }
-         case CROSSBOW -> { ax = 0.10F * side; ay = 0.22F; az = -0.08F; }
-         case MACE -> { ax = 0.0F; ay = 0.30F; az = 0.16F; }
-         case TRIDENT -> { ax = 0.0F; ay = 0.32F; az = 0.14F; }
+         case SWORD -> { ax = -0.02F * side; ay = 0.095F + yOff3; az = 0.115F; }
+         case AXE -> { ax = -0.015F * side; ay = 0.145F + yOff3; az = 0.130F; }
+         case BOW -> { ax = -0.035F * side; ay = 0.075F + yOff3; az = 0.095F; }
+         case CROSSBOW -> { ax = 0.085F * side; ay = 0.110F + yOff3; az = -0.055F; }
+         case MACE -> { ax = -0.015F * side; ay = 0.155F + yOff3; az = 0.125F; }
+         case TRIDENT -> { ax = -0.020F * side; ay = 0.125F + yOff3; az = 0.110F; }
          default -> { return; }
       }
 

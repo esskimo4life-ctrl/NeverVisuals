@@ -70,9 +70,9 @@ public final class Studio3DStage {
       ShaderDefines.EMPTY
    );
    private static final Identifier STEVE_SKIN = Identifier.fromNamespaceAndPath("minecraft", "textures/entity/player/wide/steve.png");
-   private static final Identifier TEX_BLOOM = Identifier.parse("textures/particles/bloom/bloom.png");
-   private static final Identifier TEX_STAR = Identifier.parse("textures/particles/star.png");
-   private static final Identifier TEX_HEART = Identifier.parse("textures/particles/heart.png");
+   private static final Identifier TEX_BLOOM = Identifier.fromNamespaceAndPath("nevervisuals", "textures/fx/bloom.png");
+   private static final Identifier TEX_STAR = Identifier.fromNamespaceAndPath("nevervisuals", "textures/fx/star.png");
+   private static final Identifier TEX_HEART = Identifier.fromNamespaceAndPath("nevervisuals", "textures/fx/heart.png");
    private static final Identifier TEX_SHOCKWAVE = Identifier.fromNamespaceAndPath("nevervisuals", "textures/fx/shockwave.png");
    private static final Identifier TEX_JUMP_MAGIC = Identifier.fromNamespaceAndPath("nevervisuals", "textures/fx/jump_magic.png");
    private static final Identifier TEX_TARGET_RING = Identifier.fromNamespaceAndPath("nevervisuals", "textures/targetesp/targetesp_2.png");
@@ -94,7 +94,8 @@ public final class Studio3DStage {
       AXE(Items.DIAMOND_AXE, "Топор"),
       BOW(Items.BOW, "Лук"),
       CROSSBOW(Items.CROSSBOW, "Арбалет"),
-      MACE(Items.MACE, "Булава");
+      MACE(Items.MACE, "Булава"),
+      TRIDENT(Items.TRIDENT, "Трезубец");
 
       public final Item item;
       public final String label;
@@ -285,7 +286,7 @@ public final class Studio3DStage {
             renderRealMinecraftWeapon(mc, this.previewWeapon);
          }
 
-         // PASS 3: 3D Cosmetics (Hats, Halo, Wings, Cape, Cubic Pet, 1:1 Weapon Charm)
+         // PASS 3: 3D Cosmetics (Hats, Halo, Cubic Pet, 1:1 Weapon Charm) + Textured Cape & Wings
          LegacyShaderProgram pc2 = LegacyShaderProgram.bind(POS_COL_KEY);
          pc2.setMatrices(VIEW, PROJ);
          BufferBuilder cb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
@@ -295,7 +296,9 @@ public final class Studio3DStage {
             RawShaderDraw.drawWithoutClearing(accMesh);
          }
 
-         // PASS 4: Glowing Textured & Additive Visual Effects
+         renderTexturedCapeAndWings(mc, mainX, mainZ, mainRotY);
+
+         // PASS 4: Glowing Textured & Additive Visual Effects (selected module only!)
          renderVisualEffects(mc, accentArgb, selectedVisualModule, visualsTabActive, mainX, mainZ, dummyX, dummyZ, duel);
       } catch (Throwable ignored) {
       } finally {
@@ -383,26 +386,31 @@ public final class Studio3DStage {
          .translate(-6.0F * px, 13.5F * px + breathe * 0.25F, 3.8F * px);
 
       // Rotate real vanilla item quad (oriented diagonally in XY plane) into right hand grip
+      // Per-weapon natural attachment anchor (hilt/guard/collar/rail/shaft)
       return switch (weapon) {
          case AXE -> {
             WEAPON_MAT.rotateX(-0.35F).rotateY(-1.57F).rotateZ(-0.55F).scale(0.86F, 0.86F, 0.86F);
-            yield new float[]{0.02F, -0.02F, 0.02F};
+            yield new float[]{-0.04F, -0.14F, 0.02F};
          }
          case BOW -> {
             WEAPON_MAT.translate(0.0F, 0.08F, 0.14F).rotateY(-1.57F).rotateZ(0.25F).scale(0.88F, 0.88F, 0.88F);
-            yield new float[]{-0.06F, -0.04F, 0.03F};
+            yield new float[]{-0.10F, -0.18F, 0.03F};
          }
          case CROSSBOW -> {
             WEAPON_MAT.translate(0.0F, 0.06F, 0.16F).rotateX(1.38F).rotateZ(0.78F).scale(0.82F, 0.82F, 0.82F);
-            yield new float[]{0.14F, 0.06F, -0.04F};
+            yield new float[]{0.06F, -0.06F, -0.03F};
          }
          case MACE -> {
             WEAPON_MAT.rotateX(-0.35F).rotateY(-1.57F).rotateZ(-0.48F).scale(0.95F, 0.95F, 0.95F);
-            yield new float[]{0.04F, -0.02F, 0.02F};
+            yield new float[]{-0.02F, -0.12F, 0.02F};
+         }
+         case TRIDENT -> {
+            WEAPON_MAT.rotateX(-0.28F).rotateY(-1.57F).rotateZ(-0.58F).scale(0.96F, 0.96F, 0.96F);
+            yield new float[]{-0.08F, -0.16F, 0.02F};
          }
          default -> { // SWORD
             WEAPON_MAT.rotateX(-0.32F).rotateY(-1.57F).rotateZ(-0.62F).scale(0.88F, 0.88F, 0.88F);
-            yield new float[]{-0.11F, -0.14F, 0.02F};
+            yield new float[]{-0.18F, -0.22F, 0.02F};
          }
       };
    }
@@ -474,48 +482,7 @@ public final class Studio3DStage {
          }
       }
 
-      // 3. Cape
-      Cape cape = Cape.getInstance();
-      if (cape != null && cape.isEnabled()) {
-         int c1 = cape.primaryColor.getColor();
-         int c2 = cape.secondaryColor.getColor();
-         float sz = cape.size.getValue();
-         float swing = 0.16F + Mth.sin(this.animTime * 2.0F) * 0.05F;
-         MODEL.identity().translate(mainX, 23 * px, mainZ).rotateY(mainRotY).translate(0.0F, 0.0F, -2.2F * px).rotateX(-swing).scale(sz, sz, sz);
-         addShadedBox(vb, MODEL, -4.6F * px, -15.0F * px, -0.9F * px, 4.6F * px, 0.0F, 0.0F, c1, shiftCol(c1, 0.82F));
-         addShadedBox(vb, MODEL, -3.2F * px, -14.2F * px, -1.0F * px, 3.2F * px, -7.0F * px, -0.85F * px, c2, c2);
-      }
-
-      // 4. Wings
-      Wings wings = Wings.getInstance();
-      if (wings != null && wings.isEnabled()) {
-         String ws = wings.style.getSelected();
-         int wc = switch (ws) {
-            case "Phoenix" -> 0xFFF97316;
-            case "Void" -> 0xFF6D28D9;
-            case "Frost" -> 0xFF67E8F9;
-            case "Demon" -> 0xFF991B1B;
-            default -> wings.color.getColor();
-         };
-         int wcDark = shiftCol(wc, 0.72F);
-         float sz = wings.size.getValue();
-         float flap = Mth.sin(this.animTime * wings.flapSpeed.getValue() * 2.4F) * 0.22F;
-         for (int s = -1; s <= 1; s += 2) {
-            MODEL.identity()
-               .translate(mainX, 20.5F * px, mainZ)
-               .rotateY(mainRotY)
-               .translate(s * 2.8F * px, 0.0F, -2.4F * px)
-               .rotateY(s * (0.48F + flap))
-               .rotateZ(-s * 0.12F)
-               .scale(sz, sz, sz);
-            float xA = s < 0 ? -1.0F : 0.0F;
-            float xB = s < 0 ? 0.0F : 1.0F;
-            addShadedBox(vb, MODEL, xA * 0.92F, 0.08F, -0.025F, xB * 0.92F, 0.28F, 0.025F, wc, wcDark);
-            addShadedBox(vb, MODEL, xA * 0.78F, -0.10F, -0.02F, xB * 0.78F, 0.10F, 0.02F, wcDark, shiftCol(wcDark, 0.8F));
-            addShadedBox(vb, MODEL, xA * 0.56F, -0.28F, -0.018F, xB * 0.56F, -0.08F, 0.018F, wc, wcDark);
-            addShadedBox(vb, MODEL, xA * 0.34F, -0.44F, -0.015F, xB * 0.34F, -0.26F, 0.015F, wcDark, shiftCol(wcDark, 0.8F));
-         }
-      }
+      // 3 & 4. Cape and Wings are rendered with their REAL textures in renderTexturedCapeAndWings()
 
       // 5. Cubic 3D Pet beside player
       Pet pet = Pet.getInstance();
@@ -556,7 +523,7 @@ public final class Studio3DStage {
 
          // Transform charm anchor point from WEAPON_MAT space into world space so charm always hangs straight down (Y-up)
          Vector3f worldAnchor = WEAPON_MAT.transformPosition(charmAnchor[0], charmAnchor[1], charmAnchor[2], new Vector3f());
-         TMP.identity().translate(worldAnchor.x, worldAnchor.y, worldAnchor.z);
+         TMP.identity().translate(worldAnchor.x, worldAnchor.y + wc.offsetY.getValue() * 0.55F, worldAnchor.z);
          if (showChain) {
             Matrix4f rMat = new Matrix4f(TMP).scale(cs, cs, cs);
             for (WeaponCharmRenderer.Box b : ring) {
@@ -576,22 +543,220 @@ public final class Studio3DStage {
       }
    }
 
+   private void renderTexturedCapeAndWings(Minecraft mc, float mainX, float mainZ, float mainRotY) {
+      float px = 1.0F / 16.0F;
+
+      // Real textured Cape matching NeverCosmeticsFeatureRenderer
+      Cape cape = Cape.getInstance();
+      if (cape != null && cape.isEnabled()) {
+         String style = cape.style.getSelected();
+         String capeFile = switch (style) {
+            case "AppIcon" -> "appicon.png";
+            case "ASCII" -> "ascii.png";
+            case "Barcode" -> "barcode.png";
+            case "Glass" -> "glass.png";
+            case "MinimalPattern" -> "minimalpatern.png";
+            case "Motto" -> "motto.png";
+            case "Vandal" -> "vandal.png";
+            case "Boykisser" -> "pmcboykisser.png";
+            default -> null;
+         };
+         String s = style == null ? "fire" : style.toLowerCase(java.util.Locale.ROOT);
+         if (capeFile == null && !s.equals("fire") && !s.equals("galaxy") && !s.equals("gradient") && !s.equals("royal")) {
+            s = "fire";
+         }
+         Identifier tex = capeFile != null
+            ? Identifier.fromNamespaceAndPath("nevervisuals", "textures/cosmetics/capes/" + capeFile)
+            : Identifier.fromNamespaceAndPath("nevervisuals", "textures/cosmetics/capes/" + s + ".png");
+         Identifier glowTex = capeFile == null
+            ? Identifier.fromNamespaceAndPath("nevervisuals", "textures/cosmetics/capes/" + s + "_glow.png")
+            : null;
+         int texId = resolveGlTexId(mc, tex);
+         if (texId > 0) {
+            float sz = cape.size.getValue();
+            float swing = 0.14F + Mth.sin(this.animTime * 2.0F) * 0.06F;
+            float w = 5.0F * px * sz;
+            float h = 16.0F * px * sz;
+            int cTop = "Gradient".equals(style) ? (cape.primaryColor.getColor() | 0xFF000000) : 0xFFFFFFFF;
+            int cBot = "Gradient".equals(style) ? (cape.secondaryColor.getColor() | 0xFF000000) : 0xFFFFFFFF;
+            // Custom capes are full square/rect image; classic ones are 10x16 region of sprite sheet
+            float u0 = capeFile != null ? 0.0F : 0.0F;
+            float u1 = capeFile != null ? 1.0F : 1.0F;
+            float v0 = 0.0F;
+            float v1 = 1.0F;
+            MODEL.identity()
+               .translate(mainX, 23.2F * px, mainZ)
+               .rotateY(mainRotY)
+               .translate(0.0F, 0.0F, -2.35F * px)
+               .rotateX(-swing);
+            bindTexturedShader(texId, GL11.GL_LINEAR);
+            BufferBuilder cb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            // Back face (facing -Z, away from player)
+            cb.addVertex(MODEL, -w, 0.0F, -0.02F).setUv(u1, v0).setColor(cTop);
+            cb.addVertex(MODEL, w, 0.0F, -0.02F).setUv(u0, v0).setColor(cTop);
+            cb.addVertex(MODEL, w, -h, -0.02F).setUv(u0, v1).setColor(cBot);
+            cb.addVertex(MODEL, -w, -h, -0.02F).setUv(u1, v1).setColor(cBot);
+            // Inner face (facing player)
+            cb.addVertex(MODEL, w, 0.0F, 0.0F).setUv(u0, v0).setColor(shiftCol(cTop, 0.72F));
+            cb.addVertex(MODEL, -w, 0.0F, 0.0F).setUv(u1, v0).setColor(shiftCol(cTop, 0.72F));
+            cb.addVertex(MODEL, -w, -h, 0.0F).setUv(u1, v1).setColor(shiftCol(cBot, 0.72F));
+            cb.addVertex(MODEL, w, -h, 0.0F).setUv(u0, v1).setColor(shiftCol(cBot, 0.72F));
+            MeshData cm = cb.build();
+            if (cm != null) RawShaderDraw.drawWithoutClearing(cm);
+
+            if (glowTex != null && cape.glow.isValue()) {
+               int gId = resolveGlTexId(mc, glowTex);
+               if (gId > 0) {
+                  GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
+                  GL11.glDepthMask(false);
+                  bindTexturedShader(gId, GL11.GL_LINEAR);
+                  BufferBuilder gb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+                  gb.addVertex(MODEL, -w, 0.0F, -0.023F).setUv(u1, v0).setColor(0xFFFFFFFF);
+                  gb.addVertex(MODEL, w, 0.0F, -0.023F).setUv(u0, v0).setColor(0xFFFFFFFF);
+                  gb.addVertex(MODEL, w, -h, -0.023F).setUv(u0, v1).setColor(0xFFFFFFFF);
+                  gb.addVertex(MODEL, -w, -h, -0.023F).setUv(u1, v1).setColor(0xFFFFFFFF);
+                  MeshData gm = gb.build();
+                  if (gm != null) RawShaderDraw.drawWithoutClearing(gm);
+                  GL11.glDepthMask(true);
+                  GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+               }
+            }
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+         }
+      }
+
+      // Real textured sculpted Wings using WingStyle PNGs + optional glow overlay
+      Wings wings = Wings.getInstance();
+      if (wings != null && wings.isEnabled()) {
+         dev.nevervisuals.base.util.render.cosmetics.WingStyle ws =
+            dev.nevervisuals.base.util.render.cosmetics.WingStyle.byName(wings.style.getSelected());
+         int texId = resolveGlTexId(mc, ws.texture());
+         if (texId > 0) {
+            float sz = wings.size.getValue();
+            int tint = wings.rainbow.isValue()
+               ? ColorUtil.rainbow(8, 0, 0.72F, 1.0F, 1.0F)
+               : wings.color.getColor();
+            float flap = Mth.sin(this.animTime * wings.flapSpeed.getValue() * 2.2F);
+            // Studio Y-up space converted to MC body space (Y down, Z back) via rotateX(PI) -> wait: flip Y & Z to match WingsMesh orientation
+            com.mojang.blaze3d.vertex.PoseStack ps = new com.mojang.blaze3d.vertex.PoseStack();
+            ps.last().pose().identity()
+               .translate(mainX, 23.5F * px, mainZ)
+               .rotateY(mainRotY + (float)Math.PI)
+               .scale(1.0F, -1.0F, 1.0F);
+            dev.nevervisuals.base.util.render.cosmetics.WingAnimator.Pose wp =
+               new dev.nevervisuals.base.util.render.cosmetics.WingAnimator.Pose(
+                  0.78F,
+                  24.0F + flap * 4.0F,
+                  18.0F,
+                  22.0F,
+                  42.0F + flap * 6.0F,
+                  18.0F,
+                  this.animTime * wings.flapSpeed.getValue() * 2.2F,
+                  0.32F,
+                  0.12F,
+                  this.animTime,
+                  0.25F
+               );
+            dev.nevervisuals.base.util.render.cosmetics.WingsMesh mesh =
+               new dev.nevervisuals.base.util.render.cosmetics.WingsMesh(wp, sz, false);
+
+            bindTexturedShader(texId, GL11.GL_LINEAR);
+            BufferBuilder wb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            StudioWingConsumer sink = new StudioWingConsumer(wb);
+            mesh.emit(ps.last(), sink, tint | 0xFF000000, 15728880, 0, ws);
+            MeshData wm = wb.build();
+            if (wm != null) RawShaderDraw.drawWithoutClearing(wm);
+
+            if (wings.glow.isValue()) {
+               Identifier glowId = Identifier.fromNamespaceAndPath("nevervisuals", "textures/cosmetics/wings/" + ws.id() + "_glow.png");
+               int gTex = resolveGlTexId(mc, glowId);
+               if (gTex > 0) {
+                  GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
+                  GL11.glDepthMask(false);
+                  bindTexturedShader(gTex, GL11.GL_LINEAR);
+                  BufferBuilder wgb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+                  StudioWingConsumer gSink = new StudioWingConsumer(wgb);
+                  mesh.emit(ps.last(), gSink, tint | 0xFF000000, 15728880, 0, ws);
+                  MeshData wgm = wgb.build();
+                  if (wgm != null) RawShaderDraw.drawWithoutClearing(wgm);
+                  GL11.glDepthMask(true);
+                  GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+               }
+            }
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+         }
+      }
+   }
+
+   private static final class StudioWingConsumer implements com.mojang.blaze3d.vertex.VertexConsumer {
+      private final BufferBuilder out;
+      private float x, y, z, u, v;
+      private int r = 255, g = 255, b = 255, a = 255;
+
+      StudioWingConsumer(BufferBuilder out) {
+         this.out = out;
+      }
+
+      @Override
+      public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) {
+         this.x = x; this.y = y; this.z = z;
+         return this;
+      }
+
+      @Override
+      public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r, int g, int b, int a) {
+         this.r = r; this.g = g; this.b = b; this.a = a;
+         return this;
+      }
+
+      @Override
+      public com.mojang.blaze3d.vertex.VertexConsumer setColor(int argb) {
+         this.a = (argb >>> 24) & 0xFF;
+         this.r = (argb >>> 16) & 0xFF;
+         this.g = (argb >>> 8) & 0xFF;
+         this.b = argb & 0xFF;
+         return this;
+      }
+
+      @Override
+      public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u, float v) {
+         this.u = u; this.v = v;
+         this.out.addVertex(this.x, this.y, this.z).setUv(this.u, this.v).setColor(this.r, this.g, this.b, this.a);
+         return this;
+      }
+
+      @Override
+      public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u, int v) { return this; }
+
+      @Override
+      public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u, int v) { return this; }
+
+      @Override
+      public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float nx, float ny, float nz) { return this; }
+
+      @Override
+      public com.mojang.blaze3d.vertex.VertexConsumer setLineWidth(float width) { return this; }
+   }
+
    private void renderVisualEffects(
       Minecraft mc, int accentArgb, Module sel, boolean visualsTab,
       float mainX, float mainZ, float dummyX, float dummyZ, boolean duel
    ) {
+      if (!visualsTab || sel == null) {
+         return;
+      }
       int acc = accentArgb | 0xFF000000;
 
-      boolean showTarget = visualsTab && (sel instanceof TargetRender || isOn(TargetRender.getInstance()));
-      boolean showKill = visualsTab && (sel instanceof KillEffect || isOn(KillEffect.getInstance()));
-      boolean showHitPart = visualsTab && (sel instanceof HitParticles || isOn(HitParticles.getInstance()));
-      boolean showHitBub = visualsTab && (sel instanceof HitBubbles || isOn(HitBubbles.getInstance()));
-      boolean showHitWave = visualsTab && (sel instanceof HitWaves || isOn(HitWaves.getInstance()));
-      boolean showSouls = visualsTab && (sel instanceof Souls || isOn(Souls.getInstance()));
-      boolean showJump = visualsTab && (sel instanceof JumpCircles || isOn(JumpCircles.getInstance()));
-      boolean showTrails = visualsTab && (sel instanceof Trails || isOn(Trails.getInstance()));
+      // Render ONLY the currently selected module — never stack 6 additive effects together!
+      boolean showTarget = sel instanceof TargetRender;
+      boolean showKill = sel instanceof KillEffect;
+      boolean showHitPart = sel instanceof HitParticles;
+      boolean showHitBub = sel instanceof HitBubbles;
+      boolean showHitWave = sel instanceof HitWaves;
+      boolean showSouls = sel instanceof Souls;
+      boolean showJump = sel instanceof JumpCircles;
+      boolean showTrails = sel instanceof Trails;
 
-      // Always also show enabled jump circles/trails only on Visuals tab so Cosmetics stays uncluttered
       if (!showTarget && !showKill && !showHitPart && !showHitBub && !showHitWave && !showSouls && !showJump && !showTrails) {
          return;
       }

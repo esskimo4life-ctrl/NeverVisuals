@@ -231,6 +231,7 @@ public class ModuleRepository {
          new Theme(),
          new ToggleSneak()
       );
+      dev.nevervisuals.implement.features.modules.client.scripts.ScriptBridgeModule.registerPresets(this.modules);
    }
 
    public void register(Module... module) {

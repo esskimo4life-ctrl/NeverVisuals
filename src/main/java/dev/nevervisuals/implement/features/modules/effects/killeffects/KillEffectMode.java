@@ -28,10 +28,9 @@ public enum KillEffectMode {
    DIVINE_WRATH(3000, 0xFFCE4A),
    SOUL_ASCENSION(3400, 0x7AE4FF),
    COFFIN(5000, 0xD4AF37),
-   ICE_PRISON(4200, 0x7CE8FF),
-   END_PORTAL(4400, 0xA855F7),
+   END_PORTAL(4800, 0x10B981),
    UFO(5200, 0x4ADE80),
-   ANVIL_DROP(3600, 0x94A3B8);
+   ANVIL_DROP(3800, 0x94A3B8);
 
    public final long durationNanos;
    public final int defaultColorRgb;
@@ -71,7 +70,6 @@ public enum KillEffectMode {
          case "divine wrath" -> DIVINE_WRATH;
          case "soul ascension" -> SOUL_ASCENSION;
          case "coffin", "гроб" -> COFFIN;
-         case "ice prison", "ледяная глыба" -> ICE_PRISON;
          case "end portal", "портал" -> END_PORTAL;
          case "ufo", "нло" -> UFO;
          case "anvil drop", "наковальня" -> ANVIL_DROP;

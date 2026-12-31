@@ -225,6 +225,7 @@ public final class ScriptManager {
             LoggerUtil.error("[Scripts] Failed loading " + f.getName(), e);
          }
       }
+      ScriptBridgeModule.syncAll();
    }
 
    public LoadResult loadOrReloadScript(String rawFileName, String code, boolean enableAfter) {
@@ -269,6 +270,7 @@ public final class ScriptManager {
          inst.fireEvent("enable");
       }
       saveStateJson();
+      ScriptBridgeModule.syncAll();
       return new LoadResult(err == null && inst.lastError == null, inst.lastError, inst);
    }
 
@@ -308,6 +310,7 @@ public final class ScriptManager {
          s.enabled = false;
       }
       saveStateJson();
+      ScriptBridgeModule.syncAll();
    }
 
    public boolean deleteScript(ScriptInstance s) {
@@ -320,6 +323,7 @@ public final class ScriptManager {
       File f = new File(scriptsDir(), s.fileName);
       boolean deleted = !f.exists() || f.delete();
       saveStateJson();
+      ScriptBridgeModule.syncAll();
       return deleted;
    }
 
@@ -370,6 +374,9 @@ public final class ScriptManager {
          if (this.lastTarget != null && (!this.lastTarget.isAlive() || System.currentTimeMillis() - this.lastTargetMs > 6500L)) {
             this.lastTarget = null;
          }
+      }
+      if (ScriptBridgeModule.pushAllSettingsToScripts()) {
+         saveStateJson();
       }
       for (ScriptInstance s : this.scripts) {
          if (s.enabled) s.fireEvent("tick");

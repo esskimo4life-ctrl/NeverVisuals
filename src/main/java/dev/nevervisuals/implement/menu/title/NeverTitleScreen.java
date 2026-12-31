@@ -45,10 +45,11 @@ public class NeverTitleScreen extends Screen implements QuickImports {
    private static final Identifier ICON_TELEGRAM = mmTex("icon_telegram");
    private static final Identifier ICON_DISCORD = mmTex("icon_discord");
    private static final Identifier ICON_GALLERY = mmTex("icon_gallery");
+   private static final Identifier ICON_CAMERA = mmTex("icon_camera");
 
-   private static final String[] BTN_LABELS = {"Singleplayer", "Multiplayer", "Студия", "Alt Manager", "Options", "Quit Game"};
+   private static final String[] BTN_LABELS = {"Singleplayer", "Multiplayer", "Studio", "Alt Manager", "Options", "Quit Game"};
    private static final Identifier[] BTN_ICONS = {
-      ICON_SINGLEPLAYER, ICON_MULTIPLAYER, dev.nevervisuals.implement.menu.styled.UiIcons.OUTLINE_SPARKS, ICON_ALTMANAGER, ICON_OPTIONS, ICON_QUIT
+      ICON_SINGLEPLAYER, ICON_MULTIPLAYER, ICON_CAMERA, ICON_ALTMANAGER, ICON_OPTIONS, ICON_QUIT
    };
    private static final MenuElementId[] ALL_ELEMENTS = MenuElementId.values();
 

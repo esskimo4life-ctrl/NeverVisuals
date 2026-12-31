@@ -69,8 +69,8 @@ public final class HatMesh {
       List<VoxelBox> raw = buildVoxelBoxes(style, tint, time, 1);
       List<VoxelBox> yUp = new ArrayList<>(raw.size());
       for (VoxelBox b : raw) {
-         // Flip Y so negative-Y (up in MC head space) becomes positive-Y (up in OpenGL)
-         yUp.add(new VoxelBox(b.x1, -b.y2, b.z1, b.x2, -b.y1, b.z2, b.argb, b.emissive));
+         // Flip Y (-Y is up in MC head space -> +Y up in OpenGL) AND flip Z (-Z is front in MC -> +Z front in Studio)
+         yUp.add(new VoxelBox(b.x1, -b.y2, -b.z2, b.x2, -b.y1, -b.z1, b.argb, b.emissive));
       }
       return yUp;
    }

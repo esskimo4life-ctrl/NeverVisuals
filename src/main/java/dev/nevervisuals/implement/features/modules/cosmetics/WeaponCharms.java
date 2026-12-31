@@ -38,6 +38,10 @@ public class WeaponCharms extends Module {
       .setValue(1.0F)
       .range(0.5F, 1.8F);
 
+   public final ValueSetting offsetY = new ValueSetting("Высота", "Тонкая настройка высоты брелка на оружии")
+      .setValue(0.0F)
+      .range(-0.25F, 0.25F);
+
    public final BooleanSetting swingPhysics = new BooleanSetting("setting.weaponcharms.physics.name", "setting.weaponcharms.physics.desc")
       .setValue(true);
 
@@ -62,7 +66,7 @@ public class WeaponCharms extends Module {
 
    public WeaponCharms() {
       super("module.weaponcharms.name", ModuleCategory.COSMETICS);
-      this.setup(this.charm, this.weapons, this.scale, this.swingPhysics, this.showChain, this.showOffhand,
+      this.setup(this.charm, this.weapons, this.scale, this.offsetY, this.swingPhysics, this.showChain, this.showOffhand,
          this.showThirdPerson, this.showOnFriends, this.showOnOthers);
    }
 

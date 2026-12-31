@@ -10,7 +10,7 @@ public final class MainMenuLayout {
       LOGO("Логотип", false),
       BTN_SINGLEPLAYER("Singleplayer", true),
       BTN_MULTIPLAYER("Multiplayer", true),
-      BTN_STUDIO("Студия", true),
+      BTN_STUDIO("Studio", true),
       BTN_ALTMANAGER("Alt Manager", true),
       BTN_OPTIONS("Options", true),
       BTN_QUIT("Quit Game", true),

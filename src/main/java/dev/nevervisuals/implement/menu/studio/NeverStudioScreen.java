@@ -115,7 +115,7 @@ public class NeverStudioScreen extends Screen implements QuickImports {
    private float weaponBarY, weaponBarH;
 
    public NeverStudioScreen(Screen parent) {
-      super(Component.literal("Студия"));
+      super(Component.literal("Studio"));
       this.parent = parent;
       this.buildCatalog();
       this.buildVisualList();

@@ -207,7 +207,30 @@ public final class AnimationLoader {
       anim.returnTime = returnTime;
 
       Map<String, BoneTimeline> timelines = new HashMap<>();
+      boolean usesPixelCoords = false;
       if (emoteObj.has("moves") && emoteObj.get("moves").isJsonArray()) {
+         // Pass 1: Detect coordinate space ONCE for the entire animation (prevents 16x teleport discontinuity!)
+         for (JsonElement me : emoteObj.getAsJsonArray("moves")) {
+            if (!me.isJsonObject()) continue;
+            JsonObject move = me.getAsJsonObject();
+            for (String key : move.keySet()) {
+               if (key.equals("tick") || key.equals("easing") || key.equals("turn")) continue;
+               JsonElement be = move.get(key);
+               if (!be.isJsonObject()) continue;
+               JsonObject bo = be.getAsJsonObject();
+               if (key.equals("rightArm") || key.equals("leftArm") || key.equals("rightLeg") || key.equals("leftLeg")) {
+                  if (bo.has("y") && Math.abs(bo.get("y").getAsFloat()) > 3.5F) usesPixelCoords = true;
+                  if (bo.has("x") && Math.abs(bo.get("x").getAsFloat()) > 3.5F) usesPixelCoords = true;
+               } else if (key.equals("torso") || key.equals("body")) {
+                  if (bo.has("y") && Math.abs(bo.get("y").getAsFloat()) > 3.5F) usesPixelCoords = true;
+                  if (bo.has("x") && Math.abs(bo.get("x").getAsFloat()) > 3.5F) usesPixelCoords = true;
+                  if (bo.has("z") && Math.abs(bo.get("z").getAsFloat()) > 3.5F) usesPixelCoords = true;
+               }
+            }
+         }
+         anim.usesPixelCoords = usesPixelCoords;
+
+         // Pass 2: Parse all bones INCLUDING "body" root bone uniformly!
          for (JsonElement me : emoteObj.getAsJsonArray("moves")) {
             if (!me.isJsonObject()) continue;
             JsonObject move = me.getAsJsonObject();
@@ -215,12 +238,46 @@ public final class AnimationLoader {
             float time = move.get("tick").getAsFloat() * 0.05F;
             String easing = move.has("easing") ? move.get("easing").getAsString() : "LINEAR";
 
-            float rootYaw = 0.0F;
-            if (move.has("body") && move.get("body").isJsonObject()) {
+            // Extract optional root "body" bone transforms first so torso + body compose cleanly
+            float rootPitch = 0.0F, rootYaw = 0.0F, rootRoll = 0.0F;
+            float rootX = 0.0F, rootY = 0.0F, rootZ = 0.0F;
+            boolean hasRootBody = move.has("body") && move.get("body").isJsonObject();
+            boolean hasTorso = move.has("torso") && move.get("torso").isJsonObject();
+            if (hasRootBody) {
                JsonObject bObj = move.getAsJsonObject("body");
+               if (bObj.has("pitch")) {
+                  rootPitch = bObj.get("pitch").getAsFloat();
+                  if (!isDegrees) rootPitch = (float)Math.toDegrees(rootPitch);
+               }
                if (bObj.has("yaw")) {
                   rootYaw = bObj.get("yaw").getAsFloat();
                   if (!isDegrees) rootYaw = (float)Math.toDegrees(rootYaw);
+               }
+               if (bObj.has("roll")) {
+                  rootRoll = bObj.get("roll").getAsFloat();
+                  if (!isDegrees) rootRoll = (float)Math.toDegrees(rootRoll);
+               }
+               if (bObj.has("x")) {
+                  float raw = bObj.get("x").getAsFloat();
+                  rootX = usesPixelCoords ? raw : raw * 16.0F;
+               }
+               if (bObj.has("y")) {
+                  float raw = bObj.get("y").getAsFloat();
+                  rootY = usesPixelCoords ? -raw : -(raw * 16.0F);
+               }
+               if (bObj.has("z")) {
+                  float raw = bObj.get("z").getAsFloat();
+                  rootZ = usesPixelCoords ? raw : raw * 16.0F;
+               }
+               // If move has only "body" and no "torso", commit root body directly into body timeline
+               if (!hasTorso) {
+                  BoneTimeline btl = timelines.computeIfAbsent("body", k -> new BoneTimeline());
+                  if (bObj.has("pitch")) btl.pitch.put(time, new ChannelEntry(-rootPitch, easing));
+                  if (bObj.has("yaw")) btl.yaw.put(time, new ChannelEntry(rootYaw, easing));
+                  if (bObj.has("roll")) btl.roll.put(time, new ChannelEntry(rootRoll, easing));
+                  if (bObj.has("x")) btl.x.put(time, new ChannelEntry(clampPos(rootX), easing));
+                  if (bObj.has("y")) btl.y.put(time, new ChannelEntry(clampPos(rootY), easing));
+                  if (bObj.has("z")) btl.z.put(time, new ChannelEntry(clampPos(rootZ), easing));
                }
             }
 
@@ -234,25 +291,31 @@ public final class AnimationLoader {
                if (targetBone == null) continue;
                JsonObject bo = be.getAsJsonObject();
                BoneTimeline tl = timelines.computeIfAbsent(targetBone, k -> new BoneTimeline());
+               boolean isBody = targetBone.equals("body");
 
                if (bo.has("pitch")) {
                   float val = bo.get("pitch").getAsFloat();
                   if (!isDegrees) val = (float)Math.toDegrees(val);
-                  if (targetBone.equals("body")) val = -val;
+                  if (isBody) val = -(val + rootPitch);
                   tl.pitch.put(time, new ChannelEntry(val, easing));
+               } else if (isBody && hasRootBody && rootPitch != 0.0F) {
+                  tl.pitch.put(time, new ChannelEntry(-rootPitch, easing));
                }
                if (bo.has("yaw")) {
                   float val = bo.get("yaw").getAsFloat();
                   if (!isDegrees) val = (float)Math.toDegrees(val);
-                  if (targetBone.equals("body")) val += rootYaw;
+                  if (isBody) val += rootYaw;
                   tl.yaw.put(time, new ChannelEntry(val, easing));
-               } else if (targetBone.equals("body") && rootYaw != 0.0F) {
+               } else if (isBody && hasRootBody && rootYaw != 0.0F) {
                   tl.yaw.put(time, new ChannelEntry(rootYaw, easing));
                }
                if (bo.has("roll")) {
                   float val = bo.get("roll").getAsFloat();
                   if (!isDegrees) val = (float)Math.toDegrees(val);
+                  if (isBody) val += rootRoll;
                   tl.roll.put(time, new ChannelEntry(val, easing));
+               } else if (isBody && hasRootBody && rootRoll != 0.0F) {
+                  tl.roll.put(time, new ChannelEntry(rootRoll, easing));
                }
                if (bo.has("bend")) {
                   float val = bo.get("bend").getAsFloat();
@@ -266,30 +329,36 @@ public final class AnimationLoader {
 
                if (bo.has("x")) {
                   float val = bo.get("x").getAsFloat();
-                  if (targetBone.equals("body")) {
-                     if (Math.abs(val) <= 2.5F) val *= 16.0F;
+                  if (isBody) {
+                     val = (usesPixelCoords ? val : val * 16.0F) + rootX;
                   } else {
-                     val -= defX;
+                     val = usesPixelCoords ? (val - defX) : val * 16.0F;
                   }
-                  tl.x.put(time, new ChannelEntry(val, easing));
+                  tl.x.put(time, new ChannelEntry(clampPos(val), easing));
+               } else if (isBody && hasRootBody && rootX != 0.0F) {
+                  tl.x.put(time, new ChannelEntry(clampPos(rootX), easing));
                }
                if (bo.has("y")) {
                   float val = bo.get("y").getAsFloat();
-                  if (targetBone.equals("body")) {
-                     val = Math.abs(val) <= 2.5F ? -(val * 16.0F) : -val;
+                  if (isBody) {
+                     val = (usesPixelCoords ? -val : -(val * 16.0F)) + rootY;
                   } else {
-                     val -= defY;
+                     val = usesPixelCoords ? (val - defY) : -(val * 16.0F);
                   }
-                  tl.y.put(time, new ChannelEntry(val, easing));
+                  tl.y.put(time, new ChannelEntry(clampPos(val), easing));
+               } else if (isBody && hasRootBody && rootY != 0.0F) {
+                  tl.y.put(time, new ChannelEntry(clampPos(rootY), easing));
                }
                if (bo.has("z")) {
                   float val = bo.get("z").getAsFloat();
-                  if (targetBone.equals("body")) {
-                     if (Math.abs(val) <= 2.5F) val *= 16.0F;
+                  if (isBody) {
+                     val = (usesPixelCoords ? val : val * 16.0F) + rootZ;
                   } else {
-                     val -= defZ;
+                     val = usesPixelCoords ? (val - defZ) : val * 16.0F;
                   }
-                  tl.z.put(time, new ChannelEntry(val, easing));
+                  tl.z.put(time, new ChannelEntry(clampPos(val), easing));
+               } else if (isBody && hasRootBody && rootZ != 0.0F) {
+                  tl.z.put(time, new ChannelEntry(clampPos(rootZ), easing));
                }
             }
          }
@@ -328,6 +397,11 @@ public final class AnimationLoader {
       return anim;
    }
 
+   private static float clampPos(float v) {
+      if (!Float.isFinite(v)) return 0.0F;
+      return Math.max(-36.0F, Math.min(36.0F, v));
+   }
+
    private static ChannelEntry sample(TreeMap<Float, ChannelEntry> ch, float t, float def, boolean angle) {
       if (ch.isEmpty()) return new ChannelEntry(def, "LINEAR");
       ChannelEntry exact = ch.get(t);
@@ -340,7 +414,8 @@ public final class AnimationLoader {
       ChannelEntry cv = ch.get(ck);
       float d = (t - fk) / (ck - fk);
       float ed = EmoteAnimation.applyEasing(fv.easing, d);
-      float v = angle ? EmoteAnimation.lerpAngleDegrees(fv.val, cv.val, ed) : fv.val + (cv.val - fv.val) * ed;
+      // Use direct linear interpolation during keyframe sampling so 360-degree flips never wrap backwards!
+      float v = fv.val + (cv.val - fv.val) * ed;
       return new ChannelEntry(v, fv.easing);
    }
 
