@@ -122,6 +122,7 @@ public class ModuleRepository {
          new MotionBlur(),
          new NameTags(),
          new NoRender(),
+         new dev.nevervisuals.implement.features.modules.visuals.ScreenWeather(),
          new SeeInvisibles(),
          new ShulkerViewer(),
          new dev.nevervisuals.implement.features.modules.visuals.SmoothUI(),
@@ -198,6 +199,7 @@ public class ModuleRepository {
          new dev.nevervisuals.implement.features.modules.hud.SmoothHotbar(),
          new TabList(),
          new TargetHud(),
+         new dev.nevervisuals.implement.features.modules.hud.TopCompass(),
          new UseTracker(),
          new Watermark(),
 
@@ -225,6 +227,7 @@ public class ModuleRepository {
          new LockSlot(),
          new MacroManager(),
          new NameProtect(),
+         new dev.nevervisuals.implement.features.modules.client.NeverConnectingScreen(),
          new Optimizations(),
          new Party(),
          new PvpAlerts(),

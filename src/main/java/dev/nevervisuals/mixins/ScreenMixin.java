@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import dev.nevervisuals.implement.features.modules.client.NeverConnectingScreen;
 import dev.nevervisuals.implement.features.modules.effects.SprayWheelScreen;
 import dev.nevervisuals.implement.features.modules.visuals.ShulkerViewer;
 import dev.nevervisuals.implement.features.modules.visuals.SmoothUI;
@@ -21,6 +22,12 @@ public class ScreenMixin {
    @Inject(method = "renderBackground", at = @At("HEAD"), cancellable = true)
    private void settingsForMenuScreen(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
       if ((Object)this instanceof MenuScreen || (Object)this instanceof NeverTitleScreen || (Object)this instanceof NeverPauseScreen || (Object)this instanceof SprayWheelScreen) {
+         ci.cancel();
+         return;
+      }
+      NeverConnectingScreen conn = NeverConnectingScreen.getInstance();
+      if (conn != null && conn.isEnabled() && NeverConnectingScreen.isTargetScreen((Screen)(Object)this)) {
+         conn.renderBackdrop((Screen)(Object)this, context);
          ci.cancel();
          return;
       }

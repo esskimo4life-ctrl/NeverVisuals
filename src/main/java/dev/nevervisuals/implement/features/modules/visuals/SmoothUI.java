@@ -9,6 +9,7 @@ import dev.nevervisuals.api.system.shape.ShapeProperties;
 import dev.nevervisuals.base.util.color.ColorUtil;
 import dev.nevervisuals.base.util.other.Instance;
 import dev.nevervisuals.base.util.render.HudStyleRenderer;
+import dev.nevervisuals.implement.features.modules.client.NeverConnectingScreen;
 import dev.nevervisuals.implement.features.modules.client.scripts.ScriptsScreen;
 import dev.nevervisuals.implement.features.modules.effects.SprayWheelScreen;
 import dev.nevervisuals.implement.menu.MenuScreen;
@@ -115,7 +116,8 @@ public class SmoothUI extends Module {
          || screen instanceof NeverStudioScreen
          || screen instanceof ScriptsScreen
          || screen instanceof SprayWheelScreen
-         || screen instanceof ChatScreen;
+         || screen instanceof ChatScreen
+         || (NeverConnectingScreen.getInstance() != null && NeverConnectingScreen.getInstance().isEnabled() && NeverConnectingScreen.isTargetScreen(screen));
    }
 
    private float rawProgress(Screen screen) {

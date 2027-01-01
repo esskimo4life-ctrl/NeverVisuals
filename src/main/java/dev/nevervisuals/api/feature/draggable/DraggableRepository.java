@@ -42,7 +42,8 @@ public class DraggableRepository {
          new NowPlaying(),
          new dev.nevervisuals.implement.features.draggables.DynamicIsland(),
          new dev.nevervisuals.implement.features.draggables.HolyWorldEvents(),
-         new dev.nevervisuals.implement.features.draggables.NeverMinimap()
+         new dev.nevervisuals.implement.features.draggables.NeverMinimap(),
+         new dev.nevervisuals.implement.features.draggables.TopCompass()
       );
    }
 
