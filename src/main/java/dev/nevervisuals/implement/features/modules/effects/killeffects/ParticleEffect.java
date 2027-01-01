@@ -597,6 +597,30 @@ final class ParticleEffect {
             EffectAudio.playSpatial(this.origin, SoundEvents.ANVIL_LAND, this.volume, 0.92F, 1.05F);
             EffectAudio.playSpatial(this.origin, SoundEvents.GENERIC_EXPLODE.value(), this.volume * 0.65F, 1.15F, 1.30F);
          }
+         case BLOOD_NOVA -> {
+            EffectAudio.playSpatial(this.origin, SoundEvents.GENERIC_EXPLODE.value(), this.volume * 0.55F, 0.72F, 0.88F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.GLASS_BREAK, this.volume * 0.85F, 0.78F, 0.95F);
+         }
+         case DIVINE_WRATH -> {
+            EffectAudio.playSpatial(this.origin, SoundEvents.LIGHTNING_BOLT_THUNDER, this.volume * 0.78F, 0.95F, 1.08F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.BEACON_ACTIVATE, this.volume * 0.75F, 1.05F, 1.18F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.AMETHYST_BLOCK_CHIME, this.volume * 0.90F, 1.10F, 1.35F);
+         }
+         case ORBITAL_STRIKE -> {
+            EffectAudio.playSpatial(this.origin, SoundEvents.BEACON_ACTIVATE, this.volume * 0.90F, 1.25F, 1.40F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.WARDEN_SONIC_BOOM, this.volume * 0.78F, 0.82F, 0.96F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.GENERIC_EXPLODE.value(), this.volume * 0.80F, 0.70F, 0.88F);
+         }
+         case DARK_GRASP -> {
+            EffectAudio.playSpatial(this.origin, SoundEvents.WARDEN_EMERGE, this.volume * 0.85F, 0.88F, 1.02F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.SCULK_SHRIEKER_SHRIEK, this.volume * 0.65F, 0.76F, 0.90F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.WARDEN_SONIC_BOOM, this.volume * 0.35F, 0.65F, 0.78F);
+         }
+         case DRAGON_SWOOP -> {
+            EffectAudio.playSpatial(this.origin, SoundEvents.ENDER_DRAGON_GROWL, this.volume * 0.80F, 0.92F, 1.06F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.ENDER_DRAGON_FLAP, this.volume * 0.90F, 0.85F, 1.05F);
+            EffectAudio.playSpatial(this.origin, SoundEvents.ENDER_DRAGON_SHOOT, this.volume * 0.85F, 0.90F, 1.05F);
+         }
       }
    }
 

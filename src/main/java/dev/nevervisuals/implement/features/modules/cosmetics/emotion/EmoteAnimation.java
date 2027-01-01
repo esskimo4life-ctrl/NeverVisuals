@@ -46,6 +46,9 @@ public final class EmoteAnimation {
       float bend;
    }
 
+   public record BonePose(float x, float y, float z, float xRot, float yRot, float zRot) {}
+   public record StudioPose(BonePose body, BonePose head, BonePose rightArm, BonePose leftArm, BonePose rightLeg, BonePose leftLeg) {}
+
    public final String id;
    public float length;
    public boolean isLoop;
@@ -58,6 +61,95 @@ public final class EmoteAnimation {
 
    public EmoteAnimation(String id) {
       this.id = id;
+   }
+
+   /**
+    * Evaluates the EXACT same 6-bone waist-pivot quaternion hierarchy & floor-clamping
+    * as apply(PlayerModel, ...) so Studio plays real 1:1 3D emotes with zero fake waving.
+    */
+   public StudioPose sampleForStudio(float rawTimeSec) {
+      float timeInSeconds = rawTimeSec;
+      if (this.length > 0.0F) {
+         if (this.isLoop) {
+            if (timeInSeconds >= this.length) {
+               float duration = this.length - this.returnTime;
+               timeInSeconds = duration > 0.0F
+                  ? this.returnTime + (timeInSeconds - this.returnTime) % duration
+                  : timeInSeconds % this.length;
+            }
+         } else {
+            // Loop non-looping emotes cleanly in Studio with a brief pause at the end
+            float cycle = this.length + 0.55F;
+            timeInSeconds = Math.min(this.length, timeInSeconds % cycle);
+         }
+      }
+
+      BoneTransform bodyT = this.getTransform(this.bones.get("body"), timeInSeconds);
+      BoneTransform headT = this.getTransform(this.bones.get("head"), timeInSeconds);
+      BoneTransform rArmT = this.getTransform(this.bones.get("right_arm"), timeInSeconds);
+      BoneTransform lArmT = this.getTransform(this.bones.get("left_arm"), timeInSeconds);
+      BoneTransform rLegT = this.getTransform(this.bones.get("right_leg"), timeInSeconds);
+      BoneTransform lLegT = this.getTransform(this.bones.get("left_leg"), timeInSeconds);
+
+      Quaternionf bodyRot = new Quaternionf().rotateZ(bodyT.rotZ).rotateY(bodyT.rotY).rotateX(bodyT.rotX);
+      Vector3f waistOffset = new Vector3f(0.0F, -WAIST_Y, 0.0F);
+      bodyRot.transform(waistOffset);
+      float bx = bodyT.posX + waistOffset.x;
+      float by = WAIST_Y + bodyT.posY + waistOffset.y;
+      float bz = bodyT.posZ + waistOffset.z;
+
+      BonePose bodyP = new BonePose(bx, by, bz, bodyT.rotX, bodyT.rotY, bodyT.rotZ);
+      BonePose headP = computeChildPose(bodyRot, bodyT, headT, new Vector3f(0.0F, -WAIST_Y, 0.0F));
+      BonePose rArmP = computeChildPose(bodyRot, bodyT, rArmT, new Vector3f(-5.0F, -10.0F, 0.0F));
+      BonePose lArmP = computeChildPose(bodyRot, bodyT, lArmT, new Vector3f(5.0F, -10.0F, 0.0F));
+      BonePose rLegP = this.isEmotecraft
+         ? computeChildPose(bodyRot, bodyT, rLegT, new Vector3f(-1.9F, 0.0F, 0.0F))
+         : new BonePose(-1.9F + bodyT.posX + rLegT.posX, WAIST_Y + bodyT.posY + rLegT.posY, bodyT.posZ + rLegT.posZ, rLegT.rotX, rLegT.rotY, rLegT.rotZ);
+      BonePose lLegP = this.isEmotecraft
+         ? computeChildPose(bodyRot, bodyT, lLegT, new Vector3f(1.9F, 0.0F, 0.0F))
+         : new BonePose(1.9F + bodyT.posX + lLegT.posX, WAIST_Y + bodyT.posY + lLegT.posY, bodyT.posZ + lLegT.posZ, lLegT.rotX, lLegT.rotY, lLegT.rotZ);
+
+      float maxFloorY = 24.0F;
+      maxFloorY = Math.max(maxFloorY, posePointY(rLegP, 0.0F, 12.0F, 0.0F));
+      maxFloorY = Math.max(maxFloorY, posePointY(lLegP, 0.0F, 12.0F, 0.0F));
+      maxFloorY = Math.max(maxFloorY, posePointY(bodyP, 0.0F, 12.0F, 0.0F));
+      maxFloorY = Math.max(maxFloorY, posePointY(headP, 0.0F, -8.0F, 0.0F));
+      maxFloorY = Math.max(maxFloorY, posePointY(rArmP, 0.0F, 10.0F, 0.0F));
+      maxFloorY = Math.max(maxFloorY, posePointY(lArmP, 0.0F, 10.0F, 0.0F));
+      float pen = maxFloorY - 24.0F;
+      if (pen > 0.05F) {
+         bodyP = shiftY(bodyP, -pen);
+         headP = shiftY(headP, -pen);
+         rArmP = shiftY(rArmP, -pen);
+         lArmP = shiftY(lArmP, -pen);
+         rLegP = shiftY(rLegP, -pen);
+         lLegP = shiftY(lLegP, -pen);
+      }
+      return new StudioPose(bodyP, headP, rArmP, lArmP, rLegP, lLegP);
+   }
+
+   private static BonePose shiftY(BonePose p, float dy) {
+      return new BonePose(p.x, p.y + dy, p.z, p.xRot, p.yRot, p.zRot);
+   }
+
+   private static float posePointY(BonePose p, float lx, float ly, float lz) {
+      Quaternionf q = new Quaternionf().rotateZ(p.zRot).rotateY(p.yRot).rotateX(p.xRot);
+      Vector3f v = new Vector3f(lx, ly, lz);
+      q.transform(v);
+      return p.y + v.y;
+   }
+
+   private static BonePose computeChildPose(Quaternionf bodyRot, BoneTransform bodyT, BoneTransform childT, Vector3f offsetFromWaist) {
+      Vector3f localOffset = new Vector3f(offsetFromWaist.x + childT.posX, offsetFromWaist.y + childT.posY, offsetFromWaist.z + childT.posZ);
+      bodyRot.transform(localOffset);
+      float x = bodyT.posX + localOffset.x;
+      float y = WAIST_Y + bodyT.posY + localOffset.y;
+      float z = bodyT.posZ + localOffset.z;
+      Quaternionf childRot = new Quaternionf().rotateZ(childT.rotZ).rotateY(childT.rotY).rotateX(childT.rotX);
+      Quaternionf worldRot = new Quaternionf(bodyRot).mul(childRot);
+      Vector3f euler = new Vector3f();
+      worldRot.getEulerAnglesZYX(euler);
+      return new BonePose(x, y, z, euler.x, euler.y, euler.z);
    }
 
    public void apply(PlayerModel model, float timeInSeconds, float weight) {

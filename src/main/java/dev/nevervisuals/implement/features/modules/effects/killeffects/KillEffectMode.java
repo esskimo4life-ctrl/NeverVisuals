@@ -4,7 +4,7 @@ import java.util.Locale;
 
 public enum KillEffectMode {
    LIGHTNING(2200, 0xA8D8FF),
-   SPIRIT(2800, 0xE6F2FF),
+   SPIRIT(3800, 0x7AE4FF),
    BUS(6500, 0x89845D),
    BURN(3800, 0xFF7B24),
    FREEZE(3000, 0x9EE8FF),
@@ -15,22 +15,20 @@ public enum KillEffectMode {
    METEOR(3600, 0xFF5A22),
    TORNADO(3800, 0x7DE2FF),
    SAKURA(13900, 0xFFA8D6),
-   SLASH(2600, 0xFF2855),
+   SLASH(3000, 0xFF2855),
    SHATTER(3200, 0x8FE8FF),
    GRAVE(5200, 0x9B8CFF),
    TRAIN(4800, 0xD93829),
    TOILET(5000, 0x38BDF8),
-   // Additional kill effects
-   BLOOD_NOVA(2800, 0xDC1C28),
-   BLOOD_SPLATTER(2600, 0xB8141E),
-   COSMIC_SINGULARITY(3600, 0x8A5CF6),
-   DIVINE_BEAM(3200, 0xFFE27A),
-   DIVINE_WRATH(3000, 0xFFCE4A),
-   SOUL_ASCENSION(3400, 0x7AE4FF),
+   BLOOD_NOVA(3400, 0xDC1C28),
+   DIVINE_WRATH(4200, 0xFFCE4A),
    COFFIN(5000, 0xD4AF37),
    END_PORTAL(4800, 0x10B981),
    UFO(5200, 0x4ADE80),
-   ANVIL_DROP(3800, 0x94A3B8);
+   ANVIL_DROP(3800, 0x94A3B8),
+   ORBITAL_STRIKE(4800, 0x38BDF8),
+   DARK_GRASP(4400, 0x06B6D4),
+   DRAGON_SWOOP(4600, 0xC084FC);
 
    public final long durationNanos;
    public final int defaultColorRgb;
@@ -47,32 +45,31 @@ public enum KillEffectMode {
       String norm = name.trim().toLowerCase(Locale.ROOT);
       return switch (norm) {
          case "lightning" -> LIGHTNING;
-         case "spirit", "souls" -> SPIRIT;
+         case "spirit", "souls", "soul ascension" -> SPIRIT;
          case "бусик", "bus" -> BUS;
          case "burn" -> BURN;
          case "freeze" -> FREEZE;
          case "balloon" -> BALLOON;
-         case "singularity" -> SINGULARITY;
+         case "singularity", "cosmic singularity" -> SINGULARITY;
          case "piano" -> PIANO;
          case "shahed" -> SHAHED;
          case "meteor" -> METEOR;
          case "tornado" -> TORNADO;
          case "sakura" -> SAKURA;
-         case "slash" -> SLASH;
+         case "slash", "katana slash", "katana judgment" -> SLASH;
          case "shatter" -> SHATTER;
          case "grave", "могила" -> GRAVE;
          case "train", "поезд" -> TRAIN;
          case "toilet", "унитаз" -> TOILET;
-         case "blood nova" -> BLOOD_NOVA;
-         case "blood splatter" -> BLOOD_SPLATTER;
-         case "cosmic singularity" -> COSMIC_SINGULARITY;
-         case "divine beam" -> DIVINE_BEAM;
-         case "divine wrath" -> DIVINE_WRATH;
-         case "soul ascension" -> SOUL_ASCENSION;
+         case "blood nova", "blood splatter" -> BLOOD_NOVA;
+         case "divine wrath", "divine beam" -> DIVINE_WRATH;
          case "coffin", "гроб" -> COFFIN;
          case "end portal", "портал" -> END_PORTAL;
          case "ufo", "нло" -> UFO;
          case "anvil drop", "наковальня" -> ANVIL_DROP;
+         case "orbital strike", "орбитальный удар" -> ORBITAL_STRIKE;
+         case "dark grasp", "руки из бездны", "warden hands" -> DARK_GRASP;
+         case "dragon swoop", "дракон", "ender dragon" -> DRAGON_SWOOP;
          default -> SHAHED;
       };
    }

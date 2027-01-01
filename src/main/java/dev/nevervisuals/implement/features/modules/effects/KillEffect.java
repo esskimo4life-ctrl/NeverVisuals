@@ -55,21 +55,20 @@ public class KillEffect extends Module {
          "Meteor",
          "Tornado",
          "Sakura",
-         "Slash",
+         "Katana Slash",
          "Shatter",
          "Grave",
          "Train",
          "Toilet",
          "Blood Nova",
-         "Blood Splatter",
-         "Cosmic Singularity",
-         "Divine Beam",
          "Divine Wrath",
-         "Soul Ascension",
          "Coffin",
          "End Portal",
          "UFO",
-         "Anvil Drop"
+         "Anvil Drop",
+         "Orbital Strike",
+         "Dark Grasp",
+         "Dragon Swoop"
       )
       .selected("Shahed");
 
@@ -87,21 +86,20 @@ public class KillEffect extends Module {
          "Meteor",
          "Tornado",
          "Sakura",
-         "Slash",
+         "Katana Slash",
          "Shatter",
          "Grave",
          "Train",
          "Toilet",
          "Blood Nova",
-         "Blood Splatter",
-         "Cosmic Singularity",
-         "Divine Beam",
          "Divine Wrath",
-         "Soul Ascension",
          "Coffin",
          "End Portal",
          "UFO",
-         "Anvil Drop"
+         "Anvil Drop",
+         "Orbital Strike",
+         "Dark Grasp",
+         "Dragon Swoop"
       )
       .selected("Lightning");
 
@@ -252,6 +250,19 @@ public class KillEffect extends Module {
       this.recentlyAttacked.entrySet().removeIf(entry -> currentTime - entry.getValue() > ATTACK_TIMEOUT_MS);
       this.recentlyAttackedByFriends.entrySet().removeIf(entry -> currentTime - entry.getValue() > ATTACK_TIMEOUT_MS);
       this.firedKills.entrySet().removeIf(entry -> currentTime - entry.getValue() > DEDUP_COOLDOWN_MS);
+   }
+
+   public String getSelectedEffectName() {
+      return this.effectType.getSelected();
+   }
+
+   public int resolvePreviewColor() {
+      KillEffectMode mode = KillEffectMode.fromSettingName(this.effectType.getSelected());
+      return switch (this.colorMode.getSelected()) {
+         case "Accent" -> ColorUtil.getClientColor();
+         case "Custom" -> this.customColor.getColor();
+         default -> mode.defaultColorRgb;
+      };
    }
 
    private void fireKillEffect(LivingEntity target, boolean killedByFriend) {

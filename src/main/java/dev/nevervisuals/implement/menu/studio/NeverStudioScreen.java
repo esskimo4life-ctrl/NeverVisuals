@@ -179,8 +179,23 @@ public class NeverStudioScreen extends Screen implements QuickImports {
          };
          this.allCards.add(new StyleCard(CosCategory.CHARMS, ch, ch, col));
       }
-      for (String em : new String[]{"Привет", "Танец", "Поклон", "Победа"}) {
-         this.allCards.add(new StyleCard(CosCategory.EMOTES, em, em, 0xFFF472B6));
+      // Load ALL real bundled & custom emotes from EmoteRegistry (popular first!)
+      java.util.Set<String> popular = java.util.Set.of(
+         "wave_your_hand", "dance", "dance1", "dance2", "backflip", "dab", "clap",
+         "floss", "sit", "sit_down_like_a_boss", "salute", "facepalm", "t_pose", "think", "yes", "hello"
+      );
+      java.util.List<dev.nevervisuals.implement.features.modules.cosmetics.emotion.EmoteRegistry.EmoteEntry> allEmotes =
+         new java.util.ArrayList<>(dev.nevervisuals.implement.features.modules.cosmetics.emotion.EmoteRegistry.getAll());
+      allEmotes.sort((a, b) -> {
+         boolean pa = popular.contains(a.id());
+         boolean pb = popular.contains(b.id());
+         if (pa != pb) return pa ? -1 : 1;
+         return a.name().compareToIgnoreCase(b.name());
+      });
+      for (dev.nevervisuals.implement.features.modules.cosmetics.emotion.EmoteRegistry.EmoteEntry em : allEmotes) {
+         String label = em.name().replaceAll("\\s*\\([^)]*\\)\\s*", " ").trim();
+         if (label.isEmpty()) label = em.id();
+         this.allCards.add(new StyleCard(CosCategory.EMOTES, em.id(), label, em.custom() ? 0xFF38BDF8 : 0xFFF472B6));
       }
    }
 

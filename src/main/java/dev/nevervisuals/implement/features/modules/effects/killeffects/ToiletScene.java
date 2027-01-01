@@ -88,6 +88,10 @@ final class ToiletScene {
          // Rectangular rear cistern tank (at +Z so victim runs into the front open bowl)
          emitShadedBox(base, vc, 0.0, 0.78, 0.38, 0.34, 0.34, 0.16, 0.0, 0.0, 0.0, PORCELAIN, fade, 44.0, 0.60, 0.20, ambient);
          emitShadedBox(base, vc, 0.0, 1.14, 0.38, 0.365, 0.036, 0.18, 0.0, 0.0, 0.0, 0xFFFFFF, fade, 52.0, 0.72, 0.24, ambient);
+         // Chrome top dual-flush button & rear water supply pipe
+         emitShadedBox(base, vc, 0.0, 1.185, 0.38, 0.065, 0.015, 0.042, 0.0, 0.0, 0.0, CHROME, fade, 62.0, 0.90, 0.35, ambient);
+         emitTube(base, vc, new Vec3(-0.22, 0.12, 0.56), new Vec3(-0.22, 0.56, 0.56), 0.024, 0.024, 6, CHROME, fade, true, ambient);
+         emitTube(base, vc, new Vec3(-0.22, 0.56, 0.56), new Vec3(-0.22, 0.56, 0.42), 0.024, 0.024, 6, CHROME, fade, true, ambient);
          // Chrome flush lever on left side of cistern
          Matrix4f lever = new Matrix4f(base).translate(-0.36F, 1.00F, 0.36F).rotateX((float)handleAngle);
          emitShadedBox(lever, vc, -0.02, 0.0, -0.06, 0.025, 0.022, 0.075, 0.0, 0.0, 0.0, CHROME, fade, 60.0, 0.88, 0.35, ambient);
@@ -114,11 +118,22 @@ final class ToiletScene {
          }
       });
 
-      // Spinning blue-white whirlpool vortex during flush (0.50 -> 0.84)
+      // Spinning blue-white whirlpool vortex + whipping toilet-paper ribbon during flush (0.50 -> 0.84)
       if (t >= FLUSH_START_T && t <= FLUSH_END_T) {
          double u = (t - FLUSH_START_T) / (FLUSH_END_T - FLUSH_START_T);
          double vf = Math.sin(u * Math.PI) * fade;
          double spin = sec * 18.0;
+         ctx.submitQuads((pose, vc) -> {
+            Matrix4f mat = pose.pose();
+            // 14-segment swirling white toilet-paper ribbon whipped into the vortex
+            for (int i = 0; i < 14; i++) {
+               double frac = i / 14.0;
+               double a = spin * 0.75 + frac * TAU * 1.6;
+               double rad = 0.24 * (1.0 - frac * 0.55);
+               double ry = oy + 0.52 - frac * 0.20 + Math.sin(sec * 12.0 + i) * 0.02;
+               emitShadedBox(mat, vc, tx + Math.cos(a) * rad, ry, tz + Math.sin(a) * rad, 0.055, 0.008, 0.042, 0.25, -a, 0.18, 0xF8FAFC, vf * 0.95, 20.0, 0.2, 0.1, ambient);
+            }
+         });
          ctx.submitEnergyQuads((pose, vc) -> {
             Matrix4f mat = pose.pose();
             emitFlatRing(mat, vc, tx, oy + 0.42, tz, 0.08, 0.23, 20, 0x7DD3FC, vf * 0.88, spin);

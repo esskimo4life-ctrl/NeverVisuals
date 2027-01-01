@@ -134,6 +134,18 @@ final class GraveScene {
                double cx = side * 0.46;
                double cz = -0.24;
                emitTube(local, vc, new Vec3(cx, 0.04, cz), new Vec3(cx, 0.22 - sink * 0.2, cz), 0.038, 0.034, 6, 0xEDE6D3, fade, true, ambient);
+               // Wrought-iron gothic fence post with pointed finial spike
+               double fx = side * 0.82;
+               double fz = -0.44;
+               emitTube(local, vc, new Vec3(fx, 0.0, fz), new Vec3(fx, 0.88 - sink * 0.5, fz), 0.038, 0.030, 6, 0x22252C, fade, true, ambient);
+               emitShadedBox(local, vc, fx, 0.94 - sink * 0.5, fz, 0.048, 0.08, 0.048, 0, Math.PI * 0.25, 0, 0x353944, fade, 24.0, 0.45, 0.2, ambient);
+               // Hanging dark iron chain links connecting post to headstone
+               for (int link = 0; link < 4; link++) {
+                  double f = (link + 0.5) / 4.0;
+                  double lx = fx + (-side * 0.44) * f;
+                  double ly = 0.72 - sink * 0.5 - Math.sin(f * Math.PI) * 0.14;
+                  emitShadedBox(local, vc, lx, ly, fz, 0.048, 0.022, 0.022, 0, 0, (link % 2 == 0) ? 0.35 : -0.35, 0x2A2D36, fade, 20.0, 0.4, 0.15, ambient);
+               }
             }
          }
 
@@ -181,10 +193,21 @@ final class GraveScene {
                emitDiamond(mat, vc, wx, oy + 0.28 - sink * 0.2, wz, 0.028 * flick, 0.060 * flick, argb(0xFFBC42, fade * 0.92));
             }
          }
-         // Glowing carved rune / pommel core
+         // Glowing carved rune / pommel core + 3 orbiting ethereal ghost wisps
          if (t >= IMPACT_T) {
             double glow = 0.75 + 0.25 * Math.sin(sec * 4.5);
             emitDiamond(mat, vc, ox, oy + 1.56 - sink, oz + 0.12 * cosY, 0.055 * glow, 0.055 * glow, argb(primaryRgb, fade * 0.85));
+            // Glowing rune strip inside headstone cross
+            double gx = ox - 0.325 * sinY;
+            double gz = oz - 0.325 * cosY;
+            emitDiamond(mat, vc, gx, oy + Math.max(0.1, stoneRise * 0.55) + 0.15, gz, 0.055 * glow, 0.12 * glow, argb(primaryRgb, fade * 0.72));
+            // 3 orbiting ghost wisps circling the greatsword
+            for (int w = 0; w < 3; w++) {
+               double wa = sec * 2.1 + w * (TAU / 3.0);
+               double wr = 0.76 + Math.sin(sec * 3.0 + w) * 0.12;
+               double wy = oy + 0.55 + Math.sin(sec * 2.8 + w * 2.0) * 0.28 + (w * 0.24);
+               emitShadedSphere(mat, vc, ox + Math.cos(wa) * wr, wy, oz + Math.sin(wa) * wr, 0.068, 6, 8, mixRgb(primaryRgb, 0xE0F2FE, 0.55), fade * 0.78, false, 0, 0, 1.0);
+            }
             double dtAfter = sec - IMPACT_T * durationSec;
             for (TerrainShard s : shards) {
                if (!s.crystal()) {

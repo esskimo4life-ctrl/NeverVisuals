@@ -100,13 +100,13 @@ final class CustomKillVisual {
          case GRAVE -> 56;
          case TRAIN -> 68;
          case TOILET -> 54;
-         case BLOOD_NOVA -> 72;
-         case BLOOD_SPLATTER -> 64;
-         case COSMIC_SINGULARITY -> 56;
-         case DIVINE_WRATH -> 52;
-         case SOUL_ASCENSION -> 24;
+         case BLOOD_NOVA -> 76;
+         case DIVINE_WRATH -> 64;
+         case SPIRIT -> 36;
          case COFFIN -> 40;
-         case END_PORTAL, UFO, ANVIL_DROP -> 48;
+         case END_PORTAL, UFO, ANVIL_DROP, DRAGON_SWOOP -> 48;
+         case ORBITAL_STRIKE -> 64;
+         case DARK_GRASP -> 44;
          default -> 0;
       };
       if (count == 0) {
@@ -473,9 +473,6 @@ final class CustomKillVisual {
       double floor = oy - feetOffset;
       if (mode == KillEffectMode.BUS) {
          Van.draw(ctx,ox,floor,oz,yaw,sec,skyAmbient,primaryRgb);
-         return;
-      }
-      if (mode == KillEffectMode.SPIRIT) {
          return;
       }
       double durationSec = this.mode.durationNanos * 1.0E-9;
@@ -1179,6 +1176,18 @@ final class CustomKillVisual {
             double strFade = (1.0 - dtAfter / 1.4) * fade;
             ctx.submitEnergyQuads((pose, vc) -> {
                Matrix4f mat = pose.pose();
+               // 6 floating glowing 3D golden musical notes bursting upward from the slammed piano!
+               for (int n = 0; n < 6; n++) {
+                  double na = n * (TAU / 6.0) + sec * 0.9;
+                  double nr = 0.55 + dtAfter * 1.15;
+                  double nx = ox + Math.cos(na) * nr;
+                  double nz = oz + Math.sin(na) * nr;
+                  double ny = oy + 0.95 + dtAfter * (1.55 + (n % 3) * 0.35) + Math.sin(sec * 6.0 + n) * 0.12;
+                  // Note head + vertical stem + top flag
+                  KillMeshHelper.emitShadedBox(mat, vc, nx, ny, nz, 0.068, 0.052, 0.042, 0, -na, 0.25, 0xFDE047, strFade * 0.95, 22, 0.6, 0.2, 1.0);
+                  KillMeshHelper.emitShadedBox(mat, vc, nx + 0.052, ny + 0.16, nz, 0.018, 0.16, 0.018, 0, -na, 0, 0xFEF08A, strFade * 0.92, 20, 0.5, 0.2, 1.0);
+                  KillMeshHelper.emitShadedBox(mat, vc, nx + 0.095, ny + 0.28, nz, 0.055, 0.032, 0.018, 0, -na, -0.35, 0xFACC15, strFade * 0.90, 20, 0.5, 0.2, 1.0);
+               }
                for (int k = 0; k < 8; k++) {
                   double oxS = ox + cosY * (-0.42 + k * 0.12);
                   double ozS = oz - sinY * (-0.42 + k * 0.12);
@@ -1727,6 +1736,19 @@ final class CustomKillVisual {
                KillMeshHelper.emitFresnelDome(pose.pose(), vc, ox, oy + 0.02, oz, 0.4 + Math.pow(p, 0.55) * 4.4, 10, 18, 0xFFAE68, (1.0 - p) * 0.65)
             );
          }
+         // Pulsing incandescent magma fissure rings + rising lava embers inside crater
+         ctx.submitEnergyQuads((pose, vc) -> {
+            Matrix4f mat = pose.pose();
+            double pulse = 0.72 + 0.28 * Math.sin(sec * 7.5);
+            KillMeshHelper.emitFlatRing(mat, vc, ox, oy + 0.038, oz, 0.15, 1.25, 28, 0xFF5514, decalFade * pulse * 0.75, sec * 0.8);
+            KillMeshHelper.emitFlatRing(mat, vc, ox, oy + 0.044, oz, 0.45, 0.92, 24, 0xFFE08A, decalFade * pulse * 0.62, -sec * 1.1);
+            for (int e = 0; e < 10; e++) {
+               double ea = e * (TAU / 10.0) + sec * 0.6;
+               double er = 0.35 + (e % 4) * 0.42;
+               double ey = oy + 0.18 + ((sec * 1.8 + e * 0.37) % 2.4);
+               KillMeshHelper.emitShadedBox(mat, vc, ox + Math.cos(ea) * er, ey, oz + Math.sin(ea) * er, 0.042, 0.042, 0.042, sec * 3, ea, 0, e % 2 == 0 ? 0xFFE08A : 0xFF5514, decalFade * 0.88, 16, 0.4, 0.2, 1.0);
+            }
+         });
       }
 
       // Expanding thermal fireball + 28-puff pyroclastic mushroom smoke plume
@@ -1896,16 +1918,20 @@ final class CustomKillVisual {
    // 11. SLASH (Blade-Draw Glint + 3 High-Res Katana Crescent Arcs + Spatial Severance Flash + 80 Sparks)
    // =========================================================================
    private void renderSlash(EffectRenderContext ctx, double ox, double oy, double oz, double t, double sec) {
-      double[] slashTimes = {0.06, 0.18, 0.30};
-      double[] slashTilts = {0.48, -0.58, 0.14};
-      double[] slashYaws = {this.yaw + 0.3, this.yaw - 0.65, this.yaw + 1.15};
+      // 6 rapid criss-crossing anime dimensional katana slashes!
+      double[] slashTimes = {0.03, 0.09, 0.15, 0.21, 0.27, 0.33};
+      double[] slashTilts = {0.48, -0.58, 0.14, 0.92, -0.88, 0.02};
+      double[] slashYaws = {
+         this.yaw + 0.30, this.yaw - 0.65, this.yaw + 1.15,
+         this.yaw - 1.25, this.yaw + 0.78, this.yaw - 0.18
+      };
       ctx.submitQuads((pose,vc)->{
-         for(int k=0;k<3;k++) {
-            double u=(t-slashTimes[k])/.24;
+         for(int k=0;k<slashTimes.length;k++) {
+            double u=(t-slashTimes[k])/.22;
             if(u<=0 || u>=.68) continue;
-            double y=oy+height*(k==0?.63:k==1?.35:.50);
-            EffectModels.blade(pose.pose(),vc,ox,y,oz,slashYaws[k],slashTilts[k],-1.35+2.70*Math.min(1,u*2.8),
-               (k==2?1.95:1.50)*(.75+.45*u),smooth(0,.08,u)*(1-smooth(.38,.68,u)),primaryRgb);
+            double y=oy+height*(0.30 + (k % 3) * 0.18);
+            EffectModels.blade(pose.pose(),vc,ox,y,oz,slashYaws[k],slashTilts[k],-1.45+2.90*Math.min(1,u*2.8),
+               (k==5?2.15:1.55)*(.78+.46*u),smooth(0,.08,u)*(1-smooth(.38,.68,u)), k % 2 == 0 ? primaryRgb : 0x67E8F9);
          }
       });
       ctx.submitEnergyQuads((pose, vc) -> {
@@ -1913,32 +1939,32 @@ final class CustomKillVisual {
          // Initial iaido blade-draw flash star
          if (t < 0.09) {
             double gFade = (1.0 - t / 0.09);
-            KillMeshHelper.emitDiamond(mat, vc, ox, oy + this.height * 0.55, oz, 0.35 * gFade, 0.06, argb(0xFFFFFF, gFade * 0.95));
-            KillMeshHelper.emitDiamond(mat, vc, ox, oy + this.height * 0.55, oz, 0.06, 0.35 * gFade, argb(this.primaryRgb, gFade * 0.90));
+            KillMeshHelper.emitDiamond(mat, vc, ox, oy + this.height * 0.55, oz, 0.42 * gFade, 0.06, argb(0xFFFFFF, gFade * 0.95));
+            KillMeshHelper.emitDiamond(mat, vc, ox, oy + this.height * 0.55, oz, 0.06, 0.42 * gFade, argb(this.primaryRgb, gFade * 0.90));
          }
-         for (int k = 0; k < 3; k++) {
-            double local = (t - slashTimes[k]) / 0.24;
+         for (int k = 0; k < slashTimes.length; k++) {
+            double local = (t - slashTimes[k]) / 0.22;
             if (local < 0.0 || local > 1.0) {
                continue;
             }
             double alpha = smooth(0.0, 0.14, local) * (1.0 - smooth(0.35, 1.0, local));
-            double radius = (k == 2 ? 1.95 : 1.50) * (0.75 + 0.45 * local);
-            double cy = oy + this.height * (0.45 + (k == 0 ? 0.18 : k == 1 ? -0.10 : 0.05));
+            double radius = (k == 5 ? 2.15 : 1.55) * (0.78 + 0.46 * local);
+            double cy = oy + this.height * (0.30 + (k % 3) * 0.18);
             int segs = 24;
-            double startAng = -1.35;
-            double sweep = 2.70 * Math.min(1.0, local * 2.8);
+            double startAng = -1.45;
+            double sweep = 2.90 * Math.min(1.0, local * 2.8);
             double cosY = Math.cos(slashYaws[k]);
             double sinY = Math.sin(slashYaws[k]);
             double cosT = Math.cos(slashTilts[k]);
             double sinT = Math.sin(slashTilts[k]);
-            int bladeAccent = k == 2 ? 0xFFF2F6 : this.primaryRgb;
+            int bladeAccent = k == 5 ? 0xFFF2F6 : (k % 2 == 0 ? this.primaryRgb : 0x67E8F9);
             for (int j = 0; j < segs; j++) {
                double a0 = startAng + sweep * (j / (double) segs);
                double a1 = startAng + sweep * ((j + 1) / (double) segs);
                double taper0 = Math.sin(Math.PI * (j / (double) segs));
                double taper1 = Math.sin(Math.PI * ((j + 1) / (double) segs));
-               double w0 = 0.26 * taper0;
-               double w1 = 0.26 * taper1;
+               double w0 = 0.28 * taper0;
+               double w1 = 0.28 * taper1;
                Vec3 p0i = rotSlash(Math.cos(a0) * (radius - w0), 0.0, Math.sin(a0) * (radius - w0), cosY, sinY, cosT, sinT);
                Vec3 p0o = rotSlash(Math.cos(a0) * (radius + w0), 0.0, Math.sin(a0) * (radius + w0), cosY, sinY, cosT, sinT);
                Vec3 p1o = rotSlash(Math.cos(a1) * (radius + w1), 0.0, Math.sin(a1) * (radius + w1), cosY, sinY, cosT, sinT);
@@ -1952,21 +1978,21 @@ final class CustomKillVisual {
             }
          }
          // Lingering glowing spatial severance cut-lines through target space
-         if (t > 0.14 && t < 0.72) {
-            double lineFade = smooth(0.14, 0.22, t) * (1.0 - smooth(0.38, 0.72, t));
-            for (int k = 0; k < 3; k++) {
-               double cy = oy + this.height * (0.45 + (k == 0 ? 0.18 : k == 1 ? -0.10 : 0.05));
+         if (t > 0.10 && t < 0.78) {
+            double lineFade = smooth(0.10, 0.20, t) * (1.0 - smooth(0.42, 0.78, t));
+            for (int k = 0; k < slashTimes.length; k++) {
+               double cy = oy + this.height * (0.30 + (k % 3) * 0.18);
                double cosY = Math.cos(slashYaws[k]);
                double sinY = Math.sin(slashYaws[k]);
                double cosT = Math.cos(slashTilts[k]);
                double sinT = Math.sin(slashTilts[k]);
-               Vec3 pA = rotSlash(-1.65, 0.0, 0.0, cosY, sinY, cosT, sinT);
-               Vec3 pB = rotSlash(1.65, 0.0, 0.0, cosY, sinY, cosT, sinT);
+               Vec3 pA = rotSlash(-1.85, 0.0, 0.0, cosY, sinY, cosT, sinT);
+               Vec3 pB = rotSlash(1.85, 0.0, 0.0, cosY, sinY, cosT, sinT);
                KillMeshHelper.emitBeam(
                   mat, vc,
                   ox + pA.x, cy + pA.y, oz + pA.z,
                   ox + pB.x, cy + pB.y, oz + pB.z,
-                  0.018 * lineFade, argb(k == 2 ? 0xFFFFFF : this.primaryRgb, lineFade * 0.92)
+                  0.019 * lineFade, argb(k == 5 ? 0xFFFFFF : (k % 2 == 0 ? this.primaryRgb : 0x67E8F9), lineFade * 0.92)
                );
             }
          }

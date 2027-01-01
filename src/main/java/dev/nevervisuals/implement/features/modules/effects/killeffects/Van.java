@@ -48,6 +48,28 @@ final class Van {
             new Van(actor,vc,light,1,paint).guard(stride,smooth(2.5,2.91,sec)*(1-back));
          }
       });
+      ctx.submitEnergyQuads((pose, vc) -> {
+         Matrix4f local = new Matrix4f(pose.pose()).translate((float)x, (float)y, (float)z).rotateY((float)yaw);
+         Matrix4f car = new Matrix4f(local).translate((float)travel, (float)bob, -2.18F);
+         // Volumetric amber-white headlight beams projecting forward (+X)
+         for (int s : SIDES) {
+            emitTube(car, vc, new Vec3(2.62, 1.15, s * 0.79), new Vec3(6.2, 0.52, s * 1.18), 0.18, 0.78, 10, 0xFFF3BF, 0.22 * opacity, false, 1.0);
+            // Red tail / brake light glow
+            emitShadedSphere(car, vc, -2.62, 1.13, s * 0.89, 0.24, 6, 8, 0xEF4444, 0.42 * opacity, false, 0, 0, 1.0);
+         }
+         // Flashing red & blue roof strobe beacon bar
+         boolean strobeLeft = ((int)(sec * 12.0) & 1) == 0;
+         emitShadedBox(car, vc, 1.15, 2.52, -0.32, 0.12, 0.08, 0.24, 0, 0, 0, strobeLeft ? 0xFF2840 : 0x450A0A, opacity * 0.96, 20, 0.5, 0.2, 1.0);
+         emitShadedBox(car, vc, 1.15, 2.52, 0.32, 0.12, 0.08, 0.24, 0, 0, 0, strobeLeft ? 0x0C4A6E : 0x38BDF8, opacity * 0.96, 20, 0.5, 0.2, 1.0);
+         emitShadedSphere(car, vc, 1.15, 2.54, strobeLeft ? -0.32 : 0.32, 0.52, 6, 10, strobeLeft ? 0xFF2840 : 0x38BDF8, 0.32 * opacity, false, 0, 0, 1.0);
+         // Exhaust smoke puffs while arriving / accelerating away
+         if (abs(travel) > 0.25) {
+            for (int e = 0; e < 3; e++) {
+               double ep = (sec * 3.0 + e * 0.33) % 1.0;
+               emitShadedSphere(car, vc, -2.75 - ep * 1.4, 0.34 + ep * 0.45, -0.68, 0.14 + ep * 0.24, 5, 7, 0x64748B, (1.0 - ep) * 0.28 * opacity, false, 0, 0, 1.0);
+            }
+         }
+      });
       ctx.submitTexture(Ritual.BLOOM,(pose,vc)->{
          double cx=x+travel*cos(yaw)-2.18*sin(yaw),cz=z-travel*sin(yaw)-2.18*cos(yaw);
          for(int i=-1;i<=1;i++)

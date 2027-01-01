@@ -80,6 +80,9 @@ public final class Studio3DStage {
    private static final Matrix4f PROJ = new Matrix4f();
    private static final Matrix4f VIEW = new Matrix4f();
    private static final Matrix4f MODEL = new Matrix4f();
+   private static final Matrix4f HEAD_MAT = new Matrix4f();
+   private static final Matrix4f BODY_MAT = new Matrix4f();
+   private static final Matrix4f RARM_MAT = new Matrix4f();
    private static final Matrix4f WEAPON_MAT = new Matrix4f();
    private static final Matrix4f TMP = new Matrix4f();
 
@@ -121,6 +124,7 @@ public final class Studio3DStage {
    private float focusY = 0.98F;
 
    private float animTime = 0.0F;
+   private float emoteTime = 0.0F;
    private float effectBurstTime = 0.0F;
    private float charmVelZ = 0.0F;
    private float charmAngZ = 0.0F;
@@ -168,6 +172,9 @@ public final class Studio3DStage {
    }
 
    public void setPreviewEmote(String emoteName) {
+      if ((this.previewEmote == null && emoteName != null) || (this.previewEmote != null && !this.previewEmote.equals(emoteName))) {
+         this.emoteTime = 0.0F;
+      }
       this.previewEmote = emoteName;
    }
 
@@ -193,6 +200,9 @@ public final class Studio3DStage {
 
    public void render(float sw, float sh, float dt, int accentArgb, Module selectedVisualModule, boolean visualsTabActive) {
       this.animTime += dt;
+      if (this.previewEmote != null && !this.previewEmote.isEmpty()) {
+         this.emoteTime += dt;
+      }
       if (this.effectBurstTime > 0.0F) {
          this.effectBurstTime += dt;
          if (this.effectBurstTime > 3.2F) {
@@ -264,14 +274,14 @@ public final class Studio3DStage {
             RawShaderDraw.drawWithoutClearing(floorMesh);
          }
 
-         // PASS 2: Real textured 3D player model (+ combat duel dummy)
+         // PASS 2: Real 2-layer textured 3D player model driven by real 3D emote bones (+ combat duel dummy)
          int skinGlId = resolveGlTexId(mc, resolvePlayerSkin(mc));
          if (skinGlId > 0) {
             bindTexturedShader(skinGlId, GL11.GL_NEAREST);
             BufferBuilder pb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            buildPlayerModel(pb, mainX, 0.0F, mainZ, mainRotY, this.animTime, this.previewEmote, true);
+            buildPlayerModel(pb, mainX, 0.0F, mainZ, mainRotY, this.animTime, this.emoteTime, this.previewEmote, true);
             if (duel) {
-               buildPlayerModel(pb, dummyX, 0.0F, dummyZ, -1.25F, this.animTime + 1.2F, null, false);
+               buildPlayerModel(pb, dummyX, 0.0F, dummyZ, -1.25F, this.animTime + 1.2F, 0.0F, null, false);
             }
             MeshData playerMesh = pb.build();
             if (playerMesh != null) {
@@ -280,23 +290,56 @@ public final class Studio3DStage {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
          }
 
-         // Compute hand-attached weapon transform & render REAL Minecraft item model via ItemModelResolver + BakedQuad
-         float[] charmAnchor = computeWeaponMatrix(mainX, mainZ, mainRotY, this.previewWeapon);
+         // Compute weapon transform parented directly to the animated right arm bone!
+         float[] charmAnchor = computeWeaponMatrix(this.previewWeapon);
          if (showWeapon) {
             renderRealMinecraftWeapon(mc, this.previewWeapon);
          }
 
-         // PASS 3: 3D Cosmetics (Hats, Halo, Cubic Pet, 1:1 Weapon Charm) + Textured Cape & Wings
+         // PASS 3: Solid 3D Cosmetics (Hats, Halo, Cubic Pet, 1:1 Weapon Charm) parented to animated bones
          LegacyShaderProgram pc2 = LegacyShaderProgram.bind(POS_COL_KEY);
          pc2.setMatrices(VIEW, PROJ);
          BufferBuilder cb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-         buildEquippedCosmetics(cb, accentArgb, mainX, mainZ, mainRotY, charmAnchor);
+         buildEquippedCosmetics(cb, false, accentArgb, mainX, mainZ, charmAnchor);
          MeshData accMesh = cb.build();
          if (accMesh != null) {
             RawShaderDraw.drawWithoutClearing(accMesh);
          }
 
-         renderTexturedCapeAndWings(mc, mainX, mainZ, mainRotY);
+         // Additive glow pass for Hats & Halo emissive voxels!
+         GL11.glDepthMask(false);
+         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
+         LegacyShaderProgram pcGlow = LegacyShaderProgram.bind(POS_COL_KEY);
+         pcGlow.setMatrices(VIEW, PROJ);
+         BufferBuilder cgb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+         buildEquippedCosmetics(cgb, true, accentArgb, mainX, mainZ, charmAnchor);
+         MeshData accGlowMesh = cgb.build();
+         if (accGlowMesh != null) {
+            RawShaderDraw.drawWithoutClearing(accGlowMesh);
+         }
+         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+         GL11.glDepthMask(true);
+
+         renderTexturedCapeAndWings(mc);
+
+         // PASS 3.5: Depth-tested opaque/translucent 3D Kill Effect preview inside Studio!
+         if (visualsTabActive && selectedVisualModule instanceof KillEffect ke && duel) {
+            dev.nevervisuals.implement.features.modules.effects.killeffects.KillEffectMode km =
+               dev.nevervisuals.implement.features.modules.effects.killeffects.KillEffectMode.fromSettingName(ke.getSelectedEffectName());
+            double dur = Math.max(1.5, km.durationNanos * 1.0E-9);
+            double kt = this.effectBurstTime > 0.0F ? Math.min(0.99, this.effectBurstTime / dur) : ((this.animTime / dur) % 1.0);
+            int kCol = ke.resolvePreviewColor();
+            LegacyShaderProgram kpc = LegacyShaderProgram.bind(POS_COL_KEY);
+            kpc.setMatrices(VIEW, PROJ);
+            BufferBuilder kb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            dev.nevervisuals.implement.features.modules.effects.killeffects.StudioKillPreview.render(
+               km, kb, false, dummyX, 0.0, dummyZ, kt, this.animTime, kCol
+            );
+            MeshData kMesh = kb.build();
+            if (kMesh != null) {
+               RawShaderDraw.drawWithoutClearing(kMesh);
+            }
+         }
 
          // PASS 4: Glowing Textured & Additive Visual Effects (selected module only!)
          renderVisualEffects(mc, accentArgb, selectedVisualModule, visualsTabActive, mainX, mainZ, dummyX, dummyZ, duel);
@@ -377,13 +420,10 @@ public final class Studio3DStage {
       }
    }
 
-   private float[] computeWeaponMatrix(float mainX, float mainZ, float mainRotY, PreviewWeapon weapon) {
+   private float[] computeWeaponMatrix(PreviewWeapon weapon) {
       float px = 1.0F / 16.0F;
-      float breathe = Mth.sin(this.animTime * 2.1F) * 0.015F;
-      WEAPON_MAT.identity()
-         .translate(mainX, 0.0F, mainZ)
-         .rotateY(mainRotY)
-         .translate(-6.0F * px, 13.5F * px + breathe * 0.25F, 3.8F * px);
+      // Attach directly to the animated right arm bone (hand sits near y = -9.5px in arm-local space)
+      WEAPON_MAT.set(RARM_MAT).translate(0.0F, -9.2F * px, 2.8F * px);
 
       // Rotate real vanilla item quad (oriented diagonally in XY plane) into right hand grip
       // Per-weapon natural attachment anchor (hilt/guard/collar/rail/shaft)
@@ -436,40 +476,38 @@ public final class Studio3DStage {
       }
    }
 
-   private void buildEquippedCosmetics(BufferBuilder vb, int accentArgb, float mainX, float mainZ, float mainRotY, float[] charmAnchor) {
+   private void buildEquippedCosmetics(BufferBuilder vb, boolean glowPass, int accentArgb, float mainX, float mainZ, float[] charmAnchor) {
       float px = 1.0F / 16.0F;
-      float breathe = Mth.sin(this.animTime * 2.0F) * 0.015F;
 
-      // 1. Hats (unified Hats module)
+      // 1. Hats (unified Hats module) parented directly to animated HEAD_MAT!
       Hats hats = Hats.getInstance();
-      if (hats != null && hats.isEnabled()) {
+      if (hats != null && hats.isEnabled() && (!glowPass || hats.glow.isValue())) {
          String activeHatStyle = hats.style.getSelected();
          int hatTint = hats.rainbow.isValue()
             ? ColorUtil.rainbow(8, 0, 0.72F, 1.0F, 1.0F)
             : hats.color.getColor();
          float hatScale = hats.size.getValue();
          List<HatMesh.VoxelBox> boxes = HatMesh.buildStudioBoxes(activeHatStyle, hatTint, this.animTime);
-         MODEL.identity()
-            .translate(mainX, 32 * px + breathe * 0.4F, mainZ)
-            .rotateY(mainRotY)
-            .scale(hatScale, hatScale, hatScale);
+         MODEL.set(HEAD_MAT).translate(0.0F, 8.0F * px, 0.0F).scale(hatScale, hatScale, hatScale);
          for (HatMesh.VoxelBox b : boxes) {
+            if (b.emissive() != glowPass) continue;
             addShadedBox(vb, MODEL, b.x1(), b.y1(), b.z1(), b.x2(), b.y2(), b.z2(), b.argb(), b.argb());
          }
       }
 
-      // 2. 3D Cubic / Square Halo
+      // 2. 3D Cubic / Square Halo parented directly to animated HEAD_MAT!
       Halo halo = Halo.getInstance();
-      if (halo != null && halo.isEnabled()) {
+      if (halo != null && halo.isEnabled() && (!glowPass || halo.glow.isValue())) {
          String hs = halo.style.getSelected();
          int c1 = "Nimb".equals(hs) ? halo.getNimbColor1()
             : (halo.rainbow.isValue() ? ColorUtil.rainbow(8, 0, 0.7F, 1.0F, 1.0F) : halo.color.getColor());
          int c2 = "Nimb".equals(hs) ? halo.getNimbColor2() : shiftCol(c1, 1.25F);
          float sz = "Nimb".equals(hs) ? halo.nimbRadius.getValue() / 0.45F : halo.radius.getValue();
+         // Match NeverCosmeticsFeatureRenderer vertical offset cleanly relative to top of head (8*px)
          float hy = "Crown".equals(hs)
-            ? (32.0F * px + breathe * 0.4F)
-            : (34.5F * px + halo.height.getValue() * 0.25F + Mth.sin(this.animTime * 2.4F) * 0.025F);
-         MODEL.identity().translate(mainX, hy, mainZ).rotateY(mainRotY);
+            ? 8.0F * px
+            : (10.5F * px + (halo.height.getValue() - 0.22F) + Mth.sin(this.animTime * 2.4F) * 0.02F);
+         MODEL.set(HEAD_MAT).translate(0.0F, hy, 0.0F);
          if (!"Crown".equals(hs)) {
             MODEL.rotateY(this.animTime * halo.rotateSpeed.getValue() * 0.75F);
             if ("Halo".equals(hs)) {
@@ -478,11 +516,16 @@ public final class Studio3DStage {
          }
          List<HatMesh.VoxelBox> hBoxes = HaloMesh.buildStudioBoxes(hs, c1, c2, sz, this.animTime);
          for (HatMesh.VoxelBox b : hBoxes) {
+            if (b.emissive() != glowPass) continue;
             addShadedBox(vb, MODEL, b.x1(), b.y1(), b.z1(), b.x2(), b.y2(), b.z2(), b.argb(), b.argb());
          }
       }
 
-      // 3 & 4. Cape and Wings are rendered with their REAL textures in renderTexturedCapeAndWings()
+      if (glowPass) {
+         return;
+      }
+
+      // 3 & 4. Cape and Wings are rendered 1:1 with REAL CapeCloth & WingsMesh in renderTexturedCapeAndWings()
 
       // 5. Cubic 3D Pet beside player
       Pet pet = Pet.getInstance();
@@ -543,10 +586,8 @@ public final class Studio3DStage {
       }
    }
 
-   private void renderTexturedCapeAndWings(Minecraft mc, float mainX, float mainZ, float mainRotY) {
-      float px = 1.0F / 16.0F;
-
-      // Real textured Cape matching NeverCosmeticsFeatureRenderer
+   private void renderTexturedCapeAndWings(Minecraft mc) {
+      // Exact 1:1 in-game CapeCloth mesh & UVs parented directly to animated BODY_MAT!
       Cape cape = Cape.getInstance();
       if (cape != null && cape.isEnabled()) {
          String style = cape.style.getSelected();
@@ -573,48 +614,46 @@ public final class Studio3DStage {
             : null;
          int texId = resolveGlTexId(mc, tex);
          if (texId > 0) {
-            float sz = cape.size.getValue();
-            float swing = 0.14F + Mth.sin(this.animTime * 2.0F) * 0.06F;
-            float w = 5.0F * px * sz;
-            float h = 16.0F * px * sz;
-            int cTop = "Gradient".equals(style) ? (cape.primaryColor.getColor() | 0xFF000000) : 0xFFFFFFFF;
-            int cBot = "Gradient".equals(style) ? (cape.secondaryColor.getColor() | 0xFF000000) : 0xFFFFFFFF;
-            // Custom capes are full square/rect image; classic ones are 10x16 region of sprite sheet
-            float u0 = capeFile != null ? 0.0F : 0.0F;
-            float u1 = capeFile != null ? 1.0F : 1.0F;
-            float v0 = 0.0F;
-            float v1 = 1.0F;
-            MODEL.identity()
-               .translate(mainX, 23.2F * px, mainZ)
-               .rotateY(mainRotY)
-               .translate(0.0F, 0.0F, -2.35F * px)
-               .rotateX(-swing);
+            float[] pos = new float[405];
+            float[] nrm = new float[pos.length];
+            float lean = 0.25F + 0.12F * Mth.sin(this.animTime * 1.6F);
+            dev.nevervisuals.base.util.render.cosmetics.CapeCloth.buildPreview(lean, cape.size.getValue(), 0.145F, pos, nrm);
+
+            int[] rowColors = new int[15];
+            if ("Gradient".equals(style)) {
+               int a = cape.rainbow.isValue() ? ColorUtil.rainbow(8, 0, 0.72F, 1.0F, 1.0F) : cape.primaryColor.getColor();
+               int b = cape.rainbow.isValue() ? ColorUtil.rainbow(8, 90, 0.72F, 1.0F, 1.0F) : cape.secondaryColor.getColor();
+               for (int r = 0; r < 15; r++) {
+                  float k = 0.5F + 0.5F * Mth.sin((r / 14.0F) * 3.2F - this.animTime * 1.4F);
+                  rowColors[r] = ColorUtil.overCol(a, b, k) | 0xFF000000;
+               }
+            } else {
+               java.util.Arrays.fill(rowColors, 0xFFFFFFFF);
+            }
+
+            // Similarity transform from Studio BODY_MAT (+Y up, +Z front) to MC model space (+Y down, +Z back)
+            com.mojang.blaze3d.vertex.PoseStack ps = new com.mojang.blaze3d.vertex.PoseStack();
+            ps.last().pose().set(BODY_MAT).scale(1.0F, -1.0F, -1.0F);
+
             bindTexturedShader(texId, GL11.GL_LINEAR);
             BufferBuilder cb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            // Back face (facing -Z, away from player)
-            cb.addVertex(MODEL, -w, 0.0F, -0.02F).setUv(u1, v0).setColor(cTop);
-            cb.addVertex(MODEL, w, 0.0F, -0.02F).setUv(u0, v0).setColor(cTop);
-            cb.addVertex(MODEL, w, -h, -0.02F).setUv(u0, v1).setColor(cBot);
-            cb.addVertex(MODEL, -w, -h, -0.02F).setUv(u1, v1).setColor(cBot);
-            // Inner face (facing player)
-            cb.addVertex(MODEL, w, 0.0F, 0.0F).setUv(u0, v0).setColor(shiftCol(cTop, 0.72F));
-            cb.addVertex(MODEL, -w, 0.0F, 0.0F).setUv(u1, v0).setColor(shiftCol(cTop, 0.72F));
-            cb.addVertex(MODEL, -w, -h, 0.0F).setUv(u1, v1).setColor(shiftCol(cBot, 0.72F));
-            cb.addVertex(MODEL, w, -h, 0.0F).setUv(u0, v1).setColor(shiftCol(cBot, 0.72F));
+            StudioTexConsumer sink = new StudioTexConsumer(cb);
+            dev.nevervisuals.base.util.render.cosmetics.CapeCloth.emit(ps.last(), sink, pos, nrm, rowColors, 15728880, 0, -1, capeFile != null);
             MeshData cm = cb.build();
             if (cm != null) RawShaderDraw.drawWithoutClearing(cm);
 
             if (glowTex != null && cape.glow.isValue()) {
                int gId = resolveGlTexId(mc, glowTex);
                if (gId > 0) {
+                  int[] glowColors = new int[15];
+                  java.util.Arrays.fill(glowColors, 0xFFFFFFFF);
+                  int frame = (int)(this.animTime * 14.0F) % 32;
                   GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
                   GL11.glDepthMask(false);
                   bindTexturedShader(gId, GL11.GL_LINEAR);
                   BufferBuilder gb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-                  gb.addVertex(MODEL, -w, 0.0F, -0.023F).setUv(u1, v0).setColor(0xFFFFFFFF);
-                  gb.addVertex(MODEL, w, 0.0F, -0.023F).setUv(u0, v0).setColor(0xFFFFFFFF);
-                  gb.addVertex(MODEL, w, -h, -0.023F).setUv(u0, v1).setColor(0xFFFFFFFF);
-                  gb.addVertex(MODEL, -w, -h, -0.023F).setUv(u1, v1).setColor(0xFFFFFFFF);
+                  StudioTexConsumer gSink = new StudioTexConsumer(gb);
+                  dev.nevervisuals.base.util.render.cosmetics.CapeCloth.emit(ps.last(), gSink, pos, nrm, glowColors, 15728880, 0, frame, false);
                   MeshData gm = gb.build();
                   if (gm != null) RawShaderDraw.drawWithoutClearing(gm);
                   GL11.glDepthMask(true);
@@ -625,7 +664,7 @@ public final class Studio3DStage {
          }
       }
 
-      // Real textured sculpted Wings using WingStyle PNGs + optional glow overlay
+      // Exact 1:1 in-game sculpted WingsMesh parented directly to animated BODY_MAT!
       Wings wings = Wings.getInstance();
       if (wings != null && wings.isEnabled()) {
          dev.nevervisuals.base.util.render.cosmetics.WingStyle ws =
@@ -637,12 +676,8 @@ public final class Studio3DStage {
                ? ColorUtil.rainbow(8, 0, 0.72F, 1.0F, 1.0F)
                : wings.color.getColor();
             float flap = Mth.sin(this.animTime * wings.flapSpeed.getValue() * 2.2F);
-            // Studio Y-up space converted to MC body space (Y down, Z back) via rotateX(PI) -> wait: flip Y & Z to match WingsMesh orientation
             com.mojang.blaze3d.vertex.PoseStack ps = new com.mojang.blaze3d.vertex.PoseStack();
-            ps.last().pose().identity()
-               .translate(mainX, 23.5F * px, mainZ)
-               .rotateY(mainRotY + (float)Math.PI)
-               .scale(1.0F, -1.0F, 1.0F);
+            ps.last().pose().set(BODY_MAT).scale(1.0F, -1.0F, -1.0F);
             dev.nevervisuals.base.util.render.cosmetics.WingAnimator.Pose wp =
                new dev.nevervisuals.base.util.render.cosmetics.WingAnimator.Pose(
                   0.78F,
@@ -662,7 +697,7 @@ public final class Studio3DStage {
 
             bindTexturedShader(texId, GL11.GL_LINEAR);
             BufferBuilder wb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            StudioWingConsumer sink = new StudioWingConsumer(wb);
+            StudioTexConsumer sink = new StudioTexConsumer(wb);
             mesh.emit(ps.last(), sink, tint | 0xFF000000, 15728880, 0, ws);
             MeshData wm = wb.build();
             if (wm != null) RawShaderDraw.drawWithoutClearing(wm);
@@ -675,7 +710,7 @@ public final class Studio3DStage {
                   GL11.glDepthMask(false);
                   bindTexturedShader(gTex, GL11.GL_LINEAR);
                   BufferBuilder wgb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-                  StudioWingConsumer gSink = new StudioWingConsumer(wgb);
+                  StudioTexConsumer gSink = new StudioTexConsumer(wgb);
                   mesh.emit(ps.last(), gSink, tint | 0xFF000000, 15728880, 0, ws);
                   MeshData wgm = wgb.build();
                   if (wgm != null) RawShaderDraw.drawWithoutClearing(wgm);
@@ -688,12 +723,12 @@ public final class Studio3DStage {
       }
    }
 
-   private static final class StudioWingConsumer implements com.mojang.blaze3d.vertex.VertexConsumer {
+   private static final class StudioTexConsumer implements com.mojang.blaze3d.vertex.VertexConsumer {
       private final BufferBuilder out;
       private float x, y, z, u, v;
       private int r = 255, g = 255, b = 255, a = 255;
 
-      StudioWingConsumer(BufferBuilder out) {
+      StudioTexConsumer(BufferBuilder out) {
          this.out = out;
       }
 
@@ -776,21 +811,25 @@ public final class Studio3DStage {
          boolean anyGeo = false;
 
          if (showTarget && duel) {
-            // Luminous ascending/descending neon ring around target dummy
-            float ringY = 0.96F + Mth.sin(this.animTime * 2.4F) * 0.68F;
-            addGlowRing(gb, dummyX, ringY, dummyZ, 0.54F, 0.58F, 0.14F, acc, 0.85F, 0.0F);
+            TargetRender tr = TargetRender.getInstance();
+            int tCol = pickColor(tr != null ? tr.getCustomColors() : null, 0, acc);
+            float tSpd = tr != null ? Math.max(0.35F, tr.getSpeedModifier()) : 1.0F;
+            float ringY = 0.96F + Mth.sin(this.animTime * 2.4F * tSpd) * 0.68F;
+            addGlowRing(gb, dummyX, ringY, dummyZ, 0.54F, 0.58F, 0.14F, tCol, 0.88F, 0.0F);
             anyGeo = true;
          }
 
          if (showKill && duel) {
-            float t = this.effectBurstTime > 0.0F ? Math.min(1.0F, this.effectBurstTime / 2.2F) : ((this.animTime * 0.48F) % 1.0F);
-            float fade = (float)Math.sin(t * Math.PI);
-            // Glowing vertical energy beam pillar
-            float beamR = 0.24F * (1.0F - t * 0.55F);
-            addGlowRing(gb, dummyX, 0.05F, dummyZ, beamR, beamR + 0.06F, 2.5F * Math.min(1.0F, t * 2.0F), acc, 0.72F * fade, 0.0F);
-            // Expanding floor shockwave ring
-            float rad = 0.20F + t * 1.35F;
-            addFloorRing(gb, dummyX, 0.025F, dummyZ, rad - 0.07F, rad + 0.07F, acc, 0.85F * (1.0F - t));
+            KillEffect ke = KillEffect.getInstance();
+            dev.nevervisuals.implement.features.modules.effects.killeffects.KillEffectMode km = ke != null
+               ? dev.nevervisuals.implement.features.modules.effects.killeffects.KillEffectMode.fromSettingName(ke.getSelectedEffectName())
+               : dev.nevervisuals.implement.features.modules.effects.killeffects.KillEffectMode.END_PORTAL;
+            double dur = Math.max(1.5, km.durationNanos * 1.0E-9);
+            double kt = this.effectBurstTime > 0.0F ? Math.min(0.99, this.effectBurstTime / dur) : ((this.animTime / dur) % 1.0);
+            int kCol = ke != null ? ke.resolvePreviewColor() : km.defaultColorRgb;
+            dev.nevervisuals.implement.features.modules.effects.killeffects.StudioKillPreview.render(
+               km, gb, true, dummyX, 0.0, dummyZ, kt, this.animTime, kCol
+            );
             anyGeo = true;
          }
 
@@ -804,7 +843,8 @@ public final class Studio3DStage {
          }
 
          if (showTrails) {
-            // Smooth continuous translucent vertical ribbon arcing behind the player
+            Trails trl = Trails.getInstance();
+            int[] trCols = trl != null ? trl.getCustomColors() : null;
             int segs = 28;
             for (int i = 0; i < segs; i++) {
                float t0 = i / (float)segs;
@@ -820,8 +860,8 @@ public final class Studio3DStage {
                float y1 = 0.55F + Mth.sin(this.animTime * 2.8F - t1 * 4.5F) * 0.22F + t1 * 0.45F;
                float h0 = 0.24F * (1.0F - t0 * 0.55F);
                float h1 = 0.24F * (1.0F - t1 * 0.55F);
-               int c0 = withAlpha(acc, (1.0F - t0) * 0.72F);
-               int c1 = withAlpha(acc, (1.0F - t1) * 0.72F);
+               int c0 = withAlpha(pickColor(trCols, i, acc), (1.0F - t0) * 0.78F);
+               int c1 = withAlpha(pickColor(trCols, i + 1, acc), (1.0F - t1) * 0.78F);
                MODEL.identity();
                gb.addVertex(MODEL, x0, y0 - h0, z0).setColor(c0);
                gb.addVertex(MODEL, x1, y1 - h1, z1).setColor(c1);
@@ -877,17 +917,12 @@ public final class Studio3DStage {
             }
 
             if (showKill && duel) {
-               float t = this.effectBurstTime > 0.0F ? Math.min(1.0F, this.effectBurstTime / 2.2F) : ((this.animTime * 0.48F) % 1.0F);
-               float fade = 1.0F - t * 0.85F;
-               addBillboard(bb, dummyX, 1.05F, dummyZ, 0.65F + t * 0.45F, rx, ry, rz, ux, uy, uz, withAlpha(acc, 0.72F * fade));
-               for (int i = 0; i < 16; i++) {
-                  double a = i * (Math.PI * 2.0 / 16.0) + t * 2.4;
-                  float dist = t * 1.25F;
-                  float px = dummyX + (float)Math.cos(a) * dist;
-                  float pz = dummyZ + (float)Math.sin(a) * dist;
-                  float py = 0.92F + (float)Math.sin(t * Math.PI) * 1.05F - (i % 3) * 0.16F;
-                  addBillboard(bb, px, py, pz, 0.22F * (1.0F - t * 0.4F), rx, ry, rz, ux, uy, uz, withAlpha(i % 2 == 0 ? acc : 0xFFFFFFFF, 0.90F * fade));
-               }
+               // Real 3D kill effect already rendered above; add only subtle central impact bloom
+               KillEffect ke = KillEffect.getInstance();
+               int kCol = ke != null ? ke.resolvePreviewColor() : acc;
+               float t = this.effectBurstTime > 0.0F ? Math.min(1.0F, this.effectBurstTime / 2.2F) : ((this.animTime * 0.45F) % 1.0F);
+               float fade = (float)Math.sin(t * Math.PI) * 0.45F;
+               addBillboard(bb, dummyX, 0.85F, dummyZ, 0.55F + t * 0.25F, rx, ry, rz, ux, uy, uz, withAlpha(kCol, fade));
                anyBloom = true;
             }
 
@@ -901,13 +936,15 @@ public final class Studio3DStage {
 
          if (showTarget && duel) {
             TargetRender tr = TargetRender.getInstance();
+            int tCol = pickColor(tr != null ? tr.getCustomColors() : null, 0, acc);
+            float tSz = tr != null ? Math.max(0.35F, Math.min(1.4F, tr.getLegacySize() * 0.75F)) : 0.68F;
             Identifier markerTex = tr != null ? tr.getLegacyTexture() : TEX_TARGET_RING;
             int markerId = resolveGlTexId(mc, markerTex);
             if (markerId <= 0) markerId = resolveGlTexId(mc, TEX_TARGET_RING);
             if (markerId > 0) {
                bindTexturedShader(markerId, GL11.GL_LINEAR);
                BufferBuilder mb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-               addRotatedBillboard(mb, dummyX, 1.04F, dummyZ, 0.68F, this.animTime * 1.6F, rx, ry, rz, ux, uy, uz, withAlpha(acc, 0.92F));
+               addRotatedBillboard(mb, dummyX, 1.04F, dummyZ, tSz, this.animTime * 1.6F, rx, ry, rz, ux, uy, uz, withAlpha(tCol, 0.92F));
                MeshData mm = mb.build();
                if (mm != null) RawShaderDraw.drawWithoutClearing(mm);
             }
@@ -915,6 +952,8 @@ public final class Studio3DStage {
 
          if (showJump) {
             JumpCircles jc = JumpCircles.getInstance();
+            int[] jCols = jc != null ? jc.getCustomColors() : null;
+            float jSpd = jc != null ? Math.max(0.35F, jc.getRotateSpeed().getValue()) : 1.0F;
             Identifier jcTex = jc != null ? jc.getCircleTexture() : TEX_JUMP_MAGIC;
             int jcId = resolveGlTexId(mc, jcTex);
             if (jcId <= 0) jcId = resolveGlTexId(mc, TEX_JUMP_MAGIC);
@@ -925,7 +964,7 @@ public final class Studio3DStage {
                   float phase = (this.animTime * 0.58F + i * 0.5F) % 1.0F;
                   float half = 0.35F + phase * 1.15F;
                   float alpha = (float)Math.sin(phase * Math.PI) * 0.95F;
-                  addFloorTexturedQuad(jb, mainX, 0.028F + i * 0.002F, mainZ, half, this.animTime * 1.1F + i, withAlpha(acc, alpha));
+                  addFloorTexturedQuad(jb, mainX, 0.028F + i * 0.002F, mainZ, half, this.animTime * jSpd + i, withAlpha(pickColor(jCols, i, acc), alpha));
                }
                MeshData jm = jb.build();
                if (jm != null) RawShaderDraw.drawWithoutClearing(jm);
@@ -934,6 +973,8 @@ public final class Studio3DStage {
 
          if (showHitBub && duel) {
             HitBubbles hb = HitBubbles.getInstance();
+            int[] bCols = hb != null ? hb.getCustomColors() : null;
+            float bSpd = hb != null ? Math.max(0.35F, hb.getRotateSpeed().getValue()) : 1.0F;
             Identifier hbTex = hb != null ? hb.getBubbleTexture() : TEX_SHOCKWAVE;
             int hbId = resolveGlTexId(mc, hbTex);
             if (hbId <= 0) hbId = resolveGlTexId(mc, TEX_SHOCKWAVE);
@@ -943,7 +984,7 @@ public final class Studio3DStage {
                for (int i = 0; i < 2; i++) {
                   float phase = (this.animTime * 0.85F + i * 0.5F) % 1.0F;
                   float sz = 0.25F + phase * 0.72F;
-                  addRotatedBillboard(hbb, dummyX - 0.12F, 1.06F, dummyZ + 0.12F, sz, phase * 1.5F, rx, ry, rz, ux, uy, uz, withAlpha(acc, (1.0F - phase) * 0.95F));
+                  addRotatedBillboard(hbb, dummyX - 0.12F, 1.06F, dummyZ + 0.12F, sz, phase * 1.5F * bSpd, rx, ry, rz, ux, uy, uz, withAlpha(pickColor(bCols, i, acc), (1.0F - phase) * 0.95F));
                }
                MeshData hbm = hbb.build();
                if (hbm != null) RawShaderDraw.drawWithoutClearing(hbm);
@@ -951,6 +992,8 @@ public final class Studio3DStage {
          }
 
          if (showHitPart && duel) {
+            HitParticles hp = HitParticles.getInstance();
+            int[] pCols = hp != null ? hp.getCustomColors() : null;
             int starId = resolveGlTexId(mc, TEX_STAR);
             if (starId <= 0) starId = resolveGlTexId(mc, TEX_HEART);
             if (starId > 0) {
@@ -963,7 +1006,7 @@ public final class Studio3DStage {
                   float px = dummyX + (float)Math.cos(a) * phase * speed;
                   float pz = dummyZ + (float)Math.sin(a) * phase * speed;
                   float py = 1.05F + phase * 0.65F - phase * phase * 0.95F;
-                  addRotatedBillboard(sb, px, py, pz, 0.16F * (1.0F - phase * 0.35F), phase * 4.0F + i, rx, ry, rz, ux, uy, uz, withAlpha(acc, 1.0F - phase));
+                  addRotatedBillboard(sb, px, py, pz, 0.16F * (1.0F - phase * 0.35F), phase * 4.0F + i, rx, ry, rz, ux, uy, uz, withAlpha(pickColor(pCols, i, acc), 1.0F - phase));
                }
                MeshData sm = sb.build();
                if (sm != null) RawShaderDraw.drawWithoutClearing(sm);
@@ -974,6 +1017,13 @@ public final class Studio3DStage {
          GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
          GL11.glDepthMask(true);
       }
+   }
+
+   private static int pickColor(int[] cols, int idx, int fallback) {
+      if (cols == null || cols.length == 0) {
+         return fallback;
+      }
+      return cols[Math.floorMod(idx, cols.length)] | 0xFF000000;
    }
 
    private static boolean isOn(Module m) {
@@ -991,28 +1041,86 @@ public final class Studio3DStage {
       tc.getUniform("Sampler0").set(0);
    }
 
-   private static void buildPlayerModel(BufferBuilder vb, float ox, float oy, float oz, float rotY, float time, String emote, boolean isMain) {
+   private static void applyMcPart(Matrix4f out, Matrix4f root, dev.nevervisuals.implement.features.modules.cosmetics.emotion.EmoteAnimation.BonePose bp) {
       float px = 1.0F / 16.0F;
-      float breathe = Mth.sin(time * 2.1F) * 0.02F;
-      float armSwing = Mth.sin(time * 1.5F) * 0.06F;
-      boolean wave = isMain && emote != null && !emote.isEmpty();
+      // Similarity transform S = scale(1, -1, -1) (det = +1) between MC model space (+Y down, +Z back) and Studio (+Y up, +Z front)
+      out.set(root)
+         .translate(0.0F, 24.0F * px, 0.0F)
+         .scale(1.0F, -1.0F, -1.0F)
+         .translate(bp.x() * px, bp.y() * px, bp.z() * px)
+         .rotateZ(bp.zRot()).rotateY(bp.yRot()).rotateX(bp.xRot())
+         .scale(1.0F, -1.0F, -1.0F);
+   }
 
+   private static void buildPlayerModel(BufferBuilder vb, float ox, float oy, float oz, float rotY, float time, float emoteSec, String emote, boolean isMain) {
+      float px = 1.0F / 16.0F;
+      float o = 0.28F * px; // 2nd skin overlay inflation
       MODEL.identity().translate(ox, oy, oz).rotateY(rotY);
 
+      dev.nevervisuals.implement.features.modules.cosmetics.emotion.EmoteAnimation.StudioPose pose = null;
+      if (isMain && emote != null && !emote.isEmpty()) {
+         dev.nevervisuals.implement.features.modules.cosmetics.emotion.EmoteAnimation anim =
+            dev.nevervisuals.implement.features.modules.cosmetics.emotion.AnimationLoader.get(emote);
+         if (anim != null) {
+            pose = anim.sampleForStudio(emoteSec);
+         }
+      }
+
+      if (pose != null) {
+         // Real 3D emote bone poses (exact 1:1 with in-game PlayerModelEmoteMixin!)
+         applyMcPart(TMP, MODEL, pose.rightLeg());
+         addSkinBox(vb, TMP, -2 * px, -12 * px, -2 * px, 2 * px, 0, 2 * px, 0, 16, 4, 12, 4, 0xFFFFFFFF);
+         addSkinBox(vb, TMP, -2 * px - o, -12 * px - o, -2 * px - o, 2 * px + o, o, 2 * px + o, 0, 32, 4, 12, 4, 0xFFFFFFFF);
+
+         applyMcPart(TMP, MODEL, pose.leftLeg());
+         addSkinBox(vb, TMP, -2 * px, -12 * px, -2 * px, 2 * px, 0, 2 * px, 16, 48, 4, 12, 4, 0xFFFFFFFF);
+         addSkinBox(vb, TMP, -2 * px - o, -12 * px - o, -2 * px - o, 2 * px + o, o, 2 * px + o, 0, 48, 4, 12, 4, 0xFFFFFFFF);
+
+         applyMcPart(BODY_MAT, MODEL, pose.body());
+         addSkinBox(vb, BODY_MAT, -4 * px, -12 * px, -2 * px, 4 * px, 0, 2 * px, 16, 16, 8, 12, 4, 0xFFFFFFFF);
+         addSkinBox(vb, BODY_MAT, -4 * px - o, -12 * px - o, -2 * px - o, 4 * px + o, o, 2 * px + o, 16, 32, 8, 12, 4, 0xFFFFFFFF);
+
+         applyMcPart(RARM_MAT, MODEL, pose.rightArm());
+         addSkinBox(vb, RARM_MAT, -2 * px, -10 * px, -2 * px, 2 * px, 2 * px, 2 * px, 40, 16, 4, 12, 4, 0xFFFFFFFF);
+         addSkinBox(vb, RARM_MAT, -2 * px - o, -10 * px - o, -2 * px - o, 2 * px + o, 2 * px + o, 2 * px + o, 40, 32, 4, 12, 4, 0xFFFFFFFF);
+
+         applyMcPart(TMP, MODEL, pose.leftArm());
+         addSkinBox(vb, TMP, -2 * px, -10 * px, -2 * px, 2 * px, 2 * px, 2 * px, 32, 48, 4, 12, 4, 0xFFFFFFFF);
+         addSkinBox(vb, TMP, -2 * px - o, -10 * px - o, -2 * px - o, 2 * px + o, 2 * px + o, 2 * px + o, 48, 48, 4, 12, 4, 0xFFFFFFFF);
+
+         applyMcPart(HEAD_MAT, MODEL, pose.head());
+         addSkinBox(vb, HEAD_MAT, -4 * px, 0, -4 * px, 4 * px, 8 * px, 4 * px, 0, 0, 8, 8, 8, 0xFFFFFFFF);
+         addSkinBox(vb, HEAD_MAT, -4 * px - o, -o, -4 * px - o, 4 * px + o, 8 * px + o, 4 * px + o, 32, 0, 8, 8, 8, 0xFFFFFFFF);
+         return;
+      }
+
+      // Natural idle pose with full 2-layer skin (base + overlay)
+      float breathe = Mth.sin(time * 2.1F) * 0.015F;
+      float armSwing = Mth.sin(time * 1.5F) * 0.05F;
+
       addSkinBox(vb, MODEL, -4 * px, 0, -2 * px, 0, 12 * px, 2 * px, 0, 16, 4, 12, 4, 0xFFFFFFFF);
+      addSkinBox(vb, MODEL, -4 * px - o, -o, -2 * px - o, o, 12 * px + o, 2 * px + o, 0, 32, 4, 12, 4, 0xFFFFFFFF);
       addSkinBox(vb, MODEL, 0, 0, -2 * px, 4 * px, 12 * px, 2 * px, 16, 48, 4, 12, 4, 0xFFFFFFFF);
-      addSkinBox(vb, MODEL, -4 * px, 12 * px, -2 * px, 4 * px, 24 * px + breathe * 0.3F, 2 * px, 16, 16, 8, 12, 4, 0xFFFFFFFF);
-      TMP.set(MODEL).translate(-6 * px, 22 * px, 0)
-         .rotateX(wave ? -2.2F + Mth.sin(time * 6.0F) * 0.35F : -0.45F + armSwing)
-         .rotateZ(-0.08F);
-      addSkinBox(vb, TMP, -2 * px, -10 * px, -2 * px, 2 * px, 2 * px, 2 * px, 40, 16, 4, 12, 4, 0xFFFFFFFF);
-      TMP.set(MODEL).translate(6 * px, 22 * px, 0)
-         .rotateX(wave ? -0.6F + Mth.cos(time * 4.5F) * 0.4F : -armSwing)
-         .rotateZ(0.08F);
+      addSkinBox(vb, MODEL, -o, -o, -2 * px - o, 4 * px + o, 12 * px + o, 2 * px + o, 0, 48, 4, 12, 4, 0xFFFFFFFF);
+
+      Matrix4f bodyM = isMain ? BODY_MAT : TMP;
+      bodyM.set(MODEL).translate(0, 24 * px + breathe * 0.3F, 0);
+      addSkinBox(vb, bodyM, -4 * px, -12 * px, -2 * px, 4 * px, 0, 2 * px, 16, 16, 8, 12, 4, 0xFFFFFFFF);
+      addSkinBox(vb, bodyM, -4 * px - o, -12 * px - o, -2 * px - o, 4 * px + o, o, 2 * px + o, 16, 32, 8, 12, 4, 0xFFFFFFFF);
+
+      Matrix4f rArmM = isMain ? RARM_MAT : TMP;
+      rArmM.set(MODEL).translate(-6 * px, 22 * px, 0).rotateX(-0.42F + armSwing).rotateZ(-0.08F);
+      addSkinBox(vb, rArmM, -2 * px, -10 * px, -2 * px, 2 * px, 2 * px, 2 * px, 40, 16, 4, 12, 4, 0xFFFFFFFF);
+      addSkinBox(vb, rArmM, -2 * px - o, -10 * px - o, -2 * px - o, 2 * px + o, 2 * px + o, 2 * px + o, 40, 32, 4, 12, 4, 0xFFFFFFFF);
+
+      TMP.set(MODEL).translate(6 * px, 22 * px, 0).rotateX(-armSwing).rotateZ(0.08F);
       addSkinBox(vb, TMP, -2 * px, -10 * px, -2 * px, 2 * px, 2 * px, 2 * px, 32, 48, 4, 12, 4, 0xFFFFFFFF);
-      TMP.set(MODEL).translate(0, 24 * px + breathe * 0.4F, 0).rotateY(Mth.sin(time * 0.9F) * 0.14F);
-      addSkinBox(vb, TMP, -4 * px, 0, -4 * px, 4 * px, 8 * px, 4 * px, 0, 0, 8, 8, 8, 0xFFFFFFFF);
-      addSkinBox(vb, TMP, -4.28F * px, -0.28F * px, -4.28F * px, 4.28F * px, 8.28F * px, 4.28F * px, 32, 0, 8, 8, 8, 0xFFFFFFFF);
+      addSkinBox(vb, TMP, -2 * px - o, -10 * px - o, -2 * px - o, 2 * px + o, 2 * px + o, 2 * px + o, 48, 48, 4, 12, 4, 0xFFFFFFFF);
+
+      Matrix4f headM = isMain ? HEAD_MAT : TMP;
+      headM.set(MODEL).translate(0, 24 * px + breathe * 0.4F, 0).rotateY(Mth.sin(time * 0.9F) * 0.14F);
+      addSkinBox(vb, headM, -4 * px, 0, -4 * px, 4 * px, 8 * px, 4 * px, 0, 0, 8, 8, 8, 0xFFFFFFFF);
+      addSkinBox(vb, headM, -4 * px - o, -o, -4 * px - o, 4 * px + o, 8 * px + o, 4 * px + o, 32, 0, 8, 8, 8, 0xFFFFFFFF);
    }
 
    private static Identifier resolvePlayerSkin(Minecraft mc) {

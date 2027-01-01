@@ -31,23 +31,11 @@ final class ExtraKillVisual {
             renderBloodNova(ctx, ox, floor, oz, t, sec, shards);
             yield true;
          }
-         case BLOOD_SPLATTER -> {
-            renderBloodSplatter(ctx, ox, floor, oz, t, sec, shards);
-            yield true;
-         }
-         case COSMIC_SINGULARITY -> {
-            renderCosmicSingularity(ctx, ox, floor, oz, t, sec, primaryRgb, shards);
-            yield true;
-         }
-         case DIVINE_BEAM -> {
-            renderDivineBeam(ctx, ox, floor, oz, t, sec);
-            yield true;
-         }
          case DIVINE_WRATH -> {
             renderDivineWrath(ctx, ox, floor, oz, t, sec, shards);
             yield true;
          }
-         case SOUL_ASCENSION -> {
+         case SPIRIT -> {
             renderSoulAscension(ctx, ox, floor, oz, t, sec, primaryRgb);
             yield true;
          }
@@ -67,123 +55,238 @@ final class ExtraKillVisual {
             renderAnvilDrop(ctx, ox, floor, oz, t, sec, shards);
             yield true;
          }
+         case ORBITAL_STRIKE -> {
+            renderOrbitalStrike(ctx, ox, floor, oz, t, sec, shards);
+            yield true;
+         }
+         case DARK_GRASP -> {
+            renderDarkGrasp(ctx, ox, floor, oz, t, sec, shards);
+            yield true;
+         }
+         case DRAGON_SWOOP -> {
+            renderDragonSwoop(ctx, ox, floor, oz, t, sec, shards);
+            yield true;
+         }
          default -> false;
       };
    }
 
+   /**
+    * Unified Blood Nova (merged Blood Nova + Blood Splatter): pulsing glossy dark crimson pool,
+    * glowing arterial ground fissures, 8 erupting 3D ruby crystal spires, dual shockwaves & blood shards.
+    */
    private static void renderBloodNova(EffectRenderContext ctx, double ox, double floor, double oz, double t, double sec, List<TerrainShard> shards) {
-      float fade = (float)Math.max(0.0, 1.0 - KillMeshHelper.smooth(0.55, 1.0, t));
-      if (fade <= 0.01F) {
+      float grow = (float)KillMeshHelper.smooth(0.0, 0.16, t);
+      float fade = (float)Math.max(0.0, 1.0 - KillMeshHelper.smooth(0.68, 1.0, t));
+      float alpha = grow * fade;
+      if (alpha <= 0.01F) {
          return;
       }
-      float r = (float)(0.4 + Math.pow(t, 0.55) * 4.2);
-      ctx.submitEnergyQuads((pose, vc) -> {
-         Matrix4f m = pose.pose();
-         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.12, oz, r, r + 0.35, 40, 0xE61A28, fade * 0.9, sec);
-         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.25 + t * 1.4, oz, r * 0.65, r * 0.65 + 0.18, 32, 0xFF4A5A, fade * 0.65, -sec);
-      });
-      renderDroplets(ctx, ox, floor, oz, sec, 0xB80E1A, fade, shards, 1.2);
-   }
+      double poolR = 0.55 + Math.min(1.0, t * 2.0) * 1.95;
+      float rShock = (float)(0.45 + Math.pow(t, 0.52) * 4.4);
 
-   private static void renderBloodSplatter(EffectRenderContext ctx, double ox, double floor, double oz, double t, double sec, List<TerrainShard> shards) {
-      float fade = (float)Math.max(0.0, 1.0 - KillMeshHelper.smooth(0.60, 1.0, t));
-      if (fade <= 0.01F) {
-         return;
-      }
-      float puddleR = (float)(0.5 + Math.min(1.0, t * 2.2) * 1.7);
       ctx.submitTranslucentQuads((pose, vc) -> {
          Matrix4f m = pose.pose();
-         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.03, oz, 0.0, puddleR, 28, 0x7A0912, fade * 0.85, 0.0);
-      });
-      renderDroplets(ctx, ox, floor, oz, sec, 0xC81422, fade, shards, 0.95);
-   }
+         // Glossy dark crimson blood pool base
+         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.03, oz, 0.0, poolR, 32, 0x5A060D, alpha * 0.90, 0.0);
+         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.04, oz, poolR * 0.48, poolR * 0.85, 28, 0x8F0B18, alpha * 0.72, sec * 0.2);
 
-   private static void renderCosmicSingularity(EffectRenderContext ctx, double ox, double floor, double oz, double t, double sec, int primaryRgb, List<TerrainShard> shards) {
-      float grow = (float)KillMeshHelper.smooth(0.0, 0.25, t);
-      float collapse = (float)(1.0 - KillMeshHelper.smooth(0.75, 1.0, t));
-      float scale = grow * collapse;
-      if (scale <= 0.01F) {
-         return;
-      }
-      double cy = floor + 1.25;
-      int rgb = primaryRgb == 0 ? 0x8B5CF6 : (primaryRgb & 0xFFFFFF);
-      ctx.submitEnergyQuads((pose, vc) -> {
-         Matrix4f m = pose.pose();
-         float coreR = 0.45F * scale;
-         KillMeshHelper.emitTiltedRing(m, vc, ox, cy, oz, coreR * 0.8, coreR * 3.8, 36, rgb, scale * 0.85, sec * 2.2, 0.35, 0.18);
-         KillMeshHelper.emitTiltedRing(m, vc, ox, cy, oz, coreR * 0.4, coreR * 2.4, 30, 0xDAB8FF, scale * 0.92, -sec * 3.0, -0.25, 0.42);
-         for (int i = 0; i < Math.min(48, shards.size()); i++) {
-            double ang = i * 0.55 + sec * (2.6 + (i % 5) * 0.4);
-            double dist = Math.max(0.15, (1.0 - t) * 3.2 + 0.2 * Math.sin(sec * 4.0 + i));
-            double px = ox + Math.cos(ang) * dist;
-            double py = cy + Math.sin(ang * 1.3 + i) * 0.55 * (1.0 - t);
-            double pz = oz + Math.sin(ang) * dist;
-            KillMeshHelper.emitShadedBox(m, vc, px, py, pz, 0.055 * scale, 0.055 * scale, 0.055 * scale, sec, ang, 0.0, i % 3 == 0 ? 0xFFFFFF : 0xA772FF, scale * 0.9, 12.0, 0.3, 0.2, 1.0);
+         // 8 jagged erupting 3D crimson crystal spires tilted outward radially
+         double spireGrow = KillMeshHelper.easeOutBack(Math.min(1.0, t / 0.28));
+         for (int i = 0; i < 8; i++) {
+            double ang = i * (TAU / 8.0) + 0.22;
+            double dist = 0.62 + (i % 2) * 0.38;
+            double h = (1.15 + (i % 3) * 0.42) * spireGrow * fade;
+            if (h <= 0.05) continue;
+            double bx = ox + Math.cos(ang) * dist;
+            double bz = oz + Math.sin(ang) * dist;
+            double tilt = 0.34 + (i % 2) * 0.14;
+            int col = (i % 2 == 0) ? 0xC81422 : 0x8E0D1B;
+            KillMeshHelper.emitShadedBox(m, vc, bx, floor + h * 0.45, bz, 0.13, h * 0.45, 0.13, Math.sin(ang) * tilt, -ang, -Math.cos(ang) * tilt, col, alpha * 0.94, 24, 0.65, 0.25, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx + Math.cos(ang) * 0.18, floor + h * 0.88, bz + Math.sin(ang) * 0.18, 0.07, h * 0.24, 0.07, Math.sin(ang) * tilt, -ang, -Math.cos(ang) * tilt, 0xFF334B, alpha * 0.90, 28, 0.8, 0.3, 1.0);
          }
       });
-   }
 
-   private static void renderDivineBeam(EffectRenderContext ctx, double ox, double floor, double oz, double t, double sec) {
-      float alpha = (float)(KillMeshHelper.smooth(0.0, 0.12, t) * (1.0 - KillMeshHelper.smooth(0.68, 1.0, t)));
-      if (alpha <= 0.01F) {
-         return;
-      }
-      float radius = (float)(0.42 + 0.25 * Math.sin(t * Math.PI)) * (float)(1.0 - t * 0.35);
       ctx.submitEnergyQuads((pose, vc) -> {
          Matrix4f m = pose.pose();
-         drawPillar(vc, m, ox, floor, oz, radius, 26.0, 0xFFE57F, alpha * 0.65F, 16);
-         drawPillar(vc, m, ox, floor, oz, radius * 0.45F, 26.0, 0xFFFFFF, alpha * 0.85F, 12);
-         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.08, oz, 0.3, 2.2 * Math.min(1.0, t * 2.0), 32, 0xFFD84A, alpha * 0.8, sec);
-         for (int k = 0; k < 3; k++) {
-            double ry = floor + 0.4 + ((sec * 2.4 + k * 2.2) % 6.0);
-            KillMeshHelper.emitFlatRing(m, vc, ox, ry, oz, radius * 1.4, radius * 1.75, 24, 0xFFF3B0, alpha * 0.72, -sec * 1.8 + k);
+         // Dual expanding crimson shockwaves
+         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.11, oz, Math.max(0.1, rShock - 0.34), rShock, 40, 0xE61A28, fade * 0.90, sec);
+         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.24 + t * 1.4, oz, Math.max(0.08, rShock * 0.64 - 0.18), rShock * 0.64, 32, 0xFF4A5A, fade * 0.68, -sec);
+         // 6 glowing arterial fissure veins radiating across pool
+         for (int i = 0; i < 6; i++) {
+            double ang = i * (TAU / 6.0);
+            KillMeshHelper.emitBeam(m, vc, ox, floor + 0.055, oz, ox + Math.cos(ang) * (poolR * 0.96), floor + 0.055, oz + Math.sin(ang) * (poolR * 0.96), 0.036, KillMeshHelper.argb(0xFF2840, alpha * 0.85));
          }
       });
+      renderDroplets(ctx, ox, floor, oz, sec, 0xC81422, fade, shards, 1.25);
    }
 
+   /**
+    * Unified Divine Wrath (merged Divine Beam + Divine Wrath):
+    * Overhead triple Ophanim halo rings + huge 3D angelic wings of light,
+    * colossal plunging engraved Golden Greatsword of Judgment, sky-piercing light pillar,
+    * radial golden lightning bolts & shockwave dome!
+    */
    private static void renderDivineWrath(EffectRenderContext ctx, double ox, double floor, double oz, double t, double sec, List<TerrainShard> shards) {
-      float alpha = (float)(1.0 - KillMeshHelper.smooth(0.55, 1.0, t));
+      double impactAt = 0.26;
+      float grow = (float)KillMeshHelper.smooth(0.0, 0.10, t);
+      float fade = (float)(1.0 - KillMeshHelper.smooth(0.76, 1.0, t));
+      float alpha = grow * fade;
       if (alpha <= 0.01F) {
          return;
       }
+
+      double swordY;
+      double recoil = 0.0;
+      if (t < impactAt) {
+         double p = t / impactAt;
+         swordY = floor + (1.0 - p * p) * 14.0;
+      } else {
+         double dt = t - impactAt;
+         swordY = floor - 0.12;
+         recoil = Math.sin(dt * 48.0) * Math.exp(-dt * 12.0) * 0.06;
+      }
+
+      final double sy = swordY;
+      final double sTilt = recoil;
+
+      // Giant engraved 3D Golden Greatsword of Judgment
+      ctx.submitTranslucentQuads((pose, vc) -> {
+         Matrix4f m = pose.pose();
+         // Ivory-gold chamfered double-edged blade
+         KillMeshHelper.emitShadedBox(m, vc, ox, sy + 1.45, oz, 0.20, 1.35, 0.045, sTilt, 0.25, 0, 0xFFFBEB, alpha, 40, 0.85, 0.35, 1.0);
+         KillMeshHelper.emitShadedBox(m, vc, ox, sy + 1.45, oz, 0.075, 1.32, 0.072, sTilt, 0.25, 0, 0xF59E0B, alpha, 48, 0.90, 0.35, 1.0);
+         // Beveled tapered tip
+         KillMeshHelper.emitShadedBox(m, vc, ox, sy + 0.10, oz, 0.12, 0.20, 0.038, sTilt, 0.25, 0, 0xFDE68A, alpha, 42, 0.8, 0.3, 1.0);
+         // Ornate winged golden crossguard
+         KillMeshHelper.emitShadedBox(m, vc, ox, sy + 2.86, oz, 0.86, 0.10, 0.11, sTilt, 0.25, 0, 0xF59E0B, alpha, 44, 0.85, 0.3, 1.0);
+         KillMeshHelper.emitShadedBox(m, vc, ox - 0.95, sy + 3.00, oz, 0.24, 0.09, 0.09, sTilt, 0.25, 0.35, 0xFBBF24, alpha, 46, 0.85, 0.3, 1.0);
+         KillMeshHelper.emitShadedBox(m, vc, ox + 0.95, sy + 3.00, oz, 0.24, 0.09, 0.09, sTilt, 0.25, -0.35, 0xFBBF24, alpha, 46, 0.85, 0.3, 1.0);
+         // Leather grip & glowing ruby pommel
+         KillMeshHelper.emitShadedBox(m, vc, ox, sy + 3.36, oz, 0.075, 0.42, 0.075, sTilt, 0.25, 0, 0x451A03, alpha, 16, 0.3, 0.1, 1.0);
+         KillMeshHelper.emitShadedSphere(m, vc, ox, sy + 3.86, oz, 0.16, 8, 12, 0xFDE047, alpha, false, 48, 0.9, 1.0);
+      });
+
       ctx.submitEnergyQuads((pose, vc) -> {
          Matrix4f m = pose.pose();
-         if (t < 0.45) {
-            drawPillar(vc, m, ox, floor, oz, 0.28F * (1.0F - (float)t), 28.0, 0xFFEA8A, alpha * 0.95F, 10);
+         // Sky-piercing golden pillar beam
+         float pillarR = (float)(0.42 + 0.28 * Math.sin(t * Math.PI)) * (1.0F - (float)t * 0.28F);
+         drawPillar(vc, m, ox, floor, oz, pillarR, 26.0, 0xFDE047, alpha * 0.48F, 18);
+         drawPillar(vc, m, ox, floor, oz, pillarR * 0.42F, 26.0, 0xFFFFFF, alpha * 0.72F, 14);
+
+         // Overhead triple rotating Ophanim golden halo rings (at floor + 6.2)
+         double oyTop = floor + 6.2;
+         KillMeshHelper.emitTiltedRing(m, vc, ox, oyTop, oz, 1.55, 1.82, 32, 0xFDE047, alpha * 0.82, sec * 1.4, 0.35, 0.15);
+         KillMeshHelper.emitTiltedRing(m, vc, ox, oyTop, oz, 1.15, 1.38, 28, 0xFEF08A, alpha * 0.86, -sec * 2.1, -0.55, 0.72);
+         KillMeshHelper.emitTiltedRing(m, vc, ox, oyTop, oz, 0.78, 0.96, 24, 0xFFFFFF, alpha * 0.90, sec * 2.8, 1.15, -0.35);
+
+         // Giant translucent angelic light wings fanning out behind the overhead halo
+         float wingFlap = (float)Math.sin(sec * 2.2) * 0.18F;
+         for (int side : new int[]{-1, 1}) {
+            for (int f = 0; f < 5; f++) {
+               double ang = 0.25 + f * 0.26 + wingFlap;
+               double len = 2.6 - f * 0.30;
+               double wx = ox + side * (0.9 + Math.cos(ang) * len * 0.65);
+               double wy = oyTop + 0.3 + Math.sin(ang) * len * 0.45 - f * 0.28;
+               KillMeshHelper.emitShadedBox(m, vc, wx, wy, oz - 0.18, len * 0.48, 0.14, 0.04, 0, side * 0.18, side * (0.45 - f * 0.16 + wingFlap), 0xFEF3C7, alpha * 0.56, 20, 0.4, 0.2, 1.0);
+            }
          }
-         float shockR = (float)(0.5 + Math.pow(t, 0.5) * 5.0);
-         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.10, oz, Math.max(0.1, shockR - 0.35), shockR, 36, 0xFFB830, alpha * 0.9, sec);
-         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.14, oz, 0.2, 2.0, 28, 0xFFE57F, alpha * 0.6, -sec);
+
+         if (t >= impactAt) {
+            double st = (t - impactAt) / (1.0 - impactAt);
+            float sf = (float)Math.max(0.0, 1.0 - KillMeshHelper.smooth(0.22, 1.0, st));
+            float shockR = (float)(0.55 + Math.pow(st, 0.46) * 5.2);
+            KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.10, oz, Math.max(0.1, shockR - 0.38), shockR, 40, 0xFBBF24, sf * 0.92, sec);
+            KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.16, oz, Math.max(0.08, shockR * 0.55 - 0.18), shockR * 0.55, 32, 0xFFFFFF, sf * 0.72, -sec);
+            // 6 jagged radial golden lightning arcs across the ground
+            for (int i = 0; i < 6; i++) {
+               double baseA = i * (TAU / 6.0) + Math.floor(sec * 8.0) * 0.22;
+               double px = ox, pz = oz;
+               for (int seg = 1; seg <= 4; seg++) {
+                  double dist = seg * 0.85 * Math.min(1.0, st * 2.5);
+                  double jA = baseA + Math.sin(sec * 24.0 + i * 3.1 + seg * 1.7) * 0.28;
+                  double nx = ox + Math.cos(jA) * dist;
+                  double nz = oz + Math.sin(jA) * dist;
+                  KillMeshHelper.emitBeam(m, vc, px, floor + 0.12, pz, nx, floor + 0.16 + (seg % 2) * 0.08, nz, 0.042 * sf, KillMeshHelper.argb(0xFEF08A, sf * 0.90));
+                  px = nx; pz = nz;
+               }
+            }
+         }
       });
-      renderDroplets(ctx, ox, floor, oz, sec, 0xFFD23A, alpha, shards, 1.35);
+      if (t >= impactAt) {
+         renderDroplets(ctx, ox, floor, oz, (t - impactAt) * 2.4, 0xFDE047, fade, shards, 1.35);
+      }
    }
 
+   /**
+    * Unified SPIRIT / Souls (Angelic Soul Ascension):
+    * Ground summoning rune -> rising ethereal humanoid soul core with flapping translucent 3D spirit wings
+    * + 3 counter-rotating runic halo rings -> circular sky portal gate absorbing the soul!
+    */
    private static void renderSoulAscension(EffectRenderContext ctx, double ox, double floor, double oz, double t, double sec, int primaryRgb) {
-      float alpha = (float)(KillMeshHelper.smooth(0.0, 0.15, t) * (1.0 - KillMeshHelper.smooth(0.70, 1.0, t)));
+      float alpha = (float)(KillMeshHelper.smooth(0.0, 0.12, t) * (1.0 - KillMeshHelper.smooth(0.80, 1.0, t)));
       if (alpha <= 0.01F) {
          return;
       }
       int col = primaryRgb == 0 ? 0x7AE4FF : (primaryRgb & 0xFFFFFF);
-      double riseY = floor + 0.5 + t * 5.5;
+      double rise = KillMeshHelper.smooth(0.05, 0.86, t);
+      double riseY = floor + 0.65 + rise * 5.6;
+      double wingFlap = Math.sin(sec * 5.5) * 0.42;
+
       ctx.submitEnergyQuads((pose, vc) -> {
          Matrix4f m = pose.pose();
-         KillMeshHelper.emitShadedSphere(m, vc, ox, riseY, oz, 0.28 * (1.0 + 0.12 * Math.sin(sec * 8.0)), 8, 12, 0xFFFFFF, alpha * 0.95, false, 0, 0, 1.0);
-         KillMeshHelper.emitShadedSphere(m, vc, ox, riseY, oz, 0.44, 8, 12, col, alpha * 0.45, false, 0, 0, 1.0);
+         // Ground cyan-gold summoning rune circle
+         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.06, oz, 0.72, 1.35, 36, col, alpha * 0.72, sec * 1.1);
+         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.08, oz, 0.25, 0.56, 24, 0xFFFFFF, alpha * 0.65, -sec * 1.8);
+
+         // Sky portal gate opening overhead at floor + 6.7
+         double gateGrow = KillMeshHelper.smooth(0.28, 0.52, t);
+         if (gateGrow > 0.01) {
+            KillMeshHelper.emitFlatRing(m, vc, ox, floor + 6.7, oz, 0.2 * gateGrow, 1.75 * gateGrow, 36, col, alpha * gateGrow * 0.88, sec * 2.0);
+            KillMeshHelper.emitFlatRing(m, vc, ox, floor + 6.72, oz, 0.0, 1.25 * gateGrow, 28, 0xE0F2FE, alpha * gateGrow * 0.55, -sec * 2.4);
+         }
+
+         // Glowing ethereal humanoid soul silhouette
+         float sFade = alpha * (float)(1.0 - KillMeshHelper.smooth(0.76, 0.92, t));
+         KillMeshHelper.emitShadedSphere(m, vc, ox, riseY + 0.55, oz, 0.22, 8, 12, 0xFFFFFF, sFade * 0.95, false, 0, 0, 1.0);
+         KillMeshHelper.emitShadedBox(m, vc, ox, riseY + 0.05, oz, 0.19, 0.34, 0.11, 0, sec * 0.8, 0, col, sFade * 0.78, 18, 0.5, 0.2, 1.0);
+         KillMeshHelper.emitShadedSphere(m, vc, ox, riseY + 0.15, oz, 0.56, 8, 12, col, sFade * 0.28, false, 0, 0, 1.0);
+
+         // Articulated flapping 3D spirit wings flanking the ascending soul
+         for (int side : new int[]{-1, 1}) {
+            for (int f = 0; f < 4; f++) {
+               double fLen = 0.95 - f * 0.16;
+               double ang = wingFlap * 0.6 + f * 0.12;
+               double wx = ox + side * (0.28 + Math.cos(ang) * fLen * 0.62);
+               double wy = riseY + 0.28 - f * 0.14 + Math.sin(ang) * 0.22;
+               KillMeshHelper.emitShadedBox(m, vc, wx, wy, oz - 0.10, fLen * 0.46, 0.075, 0.025, 0, side * wingFlap, side * (0.28 - f * 0.12), 0xE0F2FE, sFade * 0.76, 16, 0.4, 0.2, 1.0);
+            }
+         }
+
+         // 3 counter-rotating tilted runic halo rings orbiting the soul
+         KillMeshHelper.emitTiltedRing(m, vc, ox, riseY + 0.15, oz, 0.75, 0.88, 28, col, sFade * 0.80, sec * 2.6, 0.45, 0.22);
+         KillMeshHelper.emitTiltedRing(m, vc, ox, riseY + 0.15, oz, 0.62, 0.72, 24, 0xFFFFFF, sFade * 0.75, -sec * 3.2, -0.52, -0.30);
+         KillMeshHelper.emitTiltedRing(m, vc, ox, riseY + 0.15, oz, 0.92, 1.02, 28, 0xBAE6FD, sFade * 0.56, sec * 1.9, 0.85, -0.45);
+
+         // Trailing spiral ribbon motes
          for (int i = 0; i < 3; i++) {
             double ang = sec * 4.2 + i * (TAU / 3.0);
-            double r = 0.55 + 0.2 * Math.sin(sec * 3.0 + i);
+            double r = 0.65 + 0.18 * Math.sin(sec * 3.0 + i);
             for (int k = 0; k < 6; k++) {
-               double ka = ang - k * 0.28;
-               double ky = riseY - k * 0.22;
-               float kf = alpha * (1.0F - k / 6.0F) * 0.8F;
+               double ka = ang - k * 0.30;
+               double ky = riseY - k * 0.24;
+               float kf = sFade * (1.0F - k / 6.0F) * 0.82F;
                double sz = 0.07 * (1.0 - k / 8.0);
                KillMeshHelper.emitShadedBox(m, vc, ox + Math.cos(ka) * r, ky, oz + Math.sin(ka) * r, sz, sz, sz, sec, ka, 0.0, col, kf, 10, 0.2, 0.1, 1.0);
             }
          }
-         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.08, oz, 0.35, 1.15, 28, col, alpha * 0.7, sec);
       });
    }
 
+   /**
+    * Enriched Coffin Dance: 4 dapper dancers with white gloves, gold lapel strips, cufflinks,
+    * animated knee-bend stride, beveled oak coffin with corner brass brackets & diagonal stage spotlights!
+    */
    private static void renderCoffinDance(EffectRenderContext ctx, double ox, double floor, double oz, double t, double sec, List<TerrainShard> shards) {
       float pop = (float)KillMeshHelper.smooth(0.0, 0.12, t);
       float fade = (float)(1.0 - KillMeshHelper.smooth(0.84, 1.0, t));
@@ -192,68 +295,76 @@ final class ExtraKillVisual {
          return;
       }
 
-      double bounce = Math.abs(Math.sin(sec * 7.2)) * 0.14;
+      double bounce = Math.abs(Math.sin(sec * 7.2)) * 0.15;
       double sway = Math.sin(sec * 3.6) * 0.10;
-      double rock = Math.sin(sec * 7.2) * 0.06;
+      double rock = Math.sin(sec * 7.2) * 0.065;
 
       double[][] offsets = {
          {-0.58, -0.62}, {0.58, -0.62},
          {-0.58, 0.62}, {0.58, 0.62}
       };
 
-      // Render 4 coffin bearers + wooden coffin with gold cross & handles
       ctx.submitTranslucentQuads((pose, vc) -> {
          Matrix4f m = pose.pose();
          for (int i = 0; i < offsets.length; i++) {
             double phase = (i % 2 == 0) ? 0.0 : Math.PI;
-            double stride = Math.sin(sec * 7.2 + phase) * 0.10;
+            double stride = Math.sin(sec * 7.2 + phase) * 0.12;
+            double knee = Math.max(0.0, Math.sin(sec * 7.2 + phase)) * 0.05;
             double bx = ox + offsets[i][0] + sway;
             double bz = oz + offsets[i][1];
             double by = floor + bounce * (0.75 + 0.25 * pop);
 
-            // Legs (black suit trousers)
-            KillMeshHelper.emitShadedBox(m, vc, bx - 0.10, by + 0.34, bz + stride, 0.09, 0.34, 0.09, 0, 0, 0, 0x181920, alpha, 10, 0.2, 0.1, 1.0);
-            KillMeshHelper.emitShadedBox(m, vc, bx + 0.10, by + 0.34, bz - stride, 0.09, 0.34, 0.09, 0, 0, 0, 0x181920, alpha, 10, 0.2, 0.1, 1.0);
-            // Torso (black jacket)
+            // Legs + shoes
+            KillMeshHelper.emitShadedBox(m, vc, bx - 0.10, by + 0.34 + knee, bz + stride, 0.09, 0.30, 0.09, stride * 1.4, 0, 0, 0x181920, alpha, 10, 0.2, 0.1, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx + 0.10, by + 0.34, bz - stride, 0.09, 0.30, 0.09, -stride * 1.4, 0, 0, 0x181920, alpha, 10, 0.2, 0.1, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx - 0.10, by + 0.05 + knee, bz + stride + 0.03, 0.095, 0.05, 0.12, 0, 0, 0, 0x090A0E, alpha, 18, 0.4, 0.15, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx + 0.10, by + 0.05, bz - stride + 0.03, 0.095, 0.05, 0.12, 0, 0, 0, 0x090A0E, alpha, 18, 0.4, 0.15, 1.0);
+            // Black suit jacket + gold lapel strips
             KillMeshHelper.emitShadedBox(m, vc, bx, by + 0.96, bz, 0.22, 0.31, 0.12, 0, 0, rock * 0.4, 0x1D1F27, alpha, 10, 0.2, 0.1, 1.0);
-            // White shirt strip & dark tie
-            KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.02, bz + 0.125, 0.07, 0.22, 0.015, 0, 0, rock * 0.4, 0xF0F2F7, alpha, 10, 0.1, 0.1, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx - 0.08, by + 1.04, bz + 0.126, 0.025, 0.18, 0.012, 0, 0, rock * 0.4 - 0.12, 0xD4AF37, alpha, 22, 0.5, 0.2, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx + 0.08, by + 1.04, bz + 0.126, 0.025, 0.18, 0.012, 0, 0, rock * 0.4 + 0.12, 0xD4AF37, alpha, 22, 0.5, 0.2, 1.0);
+            // Crisp white shirt & black tie
+            KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.02, bz + 0.124, 0.065, 0.22, 0.015, 0, 0, rock * 0.4, 0xF0F2F7, alpha, 10, 0.1, 0.1, 1.0);
             KillMeshHelper.emitShadedBox(m, vc, bx, by + 0.98, bz + 0.142, 0.025, 0.18, 0.01, 0, 0, rock * 0.4, 0x111217, alpha, 10, 0.1, 0.1, 1.0);
-            // Raised arms supporting coffin
+            // Raised arms + white ceremonial gloves
             double armIn = offsets[i][0] < 0 ? 0.22 : -0.22;
-            KillMeshHelper.emitShadedBox(m, vc, bx + armIn * 0.85, by + 1.24, bz, 0.08, 0.26, 0.08, 0, 0, offsets[i][0] < 0 ? -0.35 : 0.35, 0x1D1F27, alpha, 10, 0.2, 0.1, 1.0);
-            KillMeshHelper.emitShadedBox(m, vc, bx - armIn * 0.95, by + 1.00, bz + 0.04, 0.08, 0.26, 0.08, 0.15, 0, 0, 0x1D1F27, alpha, 10, 0.2, 0.1, 1.0);
-            // Head + sunglasses
+            KillMeshHelper.emitShadedBox(m, vc, bx + armIn * 0.85, by + 1.24, bz, 0.08, 0.24, 0.08, 0, 0, offsets[i][0] < 0 ? -0.35 : 0.35, 0x1D1F27, alpha, 10, 0.2, 0.1, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx + armIn * 0.92, by + 1.48, bz, 0.085, 0.065, 0.085, 0, 0, 0, 0xF8FAFC, alpha, 14, 0.2, 0.1, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx - armIn * 0.95, by + 1.00, bz + 0.04, 0.08, 0.24, 0.08, 0.15, 0, 0, 0x1D1F27, alpha, 10, 0.2, 0.1, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx - armIn * 0.95, by + 0.76, bz + 0.08, 0.082, 0.065, 0.082, 0, 0, 0, 0xF8FAFC, alpha, 14, 0.2, 0.1, 1.0);
+            // Head, glossy sunglasses & top hat with gold band
             KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.46, bz, 0.19, 0.19, 0.19, 0, sway * 1.4, rock * 0.5, 0x6E4730, alpha, 10, 0.15, 0.1, 1.0);
-            KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.47, bz + 0.195, 0.17, 0.05, 0.018, 0, sway * 1.4, rock * 0.5, 0x0B0C10, alpha, 18, 0.6, 0.2, 1.0);
-            // Top hat brim, gold band & crown
-            KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.66, bz, 0.27, 0.025, 0.27, 0, sway * 1.4, rock * 0.5, 0x15161D, alpha, 10, 0.2, 0.1, 1.0);
-            KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.72, bz, 0.185, 0.045, 0.185, 0, sway * 1.4, rock * 0.5, 0xD4AF37, alpha, 20, 0.5, 0.2, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.47, bz + 0.195, 0.17, 0.05, 0.018, 0, sway * 1.4, rock * 0.5, 0x0B0C10, alpha, 28, 0.8, 0.25, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx - 0.07, by + 1.49, bz + 0.214, 0.045, 0.012, 0.008, 0, sway * 1.4, rock * 0.5, 0xE2E8F0, alpha, 32, 0.9, 0.3, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.66, bz, 0.28, 0.025, 0.28, 0, sway * 1.4, rock * 0.5, 0x15161D, alpha, 10, 0.2, 0.1, 1.0);
+            KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.72, bz, 0.188, 0.045, 0.188, 0, sway * 1.4, rock * 0.5, 0xEAB308, alpha, 24, 0.6, 0.25, 1.0);
             KillMeshHelper.emitShadedBox(m, vc, bx, by + 1.88, bz, 0.18, 0.16, 0.18, 0, sway * 1.4, rock * 0.5, 0x15161D, alpha, 10, 0.2, 0.1, 1.0);
          }
 
-         // Carried oak coffin with gold cross & handles
+         // Beveled oak coffin with brass corner brackets, raised border trim & golden cross
          double cx = ox + sway;
-         double cy = floor + 1.52 + bounce;
+         double cy = floor + 1.54 + bounce;
          double cz = oz;
-         KillMeshHelper.emitShadedBox(m, vc, cx, cy - 0.16, cz, 0.42, 0.05, 0.94, rock * 0.5, 0, rock, 0x3B2112, alpha, 10, 0.15, 0.1, 1.0); // base
-         KillMeshHelper.emitShadedBox(m, vc, cx, cy + 0.06, cz, 0.46, 0.20, 0.98, rock * 0.5, 0, rock, 0x5A351E, alpha, 10, 0.18, 0.1, 1.0); // body
-         KillMeshHelper.emitShadedBox(m, vc, cx, cy + 0.29, cz, 0.50, 0.05, 1.02, rock * 0.5, 0, rock, 0x462815, alpha, 10, 0.2, 0.1, 1.0);  // lid
-         // Gold cross on lid
-         KillMeshHelper.emitShadedBox(m, vc, cx, cy + 0.355, cz, 0.06, 0.02, 0.58, rock * 0.5, 0, rock, 0xE8C14F, alpha, 22, 0.6, 0.25, 1.0);
-         KillMeshHelper.emitShadedBox(m, vc, cx, cy + 0.355, cz - 0.18, 0.28, 0.02, 0.06, rock * 0.5, 0, rock, 0xE8C14F, alpha, 22, 0.6, 0.25, 1.0);
-         // 4 gold side handles
+         KillMeshHelper.emitShadedBox(m, vc, cx, cy - 0.16, cz, 0.42, 0.05, 0.96, rock * 0.5, 0, rock, 0x3B2112, alpha, 10, 0.15, 0.1, 1.0);
+         KillMeshHelper.emitShadedBox(m, vc, cx, cy + 0.06, cz, 0.46, 0.20, 1.00, rock * 0.5, 0, rock, 0x5A351E, alpha, 12, 0.22, 0.1, 1.0);
+         KillMeshHelper.emitShadedBox(m, vc, cx, cy + 0.28, cz, 0.51, 0.045, 1.04, rock * 0.5, 0, rock, 0x462815, alpha, 14, 0.25, 0.1, 1.0);
+         KillMeshHelper.emitShadedBox(m, vc, cx, cy + 0.34, cz, 0.41, 0.032, 0.92, rock * 0.5, 0, rock, 0x6A3E24, alpha, 14, 0.25, 0.1, 1.0);
+         KillMeshHelper.emitShadedBox(m, vc, cx, cy + 0.382, cz, 0.062, 0.024, 0.62, rock * 0.5, 0, rock, 0xFACC15, alpha, 28, 0.75, 0.3, 1.0);
+         KillMeshHelper.emitShadedBox(m, vc, cx, cy + 0.382, cz - 0.18, 0.30, 0.024, 0.062, rock * 0.5, 0, rock, 0xFACC15, alpha, 28, 0.75, 0.3, 1.0);
          for (int sx : new int[]{-1, 1}) {
             for (int sz : new int[]{-1, 1}) {
-               KillMeshHelper.emitShadedBox(m, vc, cx + sx * 0.49, cy + 0.06, cz + sz * 0.46, 0.035, 0.035, 0.14, rock * 0.5, 0, rock, 0xD4AF37, alpha, 22, 0.6, 0.25, 1.0);
+               KillMeshHelper.emitShadedBox(m, vc, cx + sx * 0.49, cy + 0.06, cz + sz * 0.46, 0.036, 0.036, 0.14, rock * 0.5, 0, rock, 0xD4AF37, alpha, 24, 0.65, 0.25, 1.0);
+               KillMeshHelper.emitShadedBox(m, vc, cx + sx * 0.45, cy + 0.06, cz + sz * 0.97, 0.055, 0.22, 0.055, rock * 0.5, 0, rock, 0xEAB308, alpha, 24, 0.65, 0.25, 1.0);
             }
          }
       });
 
-      // Celebratory golden motes rising around the coffin
+      // Stage spotlight beams + golden celebratory motes
       ctx.submitEnergyQuads((pose, vc) -> {
          Matrix4f m = pose.pose();
-         KillMeshHelper.emitFlatRing(m, vc, ox + sway, floor + 0.06, oz, 0.85, 1.15, 32, 0xD4AF37, alpha * 0.38, sec * 1.4);
+         KillMeshHelper.emitFlatRing(m, vc, ox + sway, floor + 0.06, oz, 0.85, 1.25, 32, 0xD4AF37, alpha * 0.42, sec * 1.4);
+         emitCone(vc, m, ox - 0.9, floor + 0.04, oz, 0.15, 1.35, 5.5, 0xFDE047, alpha * 0.14F, 16);
+         emitCone(vc, m, ox + 0.9, floor + 0.04, oz, 0.15, 1.35, 5.5, 0xF59E0B, alpha * 0.14F, 16);
          int count = Math.min(24, shards.size());
          for (int i = 0; i < count; i++) {
             TerrainShard s = shards.get(i);
@@ -262,6 +373,266 @@ final class ExtraKillVisual {
             double py = floor + 0.2 + ((sec * 0.95 + i * 0.31) % 2.6);
             double sz = 0.035 + (i % 3) * 0.012;
             KillMeshHelper.emitShadedBox(m, vc, ox + Math.cos(ang) * rad, py, oz + Math.sin(ang) * rad, sz, sz, sz, sec, ang, 0, 0xFFD966, alpha * 0.82, 12, 0.4, 0.2, 1.0);
+         }
+      });
+   }
+
+   /**
+    * NEW: Orbital Plasma Cannon Strike — crimson laser lock-on with 3 concentric holographic
+    * reticles & 4 inward corner brackets -> colossal white-hot cyan plasma beam, 5 spiraling
+    * helix rings, toroidal mushroom shockwave & debris!
+    */
+   private static void renderOrbitalStrike(EffectRenderContext ctx, double ox, double floor, double oz, double t, double sec, List<TerrainShard> shards) {
+      double fireAt = 0.28;
+      float fade = (float)(1.0 - KillMeshHelper.smooth(0.80, 1.0, t));
+      if (fade <= 0.01F) return;
+
+      if (t < fireAt) {
+         double p = t / fireAt;
+         double ease = p * p;
+         ctx.submitEnergyQuads((pose, vc) -> {
+            Matrix4f m = pose.pose();
+            // Thin crimson laser targeting beam descending from orbit
+            drawPillar(vc, m, ox, floor + 0.04, oz, 0.055F + (float)ease * 0.04F, 26.0, 0xFF385C, 0.85F, 10);
+            // 3 concentric rotating holographic lock-on reticles tightening inward
+            double r1 = 3.2 - ease * 1.95;
+            double r2 = 2.1 - ease * 1.15;
+            double r3 = 1.25 - ease * 0.65;
+            KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.07, oz, Math.max(0.1, r1 - 0.14), r1, 36, 0xFF385C, 0.78, sec * 3.0);
+            KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.09, oz, Math.max(0.1, r2 - 0.10), r2, 32, 0x38BDF8, 0.85, -sec * 4.2);
+            KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.11, oz, Math.max(0.08, r3 - 0.08), r3, 24, 0xFFFFFF, 0.92, sec * 5.0);
+            // 4 inward-moving holographic corner lock brackets
+            double br = 2.6 - ease * 1.5;
+            for (int i = 0; i < 4; i++) {
+               double a = i * (TAU / 4.0) + sec * 1.4;
+               double bx = ox + Math.cos(a) * br;
+               double bz = oz + Math.sin(a) * br;
+               KillMeshHelper.emitShadedBox(m, vc, bx, floor + 0.16, bz, 0.18, 0.04, 0.04, 0, -a, 0, 0xFF385C, 0.92, 20, 0.4, 0.2, 1.0);
+            }
+         });
+         return;
+      }
+
+      double st = (t - fireAt) / (1.0 - fireAt);
+      float beamPow = (float)(1.0 - KillMeshHelper.smooth(0.45, 1.0, st));
+      ctx.submitTranslucentQuads((pose, vc) -> {
+         Matrix4f m = pose.pose();
+         // Scorched blue-white crater disc
+         double cr = 1.65 + st * 1.1;
+         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.03, oz, 0.0, cr, 32, 0x0F172A, fade * 0.88, 0.0);
+      });
+      ctx.submitEnergyQuads((pose, vc) -> {
+         Matrix4f m = pose.pose();
+         if (beamPow > 0.02F) {
+            // Multi-layered colossal plasma orbital cannon beam
+            float coreR = 0.36F * (0.65F + 0.35F * beamPow);
+            drawPillar(vc, m, ox, floor, oz, coreR, 28.0, 0xFFFFFF, beamPow * 0.95F, 16);
+            drawPillar(vc, m, ox, floor, oz, coreR * 2.4F, 28.0, 0x38BDF8, beamPow * 0.52F, 20);
+            drawPillar(vc, m, ox, floor, oz, coreR * 3.8F, 28.0, 0x0284C7, beamPow * 0.22F, 20);
+            // 5 spiraling helix energy rings sweeping down/up the column
+            for (int k = 0; k < 5; k++) {
+               double ry = floor + 0.3 + ((sec * 4.5 + k * 1.6) % 8.5);
+               KillMeshHelper.emitTiltedRing(m, vc, ox, ry, oz, coreR * 2.2, coreR * 2.9, 28, 0x7DD3FC, beamPow * 0.82, sec * 4.0 + k, 0.22 * Math.sin(k + sec), 0.18 * Math.cos(k));
+            }
+         }
+         // Glowing plasma crater core & expanding shockwave dome
+         float shockR = (float)(0.6 + Math.pow(st, 0.44) * 5.8);
+         float sf = (float)Math.max(0.0, 1.0 - KillMeshHelper.smooth(0.18, 1.0, st));
+         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.07, oz, 0.0, 1.15 * fade, 28, 0x7DD3FC, fade * 0.82, 0.0);
+         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.12, oz, Math.max(0.1, shockR - 0.45), shockR, 40, 0x38BDF8, sf * 0.92, sec);
+         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.32 + st * 2.8, oz, Math.max(0.1, shockR * 0.45 - 0.28), shockR * 0.45, 32, 0xE0F2FE, sf * 0.72, -sec * 1.6);
+         KillMeshHelper.emitFresnelDome(m, vc, ox, floor + 0.02, oz, 0.5 + Math.pow(st, 0.5) * 4.6, 10, 18, 0x38BDF8, sf * 0.55);
+      });
+      renderDroplets(ctx, ox, floor, oz, st * 2.4, 0x7DD3FC, fade, shards, 1.45);
+   }
+
+   /**
+    * NEW: Dark Grasp — abyssal sculk rift opens beneath victim, two colossal articulated 3D
+    * hands with 5 curled 2-joint fingers & glowing cyan claws erupt, grab victim's soul orb
+    * and drag it violently down into the darkness!
+    */
+   private static void renderDarkGrasp(EffectRenderContext ctx, double ox, double floor, double oz, double t, double sec, List<TerrainShard> shards) {
+      float riftOpen = (float)KillMeshHelper.smooth(0.0, 0.18, t);
+      float riftClose = (float)(1.0 - KillMeshHelper.smooth(0.82, 1.0, t));
+      float riftAlpha = riftOpen * riftClose;
+      if (riftAlpha <= 0.01F) return;
+
+      // Hands rise (0.12..0.38), clamp victim (0.38..0.54), yank downward (0.54..0.82)
+      double rise = KillMeshHelper.smooth(0.10, 0.36, t);
+      double pull = KillMeshHelper.smooth(0.52, 0.80, t);
+      double clamp = KillMeshHelper.smooth(0.32, 0.50, t);
+      double handLift = (rise - pull * 1.15) * 1.45;
+      double handSpread = 1.12 - clamp * 0.56;
+      double fingerCurl = 0.25 + clamp * 0.92;
+      double soulY = floor + 1.15 + Math.sin(sec * 6.0) * 0.05 - pull * 1.45;
+
+      int obs = 0x0B131C;
+      int palmCol = 0x11202B;
+      int vein = 0x06B6D4;
+
+      ctx.submitTranslucentQuads((pose, vc) -> {
+         Matrix4f m = pose.pose();
+         // Abyssal dark sculk rift pool
+         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.03, oz, 0.0, 1.45 * riftAlpha, 32, 0x02060B, riftAlpha * 0.96, 0.0);
+
+         // Two colossal sculpted articulated hands erupting from left (-1) and right (+1)
+         if (handLift > -0.35) {
+            for (int side : new int[]{-1, 1}) {
+               double hx = ox + side * handSpread;
+               double hy = floor + handLift;
+               double leanZ = -side * (0.18 + clamp * 0.14);
+
+               // Thick emerging forearm & wrist
+               KillMeshHelper.emitShadedBox(m, vc, hx + side * 0.10, hy - 0.36, oz, 0.22, 0.42, 0.18, 0, 0, leanZ, obs, riftAlpha, 14, 0.3, 0.15, 1.0);
+               // Wide sculpted palm
+               KillMeshHelper.emitShadedBox(m, vc, hx, hy + 0.24, oz, 0.12, 0.28, 0.28, 0, 0, leanZ, palmCol, riftAlpha, 16, 0.35, 0.15, 1.0);
+               // 4 articulated 2-joint curling fingers + sharp cyan claws
+               for (int f = 0; f < 4; f++) {
+                  double fz = oz + (-0.21 + f * 0.14);
+                  double fLen = (f == 1 || f == 2) ? 0.32 : 0.26;
+                  // Proximal segment
+                  double fx1 = hx - side * (0.08 + Math.sin(fingerCurl * 0.65) * fLen * 0.45);
+                  double fy1 = hy + 0.56 + Math.cos(fingerCurl * 0.65) * fLen * 0.45;
+                  KillMeshHelper.emitShadedBox(m, vc, fx1, fy1, fz, 0.058, fLen * 0.45, 0.052, 0, 0, side * fingerCurl * 0.65, palmCol, riftAlpha, 16, 0.35, 0.15, 1.0);
+                  // Distal curled segment
+                  double fx2 = fx1 - side * Math.sin(fingerCurl * 1.15) * fLen * 0.52;
+                  double fy2 = fy1 + Math.cos(fingerCurl * 1.15) * fLen * 0.40;
+                  KillMeshHelper.emitShadedBox(m, vc, fx2, fy2, fz, 0.048, fLen * 0.36, 0.044, 0, 0, side * fingerCurl * 1.1, obs, riftAlpha, 18, 0.4, 0.2, 1.0);
+                  // Glowing cyan claw tip
+                  KillMeshHelper.emitShadedBox(m, vc, fx2 - side * 0.05, fy2 - 0.02, fz, 0.032, 0.07, 0.032, 0, 0, side * 1.25, 0x22D3EE, riftAlpha, 26, 0.7, 0.3, 1.0);
+               }
+               // Opposing thumb wrapping forward
+               KillMeshHelper.emitShadedBox(m, vc, hx - side * 0.12, hy + 0.30, oz + 0.32, 0.06, 0.18, 0.06, 0.45, 0, side * (0.5 + clamp * 0.5), palmCol, riftAlpha, 16, 0.35, 0.15, 1.0);
+               KillMeshHelper.emitShadedBox(m, vc, hx - side * 0.18, hy + 0.44, oz + 0.38, 0.035, 0.075, 0.035, 0.55, 0, side * 1.0, 0x22D3EE, riftAlpha, 24, 0.7, 0.3, 1.0);
+            }
+         }
+      });
+
+      ctx.submitEnergyQuads((pose, vc) -> {
+         Matrix4f m = pose.pose();
+         // Pulsing cyan sculk rift rim & veins
+         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.055, oz, 1.12 * riftAlpha, 1.56 * riftAlpha, 36, vein, riftAlpha * 0.85, sec * 1.6);
+         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.07, oz, 0.65 * riftAlpha, 0.92 * riftAlpha, 28, 0x22D3EE, riftAlpha * 0.62, -sec * 2.2);
+         // Victim's glowing pale-cyan soul orb trapped between the hands
+         if (soulY > floor + 0.08) {
+            float sf = riftAlpha * (float)(1.0 - KillMeshHelper.smooth(0.68, 0.82, t));
+            KillMeshHelper.emitShadedSphere(m, vc, ox, soulY, oz, 0.24, 8, 12, 0xECFEFF, sf * 0.92, false, 0, 0, 1.0);
+            KillMeshHelper.emitShadedSphere(m, vc, ox, soulY, oz, 0.40, 8, 12, 0x22D3EE, sf * 0.48, false, 0, 0, 1.0);
+         }
+         // Closing cyan sonic shockwave ring
+         if (t > 0.76) {
+            double ct = (t - 0.76) / 0.24;
+            float r = (float)(0.4 + ct * 3.8);
+            KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.12, oz, Math.max(0.1, r - 0.28), r, 32, 0x22D3EE, (1.0 - ct) * 0.90, sec * 2.0);
+         }
+      });
+   }
+
+   /**
+    * NEW: Dragon Swoop — full sculpted articulated 3D Ender Dragon swooping along a parabolic
+    * dive arc with animated flapping 2-segment bat wings, opening jaw, glowing magenta eyes,
+    * whipping spiked tail, shooting a volumetric purple-magenta dragonfire breath cone!
+    */
+   private static void renderDragonSwoop(EffectRenderContext ctx, double ox, double floor, double oz, double t, double sec, List<TerrainShard> shards) {
+      float alpha = (float)(KillMeshHelper.smooth(0.0, 0.08, t) * (1.0 - KillMeshHelper.smooth(0.88, 1.0, t)));
+      if (alpha <= 0.01F) return;
+
+      // Parabolic swoop flight path passing right over victim at t = 0.46
+      double u = (t - 0.46) * 2.0; // -0.92 .. +1.08
+      double dz = u * 9.5;
+      double dy = floor + 2.65 + u * u * 7.2;
+      double dx = ox + Math.sin(u * 1.4) * 0.6;
+      double pitch = Math.atan2(2.0 * u * 7.2, 9.5) * 0.65; // nose down arriving, nose up pulling away
+      double flap = Math.sin(sec * 8.2) * 0.62;
+      boolean breathing = t >= 0.24 && t <= 0.68;
+      double jawOpen = breathing ? 0.48 : 0.08;
+
+      int scaleDark = 0x16121E;
+      int scaleMid = 0x251F33;
+      int bone = 0x52525B;
+      int mem = 0x3B0764;
+
+      ctx.submitTranslucentQuads((pose, vc) -> {
+         Matrix4f m = pose.pose();
+         Matrix4f d = new Matrix4f(m).translate((float)dx, (float)dy, (float)(oz + dz)).rotateX((float)-pitch);
+
+         // Heavy armored dragon torso
+         KillMeshHelper.emitShadedBox(d, vc, 0, 0, 0, 0.46, 0.42, 1.15, 0, 0, 0, scaleDark, alpha, 16, 0.4, 0.18, 1.0);
+         // Dorsal silver-grey spine plates down torso
+         for (int s = -1; s <= 1; s++) {
+            KillMeshHelper.emitShadedBox(d, vc, 0, 0.50, s * 0.55, 0.09, 0.14, 0.18, 0, 0, 0, bone, alpha, 20, 0.5, 0.2, 1.0);
+         }
+
+         // 4-segment undulating neck reaching forward (+Z)
+         for (int n = 1; n <= 4; n++) {
+            double ny = 0.05 + Math.sin(sec * 6.0 - n * 0.5) * 0.08;
+            double nz = 1.05 + n * 0.42;
+            KillMeshHelper.emitShadedBox(d, vc, 0, ny, nz, 0.22, 0.22, 0.24, 0, 0, 0, scaleMid, alpha, 16, 0.4, 0.18, 1.0);
+            KillMeshHelper.emitShadedBox(d, vc, 0, ny + 0.26, nz, 0.07, 0.10, 0.11, 0, 0, 0, bone, alpha, 20, 0.5, 0.2, 1.0);
+         }
+
+         // Sculpted dragon head + snout + swept horns + articulated opening jaw
+         double hz = 3.02;
+         double hy = 0.10 + Math.sin(sec * 6.0 - 2.0) * 0.08;
+         KillMeshHelper.emitShadedBox(d, vc, 0, hy, hz, 0.34, 0.28, 0.36, 0, 0, 0, scaleDark, alpha, 18, 0.45, 0.2, 1.0);
+         KillMeshHelper.emitShadedBox(d, vc, 0, hy + 0.02, hz + 0.52, 0.22, 0.14, 0.30, 0, 0, 0, scaleMid, alpha, 18, 0.45, 0.2, 1.0);
+         // Articulated lower jaw opening during dragonfire breath
+         KillMeshHelper.emitShadedBox(d, vc, 0, hy - 0.18 - jawOpen * 0.18, hz + 0.46, 0.20, 0.08, 0.28, jawOpen, 0, 0, scaleDark, alpha, 16, 0.4, 0.15, 1.0);
+         // Swept horns
+         for (int side : new int[]{-1, 1}) {
+            KillMeshHelper.emitShadedBox(d, vc, side * 0.22, hy + 0.34, hz - 0.18, 0.07, 0.12, 0.24, -0.35, 0, 0, bone, alpha, 22, 0.5, 0.2, 1.0);
+         }
+
+         // 4-segment whipping tail trailing backward (-Z)
+         for (int k = 1; k <= 4; k++) {
+            double tx = Math.sin(sec * 7.5 - k * 0.7) * k * 0.14;
+            double ty = Math.cos(sec * 6.5 - k * 0.6) * k * 0.06;
+            double tz = -1.15 - k * 0.58;
+            double w = 0.22 - k * 0.03;
+            KillMeshHelper.emitShadedBox(d, vc, tx, ty, tz, w, w, 0.30, 0, 0, 0, scaleMid, alpha, 16, 0.4, 0.18, 1.0);
+            KillMeshHelper.emitShadedBox(d, vc, tx, ty + w + 0.06, tz, 0.055, 0.09, 0.11, 0, 0, 0, bone, alpha, 20, 0.5, 0.2, 1.0);
+         }
+
+         // Huge 2-segment articulated flapping bat wings (wingspan ~ 4.8 blocks!)
+         for (int side : new int[]{-1, 1}) {
+            double innerRoll = side * flap;
+            double outerRoll = side * (flap * 1.45 - 0.22);
+            double ix = side * 1.15;
+            double iy = 0.18 + Math.sin(flap) * 0.55;
+            // Inner bone spar & membrane
+            KillMeshHelper.emitShadedBox(d, vc, ix, iy, 0.28, 0.85, 0.09, 0.10, 0, 0, innerRoll, bone, alpha, 20, 0.45, 0.2, 1.0);
+            KillMeshHelper.emitShadedBox(d, vc, ix, iy - 0.04, -0.36, 0.82, 0.025, 0.62, 0, 0, innerRoll, mem, alpha * 0.86, 16, 0.35, 0.15, 1.0);
+            // Outer bone spar & tapered membrane
+            double oxW = ix + side * 1.25 * Math.cos(flap);
+            double oyW = iy + Math.sin(flap) * 1.20;
+            KillMeshHelper.emitShadedBox(d, vc, oxW, oyW, 0.12, 0.92, 0.07, 0.08, 0, 0, outerRoll, bone, alpha, 20, 0.45, 0.2, 1.0);
+            KillMeshHelper.emitShadedBox(d, vc, oxW, oyW - 0.04, -0.42, 0.88, 0.022, 0.52, 0, 0, outerRoll, 0x581C87, alpha * 0.82, 16, 0.35, 0.15, 1.0);
+         }
+      });
+
+      ctx.submitEnergyQuads((pose, vc) -> {
+         Matrix4f m = pose.pose();
+         Matrix4f d = new Matrix4f(m).translate((float)dx, (float)dy, (float)(oz + dz)).rotateX((float)-pitch);
+         // Glowing magenta Ender Dragon eyes
+         double hz = 3.30;
+         double hy = 0.18 + Math.sin(sec * 6.0 - 2.0) * 0.08;
+         KillMeshHelper.emitShadedBox(d, vc, -0.18, hy, hz, 0.075, 0.048, 0.04, 0, 0, 0, 0xF0ABFC, alpha, 28, 0.8, 0.3, 1.0);
+         KillMeshHelper.emitShadedBox(d, vc, 0.18, hy, hz, 0.075, 0.048, 0.04, 0, 0, 0, 0xF0ABFC, alpha, 28, 0.8, 0.3, 1.0);
+
+         // Purple-magenta dragonfire breath beam & swirling ground vortex
+         if (breathing) {
+            float bt = (float)Math.sin(((t - 0.24) / 0.44) * Math.PI);
+            KillMeshHelper.emitBeam(m, vc, dx, dy - 0.15, oz + dz + 2.8, ox, floor + 0.18, oz, 0.32 * bt, KillMeshHelper.argb(0xC084FC, bt * 0.72));
+            KillMeshHelper.emitBeam(m, vc, dx, dy - 0.15, oz + dz + 2.8, ox, floor + 0.18, oz, 0.14 * bt, KillMeshHelper.argb(0xFAE8FF, bt * 0.88));
+            KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.07, oz, 0.2, 2.25 * bt, 32, 0xA855F7, bt * 0.82, sec * 3.0);
+            KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.10, oz, 0.55 * bt, 1.45 * bt, 28, 0xE879F9, bt * 0.65, -sec * 3.8);
+            // Rising magenta flame orbs
+            for (int i = 0; i < 12; i++) {
+               double a = i * (TAU / 12.0) + sec * 3.2;
+               double r = 0.4 + (i % 4) * 0.42;
+               double py = floor + 0.2 + ((sec * 2.2 + i * 0.28) % 2.2);
+               KillMeshHelper.emitShadedSphere(m, vc, ox + Math.cos(a) * r, py, oz + Math.sin(a) * r, 0.11, 6, 8, 0xE879F9, bt * 0.82, false, 0, 0, 1.0);
+            }
          }
       });
    }
