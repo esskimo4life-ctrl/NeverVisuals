@@ -79,7 +79,6 @@ import dev.nevervisuals.implement.features.modules.visuals.HandTweaks;
 import dev.nevervisuals.implement.features.modules.visuals.HitColor;
 import dev.nevervisuals.implement.features.modules.visuals.HitRange;
 import dev.nevervisuals.implement.features.modules.visuals.ItemPhysics;
-import dev.nevervisuals.implement.features.modules.visuals.LootBeams;
 import dev.nevervisuals.implement.features.modules.visuals.MotionBlur;
 import dev.nevervisuals.implement.features.modules.visuals.NameTags;
 import dev.nevervisuals.implement.features.modules.visuals.NoRender;
@@ -111,6 +110,7 @@ public class ModuleRepository {
          new CrossHair(),
          new CustomF5(),
          new dev.nevervisuals.implement.features.modules.visuals.CustomSwords(),
+         new dev.nevervisuals.implement.features.modules.visuals.DynamicCamera(),
          new dev.nevervisuals.implement.features.modules.visuals.EnchantGlint(),
          new dev.nevervisuals.implement.features.modules.visuals.HandShaders(),
          new FreeLook(),
@@ -119,7 +119,6 @@ public class ModuleRepository {
          new HitColor(),
          new HitRange(),
          new ItemPhysics(),
-         new LootBeams(),
          new MotionBlur(),
          new NameTags(),
          new NoRender(),
@@ -195,6 +194,8 @@ public class ModuleRepository {
          new PlayerInfo(),
          new Potions(),
          new ScoreBoard(),
+         new dev.nevervisuals.implement.features.modules.hud.SessionAchievements(),
+         new dev.nevervisuals.implement.features.modules.hud.SmoothHotbar(),
          new TabList(),
          new TargetHud(),
          new UseTracker(),

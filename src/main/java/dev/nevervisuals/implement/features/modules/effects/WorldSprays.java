@@ -1,5 +1,8 @@
 package dev.nevervisuals.implement.features.modules.effects;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.reflect.TypeToken;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -16,16 +19,17 @@ import dev.nevervisuals.api.feature.module.setting.implement.SelectSetting;
 import dev.nevervisuals.api.feature.module.setting.implement.ValueSetting;
 import dev.nevervisuals.base.util.color.ColorUtil;
 import dev.nevervisuals.base.util.other.Instance;
+import dev.nevervisuals.implement.features.modules.hud.SessionAchievements;
 import dev.nevervisuals.implement.menu.styled.UiIcons;
 import java.io.File;
-import java.io.FileInputStream;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.lang.reflect.Type;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import net.minecraft.client.renderer.LightTexture;
@@ -45,21 +49,41 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * 3D world graffiti / sprays placed on any block face with a keybind (default: G).
- * Generates crisp anti-aliased 128x128 artworks using pure-Java SDF math (zero java.awt dependency)
- * and supports loading custom PNG images from ./NeverVisuals/sprays/.
+ * 3D world graffiti / sprays placed on any block face with a 6-sector radial wheel (default: G).
+ * Includes 6 anti-aliased SDF artworks + 6 bundled meme cat stickers.
  */
 public class WorldSprays extends Module {
+   public static final String[] ALL_SPRAYS = {
+      "Never Logo", "GG Neon", "EZ Crown", "Череп", "Сердце", "Огонь",
+      "Котокрол", "Серость", "Куки", "Рыжий", "Тилкайо", "Глупенький"
+   };
+
+   public static final int WHEEL_SLOTS = 6;
    private static final int TEX_SIZE = 128;
    private static final int MIST_SIZE = 32;
    private static final int MIST_COUNT = 14;
    private static final double PLACE_RANGE = 12.0;
+   private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+   private static final File WHEEL_FILE = new File("./NeverVisuals/files/spray_wheel.json");
 
-   public final BindSetting sprayKey = new BindSetting("Клавиша спрея", "Нажмите, глядя на блок, чтобы нанести граффити")
+   private static final Map<String, Identifier> CAT_TEXTURES = Map.of(
+      "Котокрол", Identifier.fromNamespaceAndPath("nevervisuals", "textures/sprays/cat_lop.png"),
+      "Серость", Identifier.fromNamespaceAndPath("nevervisuals", "textures/sprays/cat_british.png"),
+      "Куки", Identifier.fromNamespaceAndPath("nevervisuals", "textures/sprays/cat_calico.png"),
+      "Рыжий", Identifier.fromNamespaceAndPath("nevervisuals", "textures/sprays/cat_ginger.png"),
+      "Тилкайо", Identifier.fromNamespaceAndPath("nevervisuals", "textures/sprays/cat_serval.png"),
+      "Глупенький", Identifier.fromNamespaceAndPath("nevervisuals", "textures/sprays/cat_shock.png")
+   );
+
+   public final BindSetting sprayKey = new BindSetting("Клавиша спрея", "Открывает колесо граффити или сразу наносит спрей")
       .setKey(71); // GLFW_KEY_G
 
-   public final SelectSetting style = new SelectSetting("Стиль спрея", "Рисунок, наносимый на поверхность")
-      .value("Never Logo", "GG Neon", "EZ Crown", "Череп", "Сердце", "Огонь", "Свой PNG")
+   public final SelectSetting keyMode = new SelectSetting("Режим клавиши", "Открывать 6-секционное колесо или сразу распылять")
+      .value("Колесо", "Сразу спрей")
+      .selected("Колесо");
+
+   public final SelectSetting style = new SelectSetting("Стиль спрея", "Выбранное граффити для быстрого режима")
+      .value(ALL_SPRAYS)
       .selected("Never Logo");
 
    public final ValueSetting size = new ValueSetting("Размер", "Размер граффити в блоках")
@@ -71,7 +95,7 @@ public class WorldSprays extends Module {
       .range(5.0F, 180.0F);
 
    public final ValueSetting opacity = new ValueSetting("Прозрачность", "Плотность краски спрея")
-      .setValue(0.94F)
+      .setValue(0.95F)
       .range(0.25F, 1.0F);
 
    public final ValueSetting maxSprays = new ValueSetting("Макс. спреев", "Максимум одновременных спреев в мире")
@@ -79,7 +103,7 @@ public class WorldSprays extends Module {
       .range(4.0F, 40.0F)
       .setInteger(true);
 
-   public final BooleanSetting useThemeColor = new BooleanSetting("Цвет темы", "Тонировать спреи акцентом NeverVisuals")
+   public final BooleanSetting useThemeColor = new BooleanSetting("Цвет темы", "Тонировать векторные спреи акцентом NeverVisuals")
       .setValue(true);
 
    public final BooleanSetting playSound = new BooleanSetting("Звук баллончика", "Воспроизводить звук распыления")
@@ -90,11 +114,8 @@ public class WorldSprays extends Module {
 
    private final List<Spray> sprays = new ArrayList<>();
    private final Map<String, Identifier> builtInTextures = new HashMap<>();
-   private final List<Identifier> customTextures = new ArrayList<>();
-   private final List<String> customNames = new ArrayList<>();
-   private int customIndex = 0;
-   private int customGen = 0;
-   private boolean customLoaded = false;
+   private final String[] wheelSlots = new String[WHEEL_SLOTS];
+   private boolean wheelLoaded = false;
    private Identifier mistTexture;
    private final Random rng = new Random();
 
@@ -104,14 +125,17 @@ public class WorldSprays extends Module {
 
    public WorldSprays() {
       super("WorldSprays", ModuleCategory.EFFECTS);
-      ButtonSetting nextCustomBtn = new ButtonSetting("След. свой PNG", "Переключает следующий файл из NeverVisuals/sprays")
-         .onClick(this::cycleCustomPng);
-      ButtonSetting reloadBtn = new ButtonSetting("Обновить PNG", "Перезагружает картинки из ./NeverVisuals/sprays")
-         .onClick(this::reloadCustomPngs);
+      ButtonSetting openWheelBtn = new ButtonSetting("Открыть колесо", "Открывает радиальное колесо на 6 секций")
+         .onClick(() -> {
+            if (mc.player != null) {
+               mc.setScreen(new SprayWheelScreen(this, this.sprayKey.getKey()));
+            }
+         });
       ButtonSetting clearBtn = new ButtonSetting("Очистить спреи", "Удаляет все нанесённые спреи в мире")
          .onClick(this.sprays::clear);
       this.setup(
          this.sprayKey,
+         this.keyMode,
          this.style,
          this.size,
          this.lifetime,
@@ -120,8 +144,7 @@ public class WorldSprays extends Module {
          this.useThemeColor,
          this.playSound,
          this.sprayMist,
-         nextCustomBtn,
-         reloadBtn,
+         openWheelBtn,
          clearBtn
       );
    }
@@ -144,64 +167,113 @@ public class WorldSprays extends Module {
 
    @EventHandler
    public void onKey(KeyEvent event) {
-      if (!this.isEnabled() || mc.player == null || mc.level == null || mc.screen != null) {
+      if (!this.isEnabled() || mc.player == null || mc.level == null) {
          return;
       }
       int key = this.sprayKey.getKey();
-      if (key != -1 && event.isKeyDown(key)) {
-         this.placeSprayAtCrosshair();
-      }
-   }
-
-   private void cycleCustomPng() {
-      if (!this.customLoaded) {
-         this.reloadCustomPngs();
-      }
-      if (!this.customTextures.isEmpty()) {
-         this.customIndex = (this.customIndex + 1) % this.customTextures.size();
-         this.style.setSelected("Свой PNG");
-      }
-   }
-
-   private void reloadCustomPngs() {
-      this.customLoaded = true;
-      this.customTextures.clear();
-      this.customNames.clear();
-      this.customIndex = 0;
-
-      File dir = new File("./NeverVisuals/sprays");
-      if (!dir.exists()) {
-         //noinspection ResultOfMethodCallIgnored
-         dir.mkdirs();
+      if (key == -1) {
          return;
       }
-      File[] files = dir.listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".png"));
-      if (files == null || files.length == 0) {
-         return;
-      }
-      Arrays.sort(files, Comparator.comparing(File::getName));
-      this.customGen++;
-      int idx = 0;
-      for (File f : files) {
-         if (idx >= 24) {
-            break;
+      if (event.isKeyDown(key) && mc.screen == null) {
+         if (this.keyMode.isSelected("Колесо")) {
+            mc.setScreen(new SprayWheelScreen(this, key));
+         } else {
+            this.placeSprayByName(this.style.getSelected());
          }
-         try (FileInputStream fis = new FileInputStream(f)) {
-            NativeImage img = NativeImage.read(fis);
-            String label = "nevervisuals_spray_custom_g" + this.customGen + "_" + idx;
-            DynamicTexture dyn = new DynamicTexture(() -> label, img);
-            Identifier id = Identifier.fromNamespaceAndPath("nevervisuals", "sprays/custom_g" + this.customGen + "_" + idx);
-            mc.getTextureManager().register(id, dyn);
-            this.customTextures.add(id);
-            this.customNames.add(f.getName());
-            idx++;
-         } catch (Throwable ignored) {
-         }
+      } else if (event.isKeyReleased(key, false) && mc.screen instanceof SprayWheelScreen wheel) {
+         wheel.onTriggerKeyReleased();
       }
    }
 
-   private void placeSprayAtCrosshair() {
-      if (mc.player == null || mc.level == null) {
+   public String[] getAllSprayNames() {
+      return ALL_SPRAYS;
+   }
+
+   public String getWheelSlot(int index) {
+      this.ensureWheelLoaded();
+      if (index < 0 || index >= WHEEL_SLOTS) {
+         return null;
+      }
+      return this.wheelSlots[index];
+   }
+
+   public void setWheelSlot(int index, String name) {
+      this.ensureWheelLoaded();
+      if (index < 0 || index >= WHEEL_SLOTS) {
+         return;
+      }
+      if (name != null && !isValidSpray(name)) {
+         name = null;
+      }
+      this.wheelSlots[index] = name;
+      if (name != null) {
+         this.style.setSelected(name);
+      }
+      this.saveWheelConfig();
+   }
+
+   private static boolean isValidSpray(String name) {
+      for (String s : ALL_SPRAYS) {
+         if (s.equals(name)) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   private void ensureWheelLoaded() {
+      if (this.wheelLoaded) {
+         return;
+      }
+      this.wheelLoaded = true;
+      // Default 6-slot layout: 4 pre-filled + 2 empty "+" slots ready for user customization
+      this.wheelSlots[0] = "Never Logo";
+      this.wheelSlots[1] = "Котокрол";
+      this.wheelSlots[2] = "Рыжий";
+      this.wheelSlots[3] = "Глупенький";
+      this.wheelSlots[4] = null;
+      this.wheelSlots[5] = null;
+
+      if (!WHEEL_FILE.exists()) {
+         return;
+      }
+      try (FileReader reader = new FileReader(WHEEL_FILE, StandardCharsets.UTF_8)) {
+         Type type = new TypeToken<List<String>>() {}.getType();
+         List<String> loaded = GSON.fromJson(reader, type);
+         if (loaded != null) {
+            for (int i = 0; i < WHEEL_SLOTS; i++) {
+               if (i < loaded.size()) {
+                  String v = loaded.get(i);
+                  this.wheelSlots[i] = (v != null && isValidSpray(v)) ? v : null;
+               } else {
+                  this.wheelSlots[i] = null;
+               }
+            }
+         }
+      } catch (Throwable ignored) {
+      }
+   }
+
+   private void saveWheelConfig() {
+      try {
+         File parent = WHEEL_FILE.getParentFile();
+         if (parent != null && !parent.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            parent.mkdirs();
+         }
+         List<String> list = new ArrayList<>(WHEEL_SLOTS);
+         for (String s : this.wheelSlots) {
+            list.add(s);
+         }
+         try (FileWriter writer = new FileWriter(WHEEL_FILE, StandardCharsets.UTF_8)) {
+            GSON.toJson(list, writer);
+         }
+      } catch (Throwable ignored) {
+      }
+   }
+
+   public void placeSprayByName(String selected) {
+      if (mc.player == null || mc.level == null || selected == null || selected.isEmpty()) {
          return;
       }
       Vec3 start = mc.player.getEyePosition(1.0F);
@@ -226,10 +298,9 @@ public class WorldSprays extends Module {
       } else {
          up = new Vec3(0.0, 1.0, 0.0);
       }
-      // Right-handed basis guarantees upright, non-mirrored text on every wall, floor & ceiling
+      // Right-handed basis guarantees upright, non-mirrored text and stickers on every wall, floor & ceiling
       Vec3 right = up.cross(normal).normalize();
 
-      String selected = this.style.getSelected();
       Identifier tex = this.resolveTexture(selected);
       int tint = this.resolveTint(selected);
       Vec3 pos = hit.getLocation().add(normal.scale(0.016));
@@ -252,14 +323,17 @@ public class WorldSprays extends Module {
       if (this.playSound.isValue()) {
          mc.level.playLocalSound(pos.x, pos.y, pos.z, SoundEvents.BREEZE_WHIRL, SoundSource.PLAYERS, 0.42F, 1.85F, false);
       }
+
+      SessionAchievements.onSprayPlaced();
    }
 
    private int resolveTint(String selected) {
+      // Never theme-tint photo cat stickers so their natural meme colors stay crisp!
+      if (CAT_TEXTURES.containsKey(selected)) {
+         return 0xFFFFFFFF;
+      }
       if ("Never Logo".equals(selected)) {
          return this.useThemeColor.isValue() ? ColorUtil.overCol(0xFFFFFFFF, ColorUtil.getClientColor(), 0.28F) : 0xFFFFFFFF;
-      }
-      if ("Свой PNG".equals(selected)) {
-         return 0xFFFFFFFF;
       }
       if (this.useThemeColor.isValue()) {
          return ColorUtil.overCol(0xFFFFFFFF, ColorUtil.getClientColor(), 0.42F);
@@ -267,18 +341,13 @@ public class WorldSprays extends Module {
       return 0xFFFFFFFF;
    }
 
-   private Identifier resolveTexture(String selected) {
-      if ("Never Logo".equals(selected)) {
+   public Identifier resolveTexture(String selected) {
+      if (selected == null || "Never Logo".equals(selected)) {
          return UiIcons.NEVER_LOGO;
       }
-      if ("Свой PNG".equals(selected)) {
-         if (!this.customLoaded) {
-            this.reloadCustomPngs();
-         }
-         if (!this.customTextures.isEmpty()) {
-            return this.customTextures.get(this.customIndex % this.customTextures.size());
-         }
-         return UiIcons.NEVER_LOGO;
+      Identifier catTex = CAT_TEXTURES.get(selected);
+      if (catTex != null) {
+         return catTex;
       }
       Identifier cached = this.builtInTextures.get(selected);
       if (cached != null) {
@@ -370,26 +439,7 @@ public class WorldSprays extends Module {
 
          collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(s.texture), (pose, vc) -> {
             Matrix4f m = pose.pose();
-            float p0x = cx - rx * half - ux * half;
-            float p0y = cy - ry * half - uy * half;
-            float p0z = cz - rz * half - uz * half;
-
-            float p1x = cx + rx * half - ux * half;
-            float p1y = cy + ry * half - uy * half;
-            float p1z = cz + rz * half - uz * half;
-
-            float p2x = cx + rx * half + ux * half;
-            float p2y = cy + ry * half + uy * half;
-            float p2z = cz + rz * half + uz * half;
-
-            float p3x = cx - rx * half + ux * half;
-            float p3y = cy - ry * half + uy * half;
-            float p3z = cz - rz * half + uz * half;
-
-            vc.addVertex(m, p0x, p0y, p0z).setColor(col).setUv(0.0F, 1.0F).setOverlay(noOverlay).setLight(fullBright).setNormal(pose, nx, ny, nz);
-            vc.addVertex(m, p1x, p1y, p1z).setColor(col).setUv(1.0F, 1.0F).setOverlay(noOverlay).setLight(fullBright).setNormal(pose, nx, ny, nz);
-            vc.addVertex(m, p2x, p2y, p2z).setColor(col).setUv(1.0F, 0.0F).setOverlay(noOverlay).setLight(fullBright).setNormal(pose, nx, ny, nz);
-            vc.addVertex(m, p3x, p3y, p3z).setColor(col).setUv(0.0F, 0.0F).setOverlay(noOverlay).setLight(fullBright).setNormal(pose, nx, ny, nz);
+            emitQuad(vc, pose, m, cx, cy, cz, rx, ry, rz, ux, uy, uz, nx, ny, nz, half, col, noOverlay, fullBright);
          });
 
          if (drawMist && mistTex != null && ageSec < 0.78F) {
@@ -460,9 +510,9 @@ public class WorldSprays extends Module {
       }
 
       for (int py = 0; py < TEX_SIZE; py++) {
-         float ny = 1.0F - (py / (float)(TEX_SIZE - 1)) * 2.0F; // +1 top, -1 bottom
+         float ny = 1.0F - (py / (float)(TEX_SIZE - 1)) * 2.0F;
          for (int px = 0; px < TEX_SIZE; px++) {
-            float nx = (px / (float)(TEX_SIZE - 1)) * 2.0F - 1.0F; // -1 left, +1 right
+            float nx = (px / (float)(TEX_SIZE - 1)) * 2.0F - 1.0F;
             int argb = switch (style) {
                case "GG Neon" -> sampleGGNeon(nx, ny, splatters);
                case "EZ Crown" -> sampleEZCrown(nx, ny, splatters);
@@ -480,7 +530,6 @@ public class WorldSprays extends Module {
    private static int sampleGGNeon(float x, float y, float[][] splats) {
       float[] dst = new float[4];
 
-      // Soft neon splatter dots
       float splatD = minSplatDist(x, y, splats);
       if (splatD < 0.01F) {
          float a = aa(splatD, 0.015F) * 0.85F;
@@ -488,7 +537,6 @@ public class WorldSprays extends Module {
          blendOver(dst, lerpColor(0xFF00E5FF, 0xFFFF2E97, mix), a);
       }
 
-      // Octagonal rounded badge backing
       float badge = sdRoundedBox(x, y, 0.72F, 0.52F, 0.22F);
       float bgA = aa(badge, 0.025F) * 0.88F;
       float ringA = (1.0F - smoothstep(0.0F, 0.055F, Math.abs(badge + 0.03F))) * 0.96F;
@@ -500,7 +548,6 @@ public class WorldSprays extends Module {
       blendOver(dst, lerpColor(0xFF0E1019, 0xFF1A142C, 0.5F - y * 0.5F), bgA);
       blendOver(dst, neonCol, ringA);
 
-      // Bold geometric "GG" letters
       float g1 = sdGlyphG(x + 0.30F, y);
       float g2 = sdGlyphG(x - 0.30F, y);
       float gd = Math.min(g1, g2);
@@ -508,7 +555,6 @@ public class WorldSprays extends Module {
       blendOver(dst, 0xFF080A12, aa(gd - 0.022F, 0.018F) * 0.92F);
       blendOver(dst, lerpColor(0xFFFFFFFF, neonCol, 0.28F), aa(gd, 0.016F));
 
-      // Top highlight bar
       float shine = sdSegment(x, y, -0.45F, 0.39F, 0.45F, 0.39F) - 0.014F;
       blendOver(dst, 0xFFFFFFFF, aa(shine, 0.014F) * 0.55F);
 
@@ -523,13 +569,11 @@ public class WorldSprays extends Module {
          blendOver(dst, 0xFFFFD166, aa(splatD, 0.015F) * 0.85F);
       }
 
-      // Dark royal halo shield
       float shield = sdCircle(x, y + 0.02F, 0.74F);
       blendOver(dst, 0xFFFFB703, (1.0F - smoothstep(0.0F, 0.16F, Math.abs(shield))) * 0.38F);
       blendOver(dst, 0xFF101018, aa(shield, 0.02F) * 0.84F);
       blendOver(dst, lerpColor(0xFFFFD166, 0xFFFB8500, 0.5F - y * 0.5F), (1.0F - smoothstep(0.0F, 0.036F, Math.abs(shield + 0.03F))));
 
-      // 3-point royal crown at top (y: 0.16 .. 0.56)
       float cy = y - 0.22F;
       float crownBase = sdRoundedBox(x, cy + 0.09F, 0.42F, 0.08F, 0.035F);
       float pLeft = sdTriangle(x, cy, -0.42F, -0.02F, -0.14F, -0.02F, -0.34F, 0.30F);
@@ -541,7 +585,6 @@ public class WorldSprays extends Module {
       blendOver(dst, 0xFF1C1304, aa(crown - 0.022F, 0.015F));
       blendOver(dst, goldCol, aa(crown, 0.015F));
 
-      // Crown jewels
       blendOver(dst, 0xFFFF2E63, aa(sdCircle(x, cy + 0.08F, 0.048F), 0.012F));
       blendOver(dst, 0xFF00E5FF, aa(sdCircle(x + 0.23F, cy + 0.08F, 0.036F), 0.012F));
       blendOver(dst, 0xFF00E5FF, aa(sdCircle(x - 0.23F, cy + 0.08F, 0.036F), 0.012F));
@@ -549,7 +592,6 @@ public class WorldSprays extends Module {
       blendOver(dst, 0xFFFFFFFF, aa(sdCircle(x + 0.34F, cy - 0.30F, 0.034F), 0.012F));
       blendOver(dst, 0xFFFFFFFF, aa(sdCircle(x - 0.34F, cy - 0.30F, 0.034F), 0.012F));
 
-      // Bold "EZ" underneath
       float eGlyph = sdGlyphE(x + 0.26F, y + 0.28F);
       float zGlyph = sdGlyphZ(x - 0.24F, y + 0.28F);
       float ez = Math.min(eGlyph, zGlyph);
@@ -568,12 +610,10 @@ public class WorldSprays extends Module {
          blendOver(dst, 0xFFA855F7, aa(splatD, 0.015F) * 0.85F);
       }
 
-      // Outer purple graffiti aura
       float head = sdCircle(x, y - 0.14F, 0.52F);
       float jaw = sdRoundedBox(x, y + 0.36F, 0.30F, 0.22F, 0.09F);
       float skull = Math.min(head, jaw);
 
-      // Paint drips under jaw
       float d1 = sdCapsule(x, y, -0.18F, -0.52F, -0.18F, -0.78F, 0.038F);
       float d2 = sdCapsule(x, y, 0.05F, -0.52F, 0.05F, -0.88F, 0.044F);
       float d3 = sdCapsule(x, y, 0.24F, -0.50F, 0.24F, -0.70F, 0.032F);
@@ -586,7 +626,6 @@ public class WorldSprays extends Module {
       blendOver(dst, lerpColor(0xFFA855F7, 0xFFEC4899, (x + 0.5F) * 0.8F), aa(drips, 0.016F));
       blendOver(dst, bone, aa(skull, 0.018F));
 
-      // Eyes (menacing slightly tilted sockets)
       float exL = x + 0.21F;
       float eyL = y - 0.05F;
       float exR = x - 0.21F;
@@ -595,15 +634,12 @@ public class WorldSprays extends Module {
       float eyeR = sdEllipse(exR * 0.96F - eyR * 0.24F, exR * 0.24F + eyR * 0.96F, 0.145F, 0.165F);
       float eyes = Math.min(eyeL, eyeR);
       blendOver(dst, 0xFF110D1C, aa(eyes, 0.016F));
-      // Glowing neon irises
       blendOver(dst, 0xFFEC4899, aa(sdCircle(x + 0.20F, y - 0.05F, 0.062F), 0.025F) * 0.92F);
       blendOver(dst, 0xFF00F0FF, aa(sdCircle(x - 0.20F, y - 0.05F, 0.062F), 0.025F) * 0.92F);
 
-      // Nose cavity
       float nose = sdTriangle(x, y, -0.07F, -0.24F, 0.07F, -0.24F, 0.0F, -0.07F);
       blendOver(dst, 0xFF110D1C, aa(nose, 0.015F));
 
-      // Teeth slits
       float t1 = sdRoundedBox(x + 0.14F, y + 0.44F, 0.024F, 0.10F, 0.012F);
       float t2 = sdRoundedBox(x, y + 0.44F, 0.024F, 0.11F, 0.012F);
       float t3 = sdRoundedBox(x - 0.14F, y + 0.44F, 0.024F, 0.10F, 0.012F);
@@ -621,7 +657,6 @@ public class WorldSprays extends Module {
       }
 
       float d = sdHeart(x * 0.82F, (y + 0.56F) * 0.82F);
-      // Paint drip
       float drip = sdCapsule(x, y, 0.02F, -0.45F, 0.02F, -0.82F, 0.045F);
       float full = Math.min(d, drip);
 
@@ -630,7 +665,6 @@ public class WorldSprays extends Module {
       int col = lerpColor(0xFFFF6BA9, 0xFFE11D48, Mth.clamp((0.45F - y) * 0.78F, 0.0F, 1.0F));
       blendOver(dst, col, aa(full, 0.018F));
 
-      // Glossy crescent highlight
       float spec = sdEllipse((x + 0.25F) * 0.85F - (y - 0.24F) * 0.52F, (x + 0.25F) * 0.52F + (y - 0.24F) * 0.85F, 0.14F, 0.07F);
       blendOver(dst, 0xFFFFFFFF, aa(spec, 0.02F) * 0.75F);
       blendOver(dst, 0xFFFFFFFF, aa(sdCircle(x + 0.10F, y - 0.36F, 0.036F), 0.014F) * 0.7F);
@@ -646,7 +680,6 @@ public class WorldSprays extends Module {
          blendOver(dst, 0xFFFF6B00, aa(splatD, 0.015F) * 0.85F);
       }
 
-      // Dynamic swaying flame silhouette
       float wave = (float)Math.sin(y * 3.4F) * 0.09F;
       float wx = x - wave * Mth.clamp((y + 0.6F) * 0.7F, 0.0F, 1.0F);
       float outer = sdFlame(wx, y, 0.56F, 1.38F);
@@ -659,15 +692,12 @@ public class WorldSprays extends Module {
       blendOver(dst, 0xFFFFB703, aa(mid, 0.022F));
       blendOver(dst, 0xFFFFF8C9, aa(core, 0.024F));
 
-      // Floating embers
       blendOver(dst, 0xFFFFD166, aa(sdCircle(x - 0.34F, y - 0.56F, 0.042F), 0.016F));
       blendOver(dst, 0xFFFF7A00, aa(sdCircle(x + 0.38F, y - 0.42F, 0.036F), 0.016F));
       blendOver(dst, 0xFFFFFFFF, aa(sdCircle(x + 0.08F, y - 0.76F, 0.032F), 0.016F));
 
       return packFloat(dst);
    }
-
-   // ==================== SDF Primitives ====================
 
    private static float sdCircle(float x, float y, float r) {
       return (float)Math.sqrt(x * x + y * y) - r;
@@ -727,18 +757,18 @@ public class WorldSprays extends Module {
          float dy = y - 0.75F;
          return (float)Math.sqrt(dx * dx + dy * dy) - 0.3535534F;
       }
-      float d1 = (ax) * (ax) + (y - 1.0F) * (y - 1.0F);
+      float d1 = ax * ax + (y - 1.0F) * (y - 1.0F);
       float m = Math.max(ax + y, 0.0F) * 0.5F;
       float d2 = (ax - m) * (ax - m) + (y - m) * (y - m);
       return (float)Math.sqrt(Math.min(d1, d2)) * Math.signum(ax - y);
    }
 
    private static float sdFlame(float x, float y, float width, float height) {
-      float ny = (y + height * 0.45F) / height; // 0 bottom .. 1 tip
+      float ny = (y + height * 0.45F) / height;
       if (ny < 0.0F) {
          return sdEllipse(x, y + height * 0.45F, width, width * 0.65F);
       }
-      float profile = Math.max(0.0F, (1.0F - ny));
+      float profile = Math.max(0.0F, 1.0F - ny);
       float r = width * (float)Math.pow(profile, 0.72) * (float)Math.sin(Math.min(1.0F, ny * 1.4F + 0.35F) * Math.PI * 0.5);
       if (ny > 1.0F) {
          return (float)Math.sqrt(x * x + (y - height * 0.55F) * (y - height * 0.55F));
@@ -814,21 +844,6 @@ public class WorldSprays extends Module {
       dst[1] = (sg * sa + dst[1] * da * (1.0F - sa)) / oa;
       dst[2] = (sb * sa + dst[2] * da * (1.0F - sa)) / oa;
       dst[3] = oa;
-   }
-
-   private static int[] over(float dr, float dg, float db, float da, int srcArgb, float a) {
-      float[] dst = new float[]{dr, dg, db, da};
-      blendOver(dst, srcArgb, a);
-      return new int[]{
-         Mth.clamp(Math.round(dst[3] * 255.0F), 0, 255),
-         Mth.clamp(Math.round(dst[0] * 255.0F), 0, 255),
-         Mth.clamp(Math.round(dst[1] * 255.0F), 0, 255),
-         Mth.clamp(Math.round(dst[2] * 255.0F), 0, 255)
-      };
-   }
-
-   private static int packRaw(int[] c) {
-      return (c[0] << 24) | (c[1] << 16) | (c[2] << 8) | c[3];
    }
 
    private static int packFloat(float[] dst) {

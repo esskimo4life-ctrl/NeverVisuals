@@ -10,6 +10,7 @@ import dev.nevervisuals.base.util.color.ColorUtil;
 import dev.nevervisuals.base.util.other.Instance;
 import dev.nevervisuals.base.util.render.HudStyleRenderer;
 import dev.nevervisuals.implement.features.modules.client.scripts.ScriptsScreen;
+import dev.nevervisuals.implement.features.modules.effects.SprayWheelScreen;
 import dev.nevervisuals.implement.menu.MenuScreen;
 import dev.nevervisuals.implement.menu.pause.NeverPauseScreen;
 import dev.nevervisuals.implement.menu.studio.NeverStudioScreen;
@@ -113,6 +114,7 @@ public class SmoothUI extends Module {
          || screen instanceof NeverPauseScreen
          || screen instanceof NeverStudioScreen
          || screen instanceof ScriptsScreen
+         || screen instanceof SprayWheelScreen
          || screen instanceof ChatScreen;
    }
 

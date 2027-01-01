@@ -43,7 +43,6 @@ import dev.nevervisuals.implement.features.modules.effects.ShootingStars;
 import dev.nevervisuals.implement.features.modules.effects.Souls;
 import dev.nevervisuals.implement.features.modules.effects.killeffects.KillEffectBridge;
 import dev.nevervisuals.implement.features.modules.visuals.BlockHighLight;
-import dev.nevervisuals.implement.features.modules.visuals.LootBeams;
 import dev.nevervisuals.implement.features.modules.visuals.Trajectories;
 import dev.nevervisuals.implement.features.modules.visuals.stylehub.StyleHubSkyRenderer;
 import dev.nevervisuals.implement.features.modules.client.HolyWorldHelper;
@@ -183,10 +182,6 @@ public abstract class WorldRendererMixin {
       Trajectories trajectories = Trajectories.getInstance();
       if (trajectories != null && trajectories.isEnabled()) {
          trajectories.submitWorld(poseStack, collector, camPos);
-      }
-      LootBeams lootBeams = LootBeams.getInstance();
-      if (lootBeams != null && lootBeams.isEnabled()) {
-         lootBeams.submitWorld(poseStack, collector, camPos);
       }
       HitRange hitRange = HitRange.getInstance();
       if (hitRange != null && hitRange.isEnabled()) {

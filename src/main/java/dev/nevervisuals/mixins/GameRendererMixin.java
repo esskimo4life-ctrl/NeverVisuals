@@ -60,17 +60,23 @@ public abstract class GameRendererMixin implements GuiRenderFlusher {
    private void never$onTotemActivation(net.minecraft.world.item.ItemStack stack, CallbackInfo ci) {
       if (stack != null && stack.is(net.minecraft.world.item.Items.TOTEM_OF_UNDYING)) {
          dev.nevervisuals.base.util.render.cosmetics.CustomTotemRenderer.onTotemPop();
+         dev.nevervisuals.implement.features.modules.hud.SessionAchievements.onTotemPop();
       }
    }
 
    @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
    private void onCalculateFov(net.minecraft.client.Camera camera, float f, boolean useFov, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Float> cir) {
+      float mult = 1.0F;
       var zoom = dev.nevervisuals.implement.features.modules.visuals.Zoom.getInstance();
       if (zoom != null && zoom.isEnabled()) {
-         float mult = zoom.getFovMultiplier();
-         if (Math.abs(mult - 1.0F) > 0.001F) {
-            cir.setReturnValue(cir.getReturnValue() * mult);
-         }
+         mult *= zoom.getFovMultiplier();
+      }
+      var dynCam = dev.nevervisuals.implement.features.modules.visuals.DynamicCamera.getInstance();
+      if (dynCam != null && dynCam.isEnabled()) {
+         mult *= dynCam.getFovMultiplier();
+      }
+      if (Math.abs(mult - 1.0F) > 0.001F) {
+         cir.setReturnValue(cir.getReturnValue() * mult);
       }
    }
 
@@ -98,6 +104,10 @@ public abstract class GameRendererMixin implements GuiRenderFlusher {
 
    @Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
    private void onBobHurt(PoseStack poseStack, float partialTick, CallbackInfo ci) {
+      var dynCam = dev.nevervisuals.implement.features.modules.visuals.DynamicCamera.getInstance();
+      if (dynCam != null && dynCam.isEnabled()) {
+         dynCam.applyViewPhysics(poseStack, partialTick);
+      }
       NoRender noRender = NoRender.getInstance();
       if (noRender != null && noRender.shouldCancel("HurtCam")) {
          ci.cancel();

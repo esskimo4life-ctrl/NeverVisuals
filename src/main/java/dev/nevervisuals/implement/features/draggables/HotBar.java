@@ -64,7 +64,13 @@ public class HotBar extends AbstractDraggable {
       net.minecraft.world.entity.player.Inventory inventory = Objects.requireNonNull(mc.player).getInventory();
       ItemStack offHand = mc.player.getOffhandItem();
       float scale = this.getDraggableScale();
-      this.selectItemX = MathUtil.interpolateSmooth(1.0, this.selectItemX, inventory.getSelectedSlot() * 20);
+      var smoothHb = dev.nevervisuals.implement.features.modules.hud.SmoothHotbar.getInstance();
+      boolean useSmooth = smoothHb != null && smoothHb.isEnabled();
+      if (useSmooth) {
+         this.selectItemX = smoothHb.stepSlotX(inventory.getSelectedSlot());
+      } else {
+         this.selectItemX = MathUtil.interpolateSmooth(1.0, this.selectItemX, inventory.getSelectedSlot() * 20);
+      }
       boolean modern = ModernHudStyle.active();
       this.setX((mc.getWindow().getGuiScaledWidth() - this.getWidth()) / 2);
       this.setY(Math.round(mc.getWindow().getGuiScaledHeight() - 5 - this.getHeight() / 2.0F - this.getHeight() / 2.0F * scale));
@@ -73,12 +79,21 @@ public class HotBar extends AbstractDraggable {
       int selAcc = HudStyleRenderer.getAccentColor();
       HudStyleRenderer.drawPanel(matrix, this.getX() - 1.0F, this.getY() - 1.0F, this.getWidth() + 2.0F, 24.0F, panelRound);
       float selX = this.getX() + this.selectItemX + 1.0F;
+      if (useSmooth && smoothHb.accentGlow.isValue()) {
+         rectangle.render(
+            ShapeProperties.create(matrix, selX - 1.5F, this.getY() - 0.5F, 23.0F, 23.0F)
+               .round(6.5F)
+               .softness(0.5F)
+               .color(ColorUtil.multAlpha(selAcc, 0.28F))
+               .build()
+         );
+      }
       // Clean borderless soft accent highlight + bottom indicator pill
       rectangle.render(
          ShapeProperties.create(matrix, selX, this.getY() + 1.0F, 20.0F, 20.0F)
             .round(5.5F)
             .softness(0.3F)
-            .color(ColorUtil.multAlpha(selAcc, 0.24F))
+            .color(ColorUtil.multAlpha(selAcc, useSmooth && smoothHb.accentGlow.isValue() ? 0.30F : 0.24F))
             .build()
       );
       rectangle.render(
@@ -128,8 +143,9 @@ public class HotBar extends AbstractDraggable {
                   for (int i = 0; i < 9; i++) {
                      ItemStack stack = (ItemStack)inventory.getNonEquipmentItems().get(i);
                      if (!stack.isEmpty()) {
+                        float popY = useSmooth ? smoothHb.getSlotPopOffset(i) : 0.0F;
                         context.pose().pushMatrix();
-                        context.pose().translate(hotbarX + i * 20 + 2.0F + 1.0F, hotbarY + 1.0F);
+                        context.pose().translate(hotbarX + i * 20 + 2.0F + 1.0F, hotbarY + 1.0F + popY);
                         context.renderItem(stack, 0, 0);
                         context.renderItemDecorations(mc.font, stack, 0, 0);
                         if (maceEnabled && stack.is(net.minecraft.world.item.Items.MACE) && (!maceMod.onlyWhenHeld.isValue() || i == selectedSlot)) {
