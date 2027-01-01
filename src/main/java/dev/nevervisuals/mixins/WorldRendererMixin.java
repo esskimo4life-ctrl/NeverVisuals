@@ -172,6 +172,11 @@ public abstract class WorldRendererMixin {
       if (shootingStars != null && shootingStars.isEnabled()) {
          shootingStars.submitWorld(poseStack, collector, camPos);
       }
+      dev.nevervisuals.implement.features.modules.effects.WorldSprays worldSprays =
+         dev.nevervisuals.implement.features.modules.effects.WorldSprays.getInstance();
+      if (worldSprays != null && worldSprays.isEnabled()) {
+         worldSprays.submitWorld(poseStack, collector, camPos);
+      }
       KillEffectBridge.submitEntities(poseStack, collector, state.cameraRenderState);
       StormLightningRenderer.tickAndSubmit(poseStack, collector, camPos);
       PhysicalSnowMeshRenderer.submitWorld(poseStack, collector, camPos);

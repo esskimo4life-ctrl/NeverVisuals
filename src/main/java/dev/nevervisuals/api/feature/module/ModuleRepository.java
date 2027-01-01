@@ -125,6 +125,7 @@ public class ModuleRepository {
          new NoRender(),
          new SeeInvisibles(),
          new ShulkerViewer(),
+         new dev.nevervisuals.implement.features.modules.visuals.SmoothUI(),
          new dev.nevervisuals.implement.features.modules.visuals.StyleHub(),
          new dev.nevervisuals.implement.features.modules.visuals.SwingEditor(),
          new TargetRender(),
@@ -151,6 +152,7 @@ public class ModuleRepository {
          new ThunderShatter(),
          new TntTimer(),
          new Trails(),
+         new dev.nevervisuals.implement.features.modules.effects.WorldSprays(),
 
          // WORLD
          new Atmosphere(),
@@ -188,6 +190,7 @@ public class ModuleRepository {
          new Keystrokes(),
          new dev.nevervisuals.implement.features.modules.hud.Keybinds(),
          new dev.nevervisuals.implement.features.modules.hud.MaceIndicator(),
+         new dev.nevervisuals.implement.features.modules.hud.NeverMinimap(),
          new NowPlaying(),
          new PlayerInfo(),
          new Potions(),

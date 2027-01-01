@@ -41,7 +41,8 @@ public class DraggableRepository {
          new dev.nevervisuals.implement.features.draggables.Keybinds(),
          new NowPlaying(),
          new dev.nevervisuals.implement.features.draggables.DynamicIsland(),
-         new dev.nevervisuals.implement.features.draggables.HolyWorldEvents()
+         new dev.nevervisuals.implement.features.draggables.HolyWorldEvents(),
+         new dev.nevervisuals.implement.features.draggables.NeverMinimap()
       );
    }
 

@@ -16,6 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import dev.nevervisuals.implement.features.modules.client.AuctionHelper;
 import dev.nevervisuals.implement.features.modules.client.AuctionPrices;
 import dev.nevervisuals.implement.features.modules.client.ItemScroller;
+import dev.nevervisuals.implement.features.modules.visuals.SmoothUI;
+import dev.nevervisuals.mixins.accessor.ContainerScreenAccessor;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -43,6 +45,10 @@ public abstract class AbstractContainerScreenMixin {
       at = @At("HEAD")
    )
    private void onExtractSlot(GuiGraphics context, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
+      SmoothUI smoothUI = SmoothUI.getInstance();
+      if (smoothUI != null && smoothUI.isEnabled()) {
+         smoothUI.onRenderSlot((AbstractContainerScreen<?>)(Object)this, context, slot, slot.x, slot.y);
+      }
       AuctionHelper helper = AuctionHelper.getInstance();
       if (helper != null && helper.isEnabled()) {
          helper.renderSlotHighlight((AbstractContainerScreen<?>)(Object)this, context, slot, slot.x, slot.y);
@@ -86,9 +92,23 @@ public abstract class AbstractContainerScreenMixin {
 
    @Inject(method = "render", at = @At("RETURN"))
    private void never$scrollItems(GuiGraphics context, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+      AbstractContainerScreen<?> self = (AbstractContainerScreen<?>)(Object)this;
+      SmoothUI smoothUI = SmoothUI.getInstance();
+      if (smoothUI != null) {
+         smoothUI.onRenderContainerEnd(
+            self,
+            context,
+            this.leftPos,
+            this.topPos,
+            this.imageWidth,
+            ((ContainerScreenAccessor)self).never$getImageHeight(),
+            mouseX,
+            mouseY
+         );
+      }
       AuctionHelper helper = AuctionHelper.getInstance();
       if (helper != null && helper.isEnabled()) {
-         helper.renderBestBanner((AbstractContainerScreen<?>)(Object)this, context, this.leftPos, this.topPos, this.imageWidth);
+         helper.renderBestBanner(self, context, this.leftPos, this.topPos, this.imageWidth);
       }
       AuctionPrices prices = AuctionPrices.getInstance();
       if (prices != null && prices.isEnabled()) {

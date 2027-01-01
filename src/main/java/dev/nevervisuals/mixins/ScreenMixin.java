@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import dev.nevervisuals.implement.features.modules.visuals.ShulkerViewer;
+import dev.nevervisuals.implement.features.modules.visuals.SmoothUI;
 import dev.nevervisuals.implement.menu.MenuScreen;
 import dev.nevervisuals.implement.menu.pause.NeverPauseScreen;
 import dev.nevervisuals.implement.menu.title.NeverTitleScreen;
@@ -20,12 +21,21 @@ public class ScreenMixin {
    private void settingsForMenuScreen(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
       if ((Object)this instanceof MenuScreen || (Object)this instanceof NeverTitleScreen || (Object)this instanceof NeverPauseScreen) {
          ci.cancel();
+         return;
+      }
+      SmoothUI smoothUI = SmoothUI.getInstance();
+      if (smoothUI != null && smoothUI.isEnabled()) {
+         smoothUI.onRenderBackgroundHead((Screen)(Object)this, context, mouseX, mouseY, delta, ci);
       }
    }
 
    @Inject(method = "renderWithTooltipAndSubtitles", at = @At("RETURN"))
    private void never$renderShulkerPreview(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
       Screen self = (Screen)(Object)this;
+      SmoothUI smoothUI = SmoothUI.getInstance();
+      if (smoothUI != null) {
+         smoothUI.onRenderScreenEnd(self, context);
+      }
       if (self instanceof AbstractContainerScreen<?> container) {
          Slot hovered = ((ContainerScreenAccessor)container).never$getHoveredSlot();
          if (hovered != null && hovered.hasItem()) {
