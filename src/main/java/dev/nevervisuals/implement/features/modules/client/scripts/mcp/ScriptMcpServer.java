@@ -13,8 +13,13 @@ import dev.nevervisuals.implement.features.modules.client.scripts.ScriptManager;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Lightweight built-in MCP (Streamable HTTP JSON-RPC 2.0) server on 127.0.0.1
@@ -24,7 +29,9 @@ import java.util.List;
 public final class ScriptMcpServer {
    private static final Gson GSON = new Gson();
    private static final ScriptMcpServer INSTANCE = new ScriptMcpServer();
+   private static final int MAX_BODY_BYTES = 1024 * 1024;
 
+   private final String authToken = generateToken();
    private volatile HttpServer server;
    private volatile int port = 25590;
    private volatile boolean running = false;
@@ -47,6 +54,16 @@ public final class ScriptMcpServer {
 
    public String getUrl() {
       return "http://127.0.0.1:" + this.port + "/mcp";
+   }
+
+   public String getAuthToken() {
+      return this.authToken;
+   }
+
+   private static String generateToken() {
+      byte[] bytes = new byte[32];
+      new SecureRandom().nextBytes(bytes);
+      return HexFormat.of().formatHex(bytes);
    }
 
    public String getConnectedClient() {
@@ -92,35 +109,157 @@ public final class ScriptMcpServer {
 
    public String getConnectionCommand(String client) {
       String url = getUrl();
+      String tok = this.authToken;
       return switch (client) {
-         case "Claude Code" -> "claude mcp add --transport http nevervisuals " + url;
-         case "Codex" -> "codex mcp add nevervisuals --url " + url;
-         case "Antigravity" -> "{\"mcpServers\":{\"nevervisuals\":{\"serverUrl\":\"" + url + "\"}}}";
-         case "Cursor" -> "{\"mcpServers\":{\"nevervisuals\":{\"url\":\"" + url + "\"}}}";
-         case "VS Code" -> "{\"servers\":{\"nevervisuals\":{\"type\":\"http\",\"url\":\"" + url + "\"}}}";
-         case "LM Studio" -> "{\"mcpServers\":{\"nevervisuals\":{\"url\":\"" + url + "\"}}}";
-         default -> url;
+         case "Claude Code" -> "claude mcp add --transport http --header \"Authorization: Bearer " + tok + "\" nevervisuals " + url;
+         case "Codex" -> "[mcp_servers.nevervisuals]\nurl = \"" + url + "\"\nhttp_headers = { Authorization = \"Bearer " + tok + "\" }";
+         case "Antigravity" -> "{\"mcpServers\":{\"nevervisuals\":{\"serverUrl\":\"" + url + "\",\"headers\":{\"Authorization\":\"Bearer " + tok + "\"}}}}";
+         case "Cursor" -> "{\"mcpServers\":{\"nevervisuals\":{\"url\":\"" + url + "\",\"headers\":{\"Authorization\":\"Bearer " + tok + "\"}}}}";
+         case "VS Code" -> "{\"servers\":{\"nevervisuals\":{\"type\":\"http\",\"url\":\"" + url + "\",\"headers\":{\"Authorization\":\"Bearer " + tok + "\"}}}}";
+         case "LM Studio" -> "{\"mcpServers\":{\"nevervisuals\":{\"url\":\"" + url + "\",\"headers\":{\"Authorization\":\"Bearer " + tok + "\"}}}}";
+         default -> url + "  (Authorization: Bearer " + tok + ")";
       };
+   }
+
+   private static boolean isLoopbackHost(String host) {
+      if (host == null || host.isBlank()) {
+         return false;
+      }
+      String normalized = host.trim().toLowerCase(Locale.ROOT);
+      if (normalized.startsWith("[") && normalized.endsWith("]")) {
+         normalized = normalized.substring(1, normalized.length() - 1);
+      }
+      return "127.0.0.1".equals(normalized) || "localhost".equals(normalized) || "::1".equals(normalized);
+   }
+
+   private static boolean isAllowedHost(String hostHeader) {
+      if (hostHeader == null || hostHeader.isBlank()) {
+         return false;
+      }
+      String h = hostHeader.trim();
+      if (h.startsWith("[")) {
+         int close = h.indexOf(']');
+         if (close < 0) return false;
+         String rest = h.substring(close + 1);
+         if (!rest.isEmpty() && !rest.matches(":\\d+")) return false;
+         return isLoopbackHost(h.substring(0, close + 1));
+      }
+      int colon = h.lastIndexOf(':');
+      if (colon >= 0) {
+         if (h.indexOf(':') != colon) return false;
+         String portPart = h.substring(colon + 1);
+         if (!portPart.matches("\\d+")) return false;
+         h = h.substring(0, colon);
+      }
+      return isLoopbackHost(h);
+   }
+
+   private static boolean isAllowedOrigin(String originHeader) {
+      if (originHeader == null || originHeader.isBlank()) {
+         return true;
+      }
+      try {
+         URI uri = URI.create(originHeader.trim());
+         String scheme = uri.getScheme();
+         if (scheme == null || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))) {
+            return false;
+         }
+         return isLoopbackHost(uri.getHost());
+      } catch (Exception ignored) {
+         return false;
+      }
+   }
+
+   private boolean isAuthorized(HttpExchange ex) {
+      String header = ex.getRequestHeaders().getFirst("Authorization");
+      if (header == null || header.length() <= 7) {
+         return false;
+      }
+      if (!header.regionMatches(true, 0, "Bearer ", 0, 7)) {
+         return false;
+      }
+      String provided = header.substring(7).trim();
+      return MessageDigest.isEqual(
+         this.authToken.getBytes(StandardCharsets.UTF_8),
+         provided.getBytes(StandardCharsets.UTF_8)
+      );
+   }
+
+   private static void sendError(HttpExchange ex, int status, int code, String message) throws Exception {
+      JsonObject err = new JsonObject();
+      err.addProperty("code", code);
+      err.addProperty("message", message == null ? "Error" : message);
+      JsonObject resp = new JsonObject();
+      resp.addProperty("jsonrpc", "2.0");
+      resp.add("error", err);
+      sendJson(ex, status, GSON.toJson(resp));
+   }
+
+   private static byte[] readBodyLimited(InputStream is, int maxBytes) throws Exception {
+      byte[] buf = new byte[8192];
+      int total = 0;
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      int read;
+      while ((read = is.read(buf)) != -1) {
+         total += read;
+         if (total > maxBytes) {
+            return null;
+         }
+         out.write(buf, 0, read);
+      }
+      return out.toByteArray();
    }
 
    private void handleMcp(HttpExchange ex) {
       try {
-         ex.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
-         ex.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type, Accept, Mcp-Session-Id");
-         ex.getResponseHeaders().set("Access-Control-Allow-Methods", "POST, GET, OPTIONS");
-         if ("OPTIONS".equalsIgnoreCase(ex.getRequestMethod())) {
+         String hostHeader = ex.getRequestHeaders().getFirst("Host");
+         if (!isAllowedHost(hostHeader)) {
+            sendError(ex, 403, -32003, "Forbidden host");
+            return;
+         }
+
+         String originHeader = ex.getRequestHeaders().getFirst("Origin");
+         if (!isAllowedOrigin(originHeader)) {
+            sendError(ex, 403, -32003, "Forbidden origin");
+            return;
+         }
+
+         if (originHeader != null && !originHeader.isBlank()) {
+            ex.getResponseHeaders().set("Access-Control-Allow-Origin", originHeader.trim());
+            ex.getResponseHeaders().set("Vary", "Origin");
+            ex.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization, Mcp-Session-Id");
+            ex.getResponseHeaders().set("Access-Control-Allow-Methods", "POST, GET, OPTIONS");
+         }
+
+         String httpMethod = ex.getRequestMethod();
+         if ("OPTIONS".equalsIgnoreCase(httpMethod)) {
             ex.sendResponseHeaders(204, -1);
             return;
          }
-         if ("GET".equalsIgnoreCase(ex.getRequestMethod())) {
+         if (!"GET".equalsIgnoreCase(httpMethod) && !"POST".equalsIgnoreCase(httpMethod)) {
+            ex.getResponseHeaders().set("Allow", "GET, POST, OPTIONS");
+            sendError(ex, 405, -32600, "Method not allowed");
+            return;
+         }
+         if (!isAuthorized(ex)) {
+            ex.getResponseHeaders().set("WWW-Authenticate", "Bearer");
+            sendError(ex, 401, -32001, "Unauthorized");
+            return;
+         }
+         if ("GET".equalsIgnoreCase(httpMethod)) {
             sendJson(ex, 200, "{\"name\":\"NeverVisuals-Scripts\",\"status\":\"ok\"}");
             return;
          }
 
-         String body;
+         byte[] rawBody;
          try (InputStream is = ex.getRequestBody()) {
-            body = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+            rawBody = readBodyLimited(is, MAX_BODY_BYTES);
          }
+         if (rawBody == null) {
+            sendError(ex, 413, -32600, "Request body too large");
+            return;
+         }
+         String body = new String(rawBody, StandardCharsets.UTF_8);
          JsonObject req = JsonParser.parseString(body).getAsJsonObject();
          String method = req.has("method") ? req.get("method").getAsString() : "";
          JsonElement id = req.get("id");
@@ -154,7 +293,7 @@ public final class ScriptMcpServer {
          sendJson(ex, 200, GSON.toJson(resp));
       } catch (Exception e) {
          try {
-            sendJson(ex, 400, "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"" + e.getMessage() + "\"}}");
+            sendError(ex, 400, -32700, e.getMessage());
          } catch (Exception ignored) {
          }
       }
@@ -174,7 +313,7 @@ public final class ScriptMcpServer {
       res.add("capabilities", caps);
       JsonObject info = new JsonObject();
       info.addProperty("name", "NeverVisuals-Scripts");
-      info.addProperty("version", "1.1.46");
+      info.addProperty("version", "1.1.47");
       res.add("serverInfo", info);
       return res;
    }

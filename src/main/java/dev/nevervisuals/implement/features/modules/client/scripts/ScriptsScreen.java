@@ -736,15 +736,17 @@ public class ScriptsScreen extends NeverStyledScreen {
       df.drawLeftInRow(m, truncate(cmd, 80), x + 10.0F, cy + 5.0F, 16.0F, p.accent);
       boolean copiedCmd = System.currentTimeMillis() < this.copiedFeedbackMs && this.mcpClient.equals(this.copiedLabel);
       this.drawPillButton(m, p, x + 10.0F, cy + 22.0F, 140.0F, 18.0F, copiedCmd ? "✓ Скопировано" : "Скопировать команду", true, false, () -> {
-         if (!mcp.isRunning()) mcp.start();
          copyToClipboard(cmd, this.mcpClient);
+         if (!mcp.isRunning()) {
+            showToast("Команда скопирована (нажми «Запустить» для старта MCP)");
+         }
       });
 
       // 3-step guide + sample prompt
       cy += 58.0F;
       bf.drawString(m, "Как подключить (3 шага):", x, cy, p.textPrimary);
       cy += 14.0F;
-      df.drawString(m, "1. Нажми «Скопировать команду» (сервер запустится сам).", x, cy, p.textSecondary); cy += 13.0F;
+      df.drawString(m, "1. Нажми «Запустить», затем «Скопировать команду» (с токеном доступа).", x, cy, p.textSecondary); cy += 13.0F;
       df.drawString(m, "2. Вставь её в свой ИИ (Claude Code / Antigravity / Codex / Cursor / Termux).", x, cy, p.textSecondary); cy += 13.0F;
       df.drawString(m, "3. Попроси обычными словами — ИИ напишет код, проверит ошибки и включит скрипт.", x, cy, p.textSecondary); cy += 20.0F;
 
