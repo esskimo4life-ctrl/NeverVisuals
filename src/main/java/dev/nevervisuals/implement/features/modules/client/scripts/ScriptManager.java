@@ -201,6 +201,7 @@ public final class ScriptManager {
       File dir = scriptsDir();
       File[] files = dir.listFiles((d, name) -> name.toLowerCase(Locale.ROOT).endsWith(".lua"));
       if (files == null || files.length == 0) {
+         ScriptBridgeModule.syncAll();
          return;
       }
       java.util.Arrays.sort(files, Comparator.comparing(File::getName));

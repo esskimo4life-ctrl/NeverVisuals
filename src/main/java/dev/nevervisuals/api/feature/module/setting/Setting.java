@@ -12,8 +12,18 @@ public class Setting {
    private Supplier<Boolean> visible;
    private static Consumer<Setting> globalChangeListener;
    private boolean saveToConfig = true;
+   private boolean literal = false;
    private transient String cachedAutoKeyName;
    private transient String cachedAutoKeyDesc;
+
+   public Setting literal() {
+      this.literal = true;
+      return this;
+   }
+
+   public boolean isLiteral() {
+      return this.literal;
+   }
 
    public Setting(String nameKey) {
       this.nameKey = nameKey;
@@ -30,6 +40,9 @@ public class Setting {
    }
 
    public String getName() {
+      if (this.literal) {
+         return this.nameKey;
+      }
       if (this.nameKey.contains(".")) {
          String translated = LocalizationManager.getInstance().get(this.nameKey);
          return translated.equals(this.nameKey) ? this.nameKey : translated;
@@ -55,6 +68,9 @@ public class Setting {
    public String getDescription() {
       if (this.descriptionKey == null || this.descriptionKey.isEmpty()) {
          return "";
+      }
+      if (this.literal) {
+         return this.descriptionKey;
       }
 
       if (this.descriptionKey.contains(".")) {

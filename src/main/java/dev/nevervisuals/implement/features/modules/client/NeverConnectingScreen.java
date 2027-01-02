@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Random;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.GenericMessageScreen;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.screens.ProgressScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -78,10 +79,14 @@ public class NeverConnectingScreen extends Module {
       return screen instanceof ConnectScreen
          || screen instanceof ProgressScreen
          || screen instanceof LevelLoadingScreen
+         || screen instanceof GenericMessageScreen
          || screen instanceof PreviewScreen;
    }
 
    public void renderBackdrop(Screen screen, GuiGraphics context) {
+      if (mc != null && mc.gameRenderer instanceof dev.nevervisuals.base.util.render.compat.GuiRenderFlusher flusher) {
+         flusher.never$flushExtractedGui();
+      }
       long now = System.nanoTime();
       if (this.trackedScreen != screen) {
          this.trackedScreen = screen;
@@ -104,7 +109,12 @@ public class NeverConnectingScreen extends Module {
       int botG = Math.min(255, 9 + (((accent >> 8) & 0xFF) / 16));
       int botB = Math.min(255, 16 + ((accent & 0xFF) / 12));
       int botCol = (0xFF << 24) | (botR << 16) | (botG << 8) | botB;
-      context.fillGradient(0, 0, sw, sh, topCol, botCol);
+      // Draw immediate GL gradient (never deferred fillGradient which flushes ON TOP of GL draws!)
+      rectangle.render(
+         ShapeProperties.create(matrix, 0.0F, 0.0F, sw, sh)
+            .color(botCol, topCol, botCol, topCol)
+            .build()
+      );
 
       // Subtle breathing radial accent aura
       float pulse = 0.85F + 0.15F * (float)Math.sin(elapsedSec * 2.1F);
@@ -207,6 +217,8 @@ public class NeverConnectingScreen extends Module {
                label = srv.ip;
             } else if (screen instanceof LevelLoadingScreen) {
                label = "Загрузка мира";
+            } else if (screen instanceof GenericMessageScreen) {
+               label = "Подождите...";
             } else {
                label = "Подключение к серверу";
             }
@@ -245,7 +257,7 @@ public class NeverConnectingScreen extends Module {
          String timer = String.format(Locale.ROOT, "%02d:%04.1f", mins, secs);
          subFont.drawLeftInRow(matrix, timer, barX, cardY + 102.0F, 14.0F, UiPalette.withAlpha(0xFF9EA2B8, fade));
       }
-      String verText = "NeverVisuals 1.1.46";
+      String verText = "NeverVisuals 1.1.47";
       titleFont.drawLeftInRow(matrix, verText, barX + barW - titleFont.getStringWidth(verText), cardY + 102.0F, 14.0F, UiPalette.withAlpha(accent, 0.85F * fade));
 
       if (screen instanceof PreviewScreen) {

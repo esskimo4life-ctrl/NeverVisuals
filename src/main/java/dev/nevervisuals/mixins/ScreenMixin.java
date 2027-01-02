@@ -1,5 +1,7 @@
 package dev.nevervisuals.mixins;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -19,21 +21,41 @@ import dev.nevervisuals.mixins.accessor.ContainerScreenAccessor;
 
 @Mixin(Screen.class)
 public class ScreenMixin {
+   @WrapOperation(
+      method = "renderWithTooltipAndSubtitles",
+      at = @At(
+         value = "INVOKE",
+         target = "Lnet/minecraft/client/gui/screens/Screen;renderBackground(Lnet/minecraft/client/gui/GuiGraphics;IIF)V"
+      )
+   )
+   private void never$interceptRenderBackground(Screen instance, GuiGraphics context, int mouseX, int mouseY, float delta, Operation<Void> original) {
+      if (instance instanceof MenuScreen || instance instanceof NeverTitleScreen || instance instanceof NeverPauseScreen || instance instanceof SprayWheelScreen) {
+         return;
+      }
+      NeverConnectingScreen conn = NeverConnectingScreen.getInstance();
+      if (conn != null && conn.isEnabled() && NeverConnectingScreen.isTargetScreen(instance)) {
+         conn.renderBackdrop(instance, context);
+         return;
+      }
+      original.call(new Object[]{instance, context, mouseX, mouseY, delta});
+   }
+
    @Inject(method = "renderBackground", at = @At("HEAD"), cancellable = true)
    private void settingsForMenuScreen(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-      if ((Object)this instanceof MenuScreen || (Object)this instanceof NeverTitleScreen || (Object)this instanceof NeverPauseScreen || (Object)this instanceof SprayWheelScreen) {
+      Screen self = (Screen)(Object)this;
+      if (self instanceof MenuScreen || self instanceof NeverTitleScreen || self instanceof NeverPauseScreen || self instanceof SprayWheelScreen) {
          ci.cancel();
          return;
       }
       NeverConnectingScreen conn = NeverConnectingScreen.getInstance();
-      if (conn != null && conn.isEnabled() && NeverConnectingScreen.isTargetScreen((Screen)(Object)this)) {
-         conn.renderBackdrop((Screen)(Object)this, context);
+      if (conn != null && conn.isEnabled() && NeverConnectingScreen.isTargetScreen(self)) {
+         conn.renderBackdrop(self, context);
          ci.cancel();
          return;
       }
       SmoothUI smoothUI = SmoothUI.getInstance();
       if (smoothUI != null && smoothUI.isEnabled()) {
-         smoothUI.onRenderBackgroundHead((Screen)(Object)this, context, mouseX, mouseY, delta, ci);
+         smoothUI.onRenderBackgroundHead(self, context, mouseX, mouseY, delta, ci);
       }
    }
 

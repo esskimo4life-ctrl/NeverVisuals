@@ -170,10 +170,16 @@ public final class StudioKillPreview {
       float grow = (float)Math.min(1.0, t / 0.22);
       ctx.submitQuads((p, vc) -> {
          Matrix4f m = p.pose();
-         KillMeshHelper.emitShadedBox(m, vc, 0, 1.05 * grow, 0, 0.52, 1.05 * grow, 0.52, 0, sec * 0.4, 0, 0x7CE8FF, 0.72, 24, 0.7, 0.3, 1.0);
+         // Use faceted hexagonal ice crystals matching in-game FREEZE!
+         KillMeshHelper.emitHexCrystal(m, vc, 0, 0.0, 0, 0, 1, 0, 2.25 * grow, 0.54, 0x7CE8FF, 0.88, 28, 0.8, 0.35, 1.0);
          for (int i = 0; i < 6; i++) {
-            double a = i * (Math.PI * 2.0 / 6.0) + sec * 0.2;
-            KillMeshHelper.emitShadedBox(m, vc, Math.cos(a) * 0.65, 0.55 * grow, Math.sin(a) * 0.65, 0.14, 0.55 * grow, 0.14, Math.sin(a) * 0.3, a, Math.cos(a) * 0.3, 0xB8F0FF, 0.82, 24, 0.6, 0.25, 1.0);
+            double a = i * (Math.PI * 2.0 / 6.0) + sec * 0.15;
+            double tilt = 0.42;
+            KillMeshHelper.emitHexCrystal(
+               m, vc, Math.cos(a) * 0.55, 0.0, Math.sin(a) * 0.55,
+               Math.cos(a) * Math.sin(tilt), Math.cos(tilt), Math.sin(a) * Math.sin(tilt),
+               1.25 * grow, 0.20, 0xB8F0FF, 0.90, 28, 0.75, 0.30, 1.0
+            );
          }
       });
    }
@@ -182,14 +188,7 @@ public final class StudioKillPreview {
       double impactAt = 0.35;
       double y = t < impactAt ? 4.8 * (1.0 - (t / impactAt) * (t / impactAt)) : Math.max(0.0, Math.sin((t - impactAt) * 14.0) * 0.16 * (1.0 - t));
       ctx.submitQuads((p, vc) -> {
-         Matrix4f m = p.pose();
-         KillMeshHelper.emitShadedBox(m, vc, 0, y + 0.92, 0, 0.95, 0.26, 0.75, 0, 0.3, 0, 0x18181D, 1.0, 28, 0.6, 0.2, 1.0);
-         KillMeshHelper.emitShadedBox(m, vc, 0, y + 0.88, 0.78, 0.88, 0.08, 0.16, 0, 0.3, 0, 0xF8FAFC, 1.0, 20, 0.4, 0.2, 1.0);
-         for (int sx : new int[]{-1, 1}) {
-            for (int sz : new int[]{-1, 1}) {
-               KillMeshHelper.emitShadedBox(m, vc, sx * 0.72, y + 0.36, sz * 0.52, 0.07, 0.36, 0.07, 0, 0.3, 0, 0x111216, 1.0, 14, 0.3, 0.1, 1.0);
-            }
-         }
+         EffectModels.piano(p.pose(), vc, 0.0, y, 0.0, 0.32, 1.0, 1.0, 0.0, 1.0, 1.0, sec);
       });
       if (t >= impactAt) {
          ctx.submitEnergyQuads((p, vc) -> {
@@ -204,13 +203,8 @@ public final class StudioKillPreview {
 
    private static void renderTornadoPreview(EffectRenderContext ctx, double t, double sec, int rgb) {
       ctx.submitEnergyQuads((p, vc) -> {
-         Matrix4f m = p.pose();
-         for (int k = 0; k < 10; k++) {
-            double y = 0.2 + k * 0.38;
-            double rad = 0.35 + k * 0.16;
-            double sx = Math.sin(sec * 3.0 + k * 0.6) * 0.18;
-            KillMeshHelper.emitFlatRing(m, vc, sx, y, 0, rad * 0.72, rad, 24, rgb, 0.55 + k * 0.03, sec * (4.0 - k * 0.25) + k);
-         }
+         EffectModels.funnel(p.pose(), vc, new Vec3(0.0, 0.0, 0.0), sec, 0.95, rgb);
+         KillMeshHelper.emitFlatRing(p.pose(), vc, 0.0, 0.06, 0.0, 0.25, 1.85, 32, rgb, 0.65, sec * 3.2);
       });
    }
 

@@ -12,7 +12,7 @@ import org.joml.Vector3f;
 /**
  * Shared PBR lighting, 3D mesh builders (POSITION_COLOR + NEW_ENTITY), and terrain-colliding debris physics.
  */
-final class KillMeshHelper {
+public final class KillMeshHelper {
    static final int FULL_BRIGHT = 15728880;
    static final double TAU = Math.PI * 2.0;
    static final Vec3 SUN_DIR = new Vec3(0.35, 0.88, 0.30).normalize();
@@ -134,6 +134,49 @@ final class KillMeshHelper {
       return (Math.clamp(r, 0, 255) << 16) | (Math.clamp(g, 0, 255) << 8) | Math.clamp(bl, 0, 255);
    }
 
+   /**
+    * Renders an articulated translucent ghostly Minecraft player silhouette
+    * (head, torso, angled arms, trailing legs — NO crude spheres!).
+    */
+   public static void emitGhostPlayerSilhouette(
+      Matrix4f mat, VertexConsumer vc,
+      double ox, double floorY, double oz,
+      double yaw, double scale,
+      int primaryRgb, int rimRgb, double alpha, double sec
+   ) {
+      if (alpha <= 0.01 || scale <= 0.01) {
+         return;
+      }
+      double sway = Math.sin(sec * 2.4) * 0.06;
+      double armRaise = -0.32 + Math.sin(sec * 2.8) * 0.12;
+      double legTrail = 0.18 + Math.cos(sec * 2.6) * 0.08;
+      double c = Math.cos(yaw), s = Math.sin(yaw);
+
+      // Helper coordinates rotated by yaw
+      java.util.function.BiConsumer<double[], Integer> part = (args, col) -> {
+         double lx = args[0] * scale, ly = args[1] * scale, lz = args[2] * scale;
+         double wx = ox + lx * c + lz * s;
+         double wz = oz - lx * s + lz * c;
+         emitShadedBox(
+            mat, vc, wx, floorY + ly, wz,
+            args[3] * scale, args[4] * scale, args[5] * scale,
+            args[6], yaw, args[7],
+            col, alpha * args[8], 22, 0.55, 0.45, 1.0
+         );
+      };
+
+      // Head (0.50 x 0.50 x 0.50) + subtle bright inner face core
+      part.accept(new double[]{0.0, 1.56, 0.0, 0.24, 0.24, 0.24, sway * 0.5, sway * 0.3, 0.92}, rimRgb);
+      // Torso (0.50 x 0.75 x 0.25)
+      part.accept(new double[]{0.0, 0.98, 0.0, 0.24, 0.35, 0.12, 0.04, 0.0, 0.84}, primaryRgb);
+      // Left & right arms angled softly outward and gently lifted
+      part.accept(new double[]{-0.38, 1.00, 0.02, 0.11, 0.34, 0.11, armRaise, -0.26, 0.76}, primaryRgb);
+      part.accept(new double[]{0.38, 1.00, 0.02, 0.11, 0.34, 0.11, armRaise, 0.26, 0.76}, primaryRgb);
+      // Trailing translucent legs drifting slightly back as soul ascends
+      part.accept(new double[]{-0.13, 0.34, -0.06, 0.11, 0.33, 0.11, legTrail, -0.06, 0.58}, primaryRgb);
+      part.accept(new double[]{0.13, 0.34, -0.06, 0.11, 0.33, 0.11, legTrail + 0.08, 0.06, 0.58}, primaryRgb);
+   }
+
    static void vtx(Matrix4f mat, VertexConsumer vc, double x, double y, double z, int argb) {
       vc.addVertex(mat, (float) x, (float) y, (float) z)
          .setColor((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF, (argb >>> 24) & 0xFF);
@@ -178,6 +221,27 @@ final class KillMeshHelper {
       vtx(mat, vc, c.x + u.x - v.x, c.y + u.y - v.y, c.z + u.z - v.z, col);
       vtx(mat, vc, c.x + u.x + v.x, c.y + u.y + v.y, c.z + u.z + v.z, col);
       vtx(mat, vc, c.x - u.x + v.x, c.y - u.y + v.y, c.z - u.z + v.z, col);
+   }
+
+   static void emitHexCrystal(
+      Matrix4f mat, VertexConsumer vc,
+      double bx, double by, double bz,
+      double dirX, double dirY, double dirZ,
+      double totalH, double radius,
+      int rgb, double alpha, double specPower, double specStrength, double fresnelStrength, double ambient
+   ) {
+      Vec3 dir = new Vec3(dirX, dirY, dirZ);
+      double len = dir.length();
+      dir = len > 1.0E-6 ? dir.scale(1.0 / len) : new Vec3(0.0, 1.0, 0.0);
+      double bodyHalfH = totalH * 0.34;
+      double tipH = totalH * 0.32;
+      double cx = bx + dir.x * bodyHalfH;
+      double cy = by + dir.y * bodyHalfH;
+      double cz = bz + dir.z * bodyHalfH;
+      double rx = Math.acos(Math.clamp(dir.y, -1.0, 1.0));
+      double ry = Math.atan2(dir.x, dir.z);
+      int tipRgb = mixRgb(rgb, 0xFFFFFF, 0.35);
+      emitHexCrystal(mat, vc, cx, cy, cz, radius, bodyHalfH, tipH, rx, ry, 0.0, rgb, tipRgb, alpha, specPower, specStrength, ambient);
    }
 
    /**

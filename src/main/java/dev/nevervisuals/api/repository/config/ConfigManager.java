@@ -223,9 +223,10 @@ public class ConfigManager {
 
          try {
             this.onUnload();
-            // Older profiles have no AutoEvents entry. An explicit saved state overrides this default.
+            // Older profiles have no AutoEvents/Scripts entry. An explicit saved state overrides this default.
             for (Module module : this.moduleRepository.modules()) {
-               if (module instanceof dev.nevervisuals.implement.features.modules.client.AutoEvents)
+               if (module instanceof dev.nevervisuals.implement.features.modules.client.AutoEvents
+                  || module instanceof dev.nevervisuals.implement.features.modules.client.Scripts)
                   module.setStateSilent(true);
             }
             this.load(file);

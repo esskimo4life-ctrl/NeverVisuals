@@ -144,8 +144,9 @@ public final class AnimationLoader {
                sorted.put(time, new EmoteAnimation.Keyframe(time, -x, -y, z, "LINEAR"));
             } else {
                boolean isLeg = boneName.equalsIgnoreCase("right_leg") || boneName.equalsIgnoreCase("left_leg");
+               // Bedrock legs are unparented in EmoteAnimation: keep original roll sign so counter-tilt stays upright
                sorted.put(time, isLeg
-                  ? new EmoteAnimation.Keyframe(time, x, -y, -z, "LINEAR")
+                  ? new EmoteAnimation.Keyframe(time, x, -y, z, "LINEAR")
                   : new EmoteAnimation.Keyframe(time, x, y, z, "LINEAR"));
             }
          }
@@ -207,30 +208,46 @@ public final class AnimationLoader {
       anim.returnTime = returnTime;
 
       Map<String, BoneTimeline> timelines = new HashMap<>();
-      boolean usesPixelCoords = false;
+      boolean limbUsesPixelCoords = false;
+      boolean isV3PixelTorso = false;
       if (emoteObj.has("moves") && emoteObj.get("moves").isJsonArray()) {
-         // Pass 1: Detect coordinate space ONCE for the entire animation (prevents 16x teleport discontinuity!)
+         // Pass 1: Distinguish limb pixel coords vs Emotecraft v3 separate pixel-space torso (e.g. twerk, club_penguin_dance)
          for (JsonElement me : emoteObj.getAsJsonArray("moves")) {
             if (!me.isJsonObject()) continue;
             JsonObject move = me.getAsJsonObject();
+            boolean hasBody = move.has("body") && move.get("body").isJsonObject();
+            boolean hasTorso = move.has("torso") && move.get("torso").isJsonObject();
+            float headY = 0.0F;
+            boolean hasHeadY = false;
+            if (move.has("head") && move.get("head").isJsonObject() && move.getAsJsonObject("head").has("y")) {
+               headY = move.getAsJsonObject("head").get("y").getAsFloat();
+               hasHeadY = true;
+            }
             for (String key : move.keySet()) {
                if (key.equals("tick") || key.equals("easing") || key.equals("turn")) continue;
                JsonElement be = move.get(key);
                if (!be.isJsonObject()) continue;
                JsonObject bo = be.getAsJsonObject();
                if (key.equals("rightArm") || key.equals("leftArm") || key.equals("rightLeg") || key.equals("leftLeg")) {
-                  if (bo.has("y") && Math.abs(bo.get("y").getAsFloat()) > 3.5F) usesPixelCoords = true;
-                  if (bo.has("x") && Math.abs(bo.get("x").getAsFloat()) > 3.5F) usesPixelCoords = true;
-               } else if (key.equals("torso") || key.equals("body")) {
-                  if (bo.has("y") && Math.abs(bo.get("y").getAsFloat()) > 3.5F) usesPixelCoords = true;
-                  if (bo.has("x") && Math.abs(bo.get("x").getAsFloat()) > 3.5F) usesPixelCoords = true;
-                  if (bo.has("z") && Math.abs(bo.get("z").getAsFloat()) > 3.5F) usesPixelCoords = true;
+                  if (bo.has("y") && Math.abs(bo.get("y").getAsFloat()) > 3.5F) limbUsesPixelCoords = true;
+                  if (bo.has("x") && Math.abs(bo.get("x").getAsFloat()) > 3.5F) limbUsesPixelCoords = true;
+               } else if (key.equals("torso")) {
+                  float tx = bo.has("x") ? bo.get("x").getAsFloat() : 0.0F;
+                  float ty = bo.has("y") ? bo.get("y").getAsFloat() : 0.0F;
+                  float tz = bo.has("z") ? bo.get("z").getAsFloat() : 0.0F;
+                  if (hasBody || Math.abs(tx) > 2.5F || Math.abs(ty) > 2.5F || Math.abs(tz) > 2.5F
+                     || (hasHeadY && Math.abs(ty) > 0.5F && Math.abs(ty - headY) < 0.05F)) {
+                     isV3PixelTorso = true;
+                  }
                }
             }
          }
-         anim.usesPixelCoords = usesPixelCoords;
+         anim.usesPixelCoords = limbUsesPixelCoords;
+         anim.v3SeparateTorso = isV3PixelTorso;
 
-         // Pass 2: Parse all bones INCLUDING "body" root bone uniformly!
+         // Pass 2: Parse all bones with exact S = diag(-1, -1, +1) root transform for Emotecraft v2!
+         // S * Rx(p) * S = Rx(-p), S * Ry(y) * S = Ry(-y), S * Rz(r) * S = Rz(+r)
+         // S * [x, y, z]^T = [-x, -y, +z]^T
          for (JsonElement me : emoteObj.getAsJsonArray("moves")) {
             if (!me.isJsonObject()) continue;
             JsonObject move = me.getAsJsonObject();
@@ -238,7 +255,6 @@ public final class AnimationLoader {
             float time = move.get("tick").getAsFloat() * 0.05F;
             String easing = move.has("easing") ? move.get("easing").getAsString() : "LINEAR";
 
-            // Extract optional root "body" bone transforms first so torso + body compose cleanly
             float rootPitch = 0.0F, rootYaw = 0.0F, rootRoll = 0.0F;
             float rootX = 0.0F, rootY = 0.0F, rootZ = 0.0F;
             boolean hasRootBody = move.has("body") && move.get("body").isJsonObject();
@@ -259,24 +275,24 @@ public final class AnimationLoader {
                }
                if (bObj.has("x")) {
                   float raw = bObj.get("x").getAsFloat();
-                  rootX = usesPixelCoords ? raw : raw * 16.0F;
+                  rootX = isV3PixelTorso ? raw : raw * 16.0F;
                }
                if (bObj.has("y")) {
                   float raw = bObj.get("y").getAsFloat();
-                  rootY = usesPixelCoords ? -raw : -(raw * 16.0F);
+                  rootY = isV3PixelTorso ? raw : raw * 16.0F;
                }
                if (bObj.has("z")) {
                   float raw = bObj.get("z").getAsFloat();
-                  rootZ = usesPixelCoords ? raw : raw * 16.0F;
+                  rootZ = isV3PixelTorso ? raw : raw * 16.0F;
                }
-               // If move has only "body" and no "torso", commit root body directly into body timeline
-               if (!hasTorso) {
+               // Commit root body directly if no v2 torso override
+               if (!hasTorso || isV3PixelTorso) {
                   BoneTimeline btl = timelines.computeIfAbsent("body", k -> new BoneTimeline());
                   if (bObj.has("pitch")) btl.pitch.put(time, new ChannelEntry(-rootPitch, easing));
-                  if (bObj.has("yaw")) btl.yaw.put(time, new ChannelEntry(rootYaw, easing));
+                  if (bObj.has("yaw")) btl.yaw.put(time, new ChannelEntry(-rootYaw, easing));
                   if (bObj.has("roll")) btl.roll.put(time, new ChannelEntry(rootRoll, easing));
-                  if (bObj.has("x")) btl.x.put(time, new ChannelEntry(clampPos(rootX), easing));
-                  if (bObj.has("y")) btl.y.put(time, new ChannelEntry(clampPos(rootY), easing));
+                  if (bObj.has("x")) btl.x.put(time, new ChannelEntry(clampPos(-rootX), easing));
+                  if (bObj.has("y")) btl.y.put(time, new ChannelEntry(clampPos(-rootY), easing));
                   if (bObj.has("z")) btl.z.put(time, new ChannelEntry(clampPos(rootZ), easing));
                }
             }
@@ -287,6 +303,30 @@ public final class AnimationLoader {
                }
                JsonElement be = move.get(key);
                if (!be.isJsonObject()) continue;
+               // In v3 pixel-torso format, keep "torso" as its own unparented chest bone
+               if (isV3PixelTorso && key.equals("torso")) {
+                  JsonObject bo = be.getAsJsonObject();
+                  BoneTimeline tl = timelines.computeIfAbsent("torso_v3", k -> new BoneTimeline());
+                  if (bo.has("pitch")) {
+                     float val = bo.get("pitch").getAsFloat();
+                     if (!isDegrees) val = (float)Math.toDegrees(val);
+                     tl.pitch.put(time, new ChannelEntry(val, easing));
+                  }
+                  if (bo.has("yaw")) {
+                     float val = bo.get("yaw").getAsFloat();
+                     if (!isDegrees) val = (float)Math.toDegrees(val);
+                     tl.yaw.put(time, new ChannelEntry(val, easing));
+                  }
+                  if (bo.has("roll")) {
+                     float val = bo.get("roll").getAsFloat();
+                     if (!isDegrees) val = (float)Math.toDegrees(val);
+                     tl.roll.put(time, new ChannelEntry(val, easing));
+                  }
+                  if (bo.has("x")) tl.x.put(time, new ChannelEntry(clampPos(bo.get("x").getAsFloat()), easing));
+                  if (bo.has("y")) tl.y.put(time, new ChannelEntry(clampPos(bo.get("y").getAsFloat()), easing));
+                  if (bo.has("z")) tl.z.put(time, new ChannelEntry(clampPos(bo.get("z").getAsFloat()), easing));
+                  continue;
+               }
                String targetBone = mapBoneName(key);
                if (targetBone == null) continue;
                JsonObject bo = be.getAsJsonObject();
@@ -304,10 +344,10 @@ public final class AnimationLoader {
                if (bo.has("yaw")) {
                   float val = bo.get("yaw").getAsFloat();
                   if (!isDegrees) val = (float)Math.toDegrees(val);
-                  if (isBody) val += rootYaw;
+                  if (isBody) val = -(val + rootYaw);
                   tl.yaw.put(time, new ChannelEntry(val, easing));
                } else if (isBody && hasRootBody && rootYaw != 0.0F) {
-                  tl.yaw.put(time, new ChannelEntry(rootYaw, easing));
+                  tl.yaw.put(time, new ChannelEntry(-rootYaw, easing));
                }
                if (bo.has("roll")) {
                   float val = bo.get("roll").getAsFloat();
@@ -330,31 +370,34 @@ public final class AnimationLoader {
                if (bo.has("x")) {
                   float val = bo.get("x").getAsFloat();
                   if (isBody) {
-                     val = (usesPixelCoords ? val : val * 16.0F) + rootX;
+                     // Emotecraft v2 torso translation is ALWAYS in blocks (*16) and reflected along X
+                     val = -(val * 16.0F + rootX);
                   } else {
-                     val = usesPixelCoords ? (val - defX) : val * 16.0F;
+                     val = limbUsesPixelCoords ? (val - defX) : val * 16.0F;
                   }
                   tl.x.put(time, new ChannelEntry(clampPos(val), easing));
                } else if (isBody && hasRootBody && rootX != 0.0F) {
-                  tl.x.put(time, new ChannelEntry(clampPos(rootX), easing));
+                  tl.x.put(time, new ChannelEntry(clampPos(-rootX), easing));
                }
                if (bo.has("y")) {
                   float val = bo.get("y").getAsFloat();
                   if (isBody) {
-                     val = (usesPixelCoords ? -val : -(val * 16.0F)) + rootY;
+                     // Emotecraft v2 torso translation is ALWAYS in blocks (*16) and reflected along Y
+                     val = -(val * 16.0F + rootY);
                   } else {
-                     val = usesPixelCoords ? (val - defY) : -(val * 16.0F);
+                     val = limbUsesPixelCoords ? (val - defY) : -(val * 16.0F);
                   }
                   tl.y.put(time, new ChannelEntry(clampPos(val), easing));
                } else if (isBody && hasRootBody && rootY != 0.0F) {
-                  tl.y.put(time, new ChannelEntry(clampPos(rootY), easing));
+                  tl.y.put(time, new ChannelEntry(clampPos(-rootY), easing));
                }
                if (bo.has("z")) {
                   float val = bo.get("z").getAsFloat();
                   if (isBody) {
-                     val = (usesPixelCoords ? val : val * 16.0F) + rootZ;
+                     // Emotecraft v2 torso translation is ALWAYS in blocks (*16)
+                     val = (val * 16.0F) + rootZ;
                   } else {
-                     val = usesPixelCoords ? (val - defZ) : val * 16.0F;
+                     val = limbUsesPixelCoords ? (val - defZ) : val * 16.0F;
                   }
                   tl.z.put(time, new ChannelEntry(clampPos(val), easing));
                } else if (isBody && hasRootBody && rootZ != 0.0F) {
@@ -387,6 +430,12 @@ public final class AnimationLoader {
             ChannelEntry px = sample(tl.x, t, 0.0F, false);
             ChannelEntry py = sample(tl.y, t, 0.0F, false);
             ChannelEntry pz = sample(tl.z, t, 0.0F, false);
+            ba.rotXKeyframes.add(new EmoteAnimation.ScalarKeyframe(t, p.val, p.easing));
+            ba.rotYKeyframes.add(new EmoteAnimation.ScalarKeyframe(t, yw.val, yw.easing));
+            ba.rotZKeyframes.add(new EmoteAnimation.ScalarKeyframe(t, r.val, r.easing));
+            ba.posXKeyframes.add(new EmoteAnimation.ScalarKeyframe(t, px.val, px.easing));
+            ba.posYKeyframes.add(new EmoteAnimation.ScalarKeyframe(t, py.val, py.easing));
+            ba.posZKeyframes.add(new EmoteAnimation.ScalarKeyframe(t, pz.val, pz.easing));
             ba.rotationKeyframes.add(new EmoteAnimation.Keyframe(t, p.val, yw.val, r.val, p.easing));
             ba.bendKeyframes.add(new EmoteAnimation.Keyframe(t, b.val, 0.0F, 0.0F, b.easing));
             ba.positionKeyframes.add(new EmoteAnimation.Keyframe(t, px.val, py.val, pz.val, px.easing));
@@ -408,15 +457,24 @@ public final class AnimationLoader {
       if (exact != null) return exact;
       Float fk = ch.floorKey(t);
       Float ck = ch.ceilingKey(t);
-      if (fk == null) return ch.get(ck);
+      if (fk == null) {
+         // Interpolate smoothly from neutral rest pose (0) at t=0 up to first keyframe!
+         if (t <= 0.0F || ck <= 0.0F) {
+            return new ChannelEntry(def, "LINEAR");
+         }
+         ChannelEntry cv = ch.get(ck);
+         float d = t / ck;
+         float ed = EmoteAnimation.applyEasing(cv.easing, d);
+         return new ChannelEntry(def + (cv.val - def) * ed, cv.easing);
+      }
       if (ck == null) return ch.get(fk);
       ChannelEntry fv = ch.get(fk);
       ChannelEntry cv = ch.get(ck);
       float d = (t - fk) / (ck - fk);
-      float ed = EmoteAnimation.applyEasing(fv.easing, d);
-      // Use direct linear interpolation during keyframe sampling so 360-degree flips never wrap backwards!
+      // Emotecraft stores easing curve on the destination keyframe
+      float ed = EmoteAnimation.applyEasing(cv.easing, d);
       float v = fv.val + (cv.val - fv.val) * ed;
-      return new ChannelEntry(v, fv.easing);
+      return new ChannelEntry(v, cv.easing);
    }
 
    private static String mapBoneName(String name) {
@@ -451,7 +509,8 @@ public final class AnimationLoader {
 
    private static float defaultZ(String bone) {
       return switch (bone) {
-         case "right_leg", "left_leg" -> 0.1F;
+         case "right_leg" -> 0.1F;
+         case "left_leg" -> -0.1F;
          default -> 0.0F;
       };
    }

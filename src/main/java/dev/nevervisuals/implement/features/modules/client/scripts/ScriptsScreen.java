@@ -61,6 +61,8 @@ public class ScriptsScreen extends NeverStyledScreen {
    private float scriptsMaxScroll = 0.0F;
    private float chatScroll = 0.0F;
    private float chatMaxScroll = 0.0F;
+   private float presetsScroll = 0.0F;
+   private float presetsMaxScroll = 0.0F;
    private float editorScroll = 0.0F;
    private int lastChatCount = -1;
 
@@ -379,20 +381,25 @@ public class ScriptsScreen extends NeverStyledScreen {
       AiChatAgent agent = AiChatAgent.getInstance();
       AiProvider prov = auth.getActiveProvider();
 
-      // Row 1: Provider chips
+      // Row 1: Provider chips (wrap to 2 rows instead of clipping LOCAL on smaller screens!)
       float py = y;
-      float chipH = 20.0F;
+      float chipH = 19.0F;
       float px = x;
       FontRenderer pf = Fonts.getSize(9, Fonts.Type.INTER_BOLD);
       for (AiProvider pr : AiProvider.values()) {
          boolean authed = auth.isAuthenticated(pr);
          String lbl = (authed && pr != AiProvider.LOCAL ? "● " : "") + pr.label;
-         float pw = Math.max(54.0F, pf.getStringWidth(lbl) + 14.0F);
-         if (px + pw > x + w) break;
+         float pw = Math.max(48.0F, pf.getStringWidth(lbl) + 12.0F);
+         if (px > x && px + pw > x + w) {
+            px = x;
+            py += chipH + 3.0F;
+         }
          this.drawPillButton(m, p, px, py, pw, chipH, lbl, prov == pr, false, () -> {
             auth.setActiveProvider(pr);
-            this.showKeyPanel = false;
+            this.showKeyPanel = (pr == AiProvider.LOCAL);
             this.keyInput.value = "";
+            this.localUrlInput.value = auth.getLocalEndpoint();
+            this.localModelInput.value = auth.getLocalModel();
             this.chatScroll = Float.MAX_VALUE;
          });
          px += pw + 4.0F;
@@ -401,13 +408,15 @@ public class ScriptsScreen extends NeverStyledScreen {
       // Row 2: Model switcher + Auth / Login status
       float r2y = py + chipH + 5.0F;
       float r2h = 21.0F;
-      String modelLbl = "Модель: " + auth.getSelectedModelLabel(prov) + (prov.models.size() > 1 ? " ↻" : "");
+      boolean canCycleLocal = prov == AiProvider.LOCAL && auth.getDiscoveredLocalModels().size() > 1;
+      String modelLbl = "Модель: " + auth.getSelectedModelLabel(prov) + ((prov.models.size() > 1 || canCycleLocal) ? " ↻" : "");
       float mw = Math.min(w * 0.44F, Math.max(120.0F, pf.getStringWidth(modelLbl) + 18.0F));
       this.drawPillButton(m, p, x, r2y, mw, r2h, modelLbl, false, false, () -> {
-         if (prov == AiProvider.LOCAL) {
+         if (prov == AiProvider.LOCAL && !canCycleLocal) {
             this.showKeyPanel = !this.showKeyPanel;
          } else {
             auth.cycleModel(prov);
+            this.localModelInput.value = auth.getLocalModel();
             showToast("Модель: " + auth.getSelectedModelLabel(prov));
          }
       });
@@ -480,21 +489,66 @@ public class ScriptsScreen extends NeverStyledScreen {
 
       // Optional Key / Local URL input bar
       if (this.showKeyPanel) {
-         float kh = 26.0F;
-         rectangle.render(
-            ShapeProperties.create(m, x, topY, w, kh)
-               .round(7.0F).thickness(0.7F).outlineColor(p.ctrlBorder).color(p.cardBg).build()
-         );
          if (prov == AiProvider.LOCAL) {
-            this.drawTextField(m, p, this.localUrlInput, x + 5.0F, topY + 3.0F, w * 0.56F, 20.0F);
-            this.drawTextField(m, p, this.localModelInput, x + w * 0.56F + 9.0F, topY + 3.0F, w * 0.27F, 20.0F);
-            this.drawPillButton(m, p, x + w - 76.0F, topY + 3.0F, 70.0F, 20.0F, "Сохранить", true, false, () -> {
+            float kh = 52.0F;
+            rectangle.render(
+               ShapeProperties.create(m, x, topY, w, kh)
+                  .round(7.0F).thickness(0.7F).outlineColor(p.ctrlBorder).color(p.cardBg).build()
+            );
+            // Preset row: Ollama / LM Studio / llama.cpp / Jan + Discover button
+            float bx = x + 5.0F;
+            float by = topY + 4.0F;
+            String[][] presets = {{"Ollama", "ollama"}, {"LM Studio", "lmstudio"}, {"llama.cpp", "llamacpp"}, {"Jan", "jan"}};
+            for (String[] pr : presets) {
+               float bw = Math.max(46.0F, pf.getStringWidth(pr[0]) + 10.0F);
+               final String pid = pr[1];
+               this.drawPillButton(m, p, bx, by, bw, 18.0F, pr[0], false, false, () -> {
+                  auth.applyLocalPreset(pid);
+                  this.localUrlInput.value = auth.getLocalEndpoint();
+                  auth.discoverLocalModelsAsync();
+                  showToast("Пресет " + pr[0] + " применён");
+               });
+               bx += bw + 4.0F;
+            }
+            float discW = 92.0F;
+            this.drawPillButton(m, p, x + w - discW - 5.0F, by, discW, 18.0F, "Найти модели", true, false, () -> {
+               auth.setLocalEndpoint(this.localUrlInput.value);
+               this.localUrlInput.value = auth.getLocalEndpoint();
+               auth.discoverLocalModelsAsync();
+            });
+            String dStatus = auth.getLocalDiscoveryStatus();
+            if (!dStatus.isEmpty() && bx + 60.0F < x + w - discW - 8.0F) {
+               pf.drawLeftInRow(m, truncate(dStatus, 28), bx + 4.0F, by, 18.0F, p.textMuted);
+            }
+
+            // Responsive input row: URL + Model + Paste + Save (zero overlap!)
+            float iy = topY + 27.0F;
+            float saveW = 66.0F;
+            float pasteW = 46.0F;
+            float gap = 4.0F;
+            float avail = Math.max(80.0F, w - 10.0F - saveW - pasteW - gap * 3.0F);
+            float urlW = Math.round(avail * 0.64F);
+            float modW = avail - urlW;
+            this.drawTextField(m, p, this.localUrlInput, x + 5.0F, iy, urlW, 20.0F);
+            this.drawTextField(m, p, this.localModelInput, x + 5.0F + urlW + gap, iy, modW, 20.0F);
+            this.drawPillButton(m, p, x + w - saveW - pasteW - gap - 5.0F, iy, pasteW, 20.0F, "Вст.", false, false, () -> {
+               String clip = readClipboard().replace("\n", "").replace("\r", "").trim();
+               if (!clip.isEmpty()) this.localUrlInput.value = clip;
+            });
+            this.drawPillButton(m, p, x + w - saveW - 5.0F, iy, saveW, 20.0F, "Сохранить", true, false, () -> {
                auth.setLocalEndpoint(this.localUrlInput.value);
                auth.setLocalModel(this.localModelInput.value);
-               this.showKeyPanel = false;
+               this.localUrlInput.value = auth.getLocalEndpoint();
+               this.localModelInput.value = auth.getLocalModel();
                showToast("Локальный ИИ сохранён");
             });
+            topY += kh + 5.0F;
          } else {
+            float kh = 26.0F;
+            rectangle.render(
+               ShapeProperties.create(m, x, topY, w, kh)
+                  .round(7.0F).thickness(0.7F).outlineColor(p.ctrlBorder).color(p.cardBg).build()
+            );
             this.drawTextField(m, p, this.keyInput, x + 5.0F, topY + 3.0F, w - 154.0F, 20.0F);
             this.drawPillButton(m, p, x + w - 144.0F, topY + 3.0F, 68.0F, 20.0F, "Вставить", false, false, () -> {
                String clip = readClipboard().replace("\n", "").replace("\r", "").trim();
@@ -508,8 +562,8 @@ public class ScriptsScreen extends NeverStyledScreen {
                   showToast(prov.label + " подключён!");
                }
             });
+            topY += kh + 5.0F;
          }
-         topY += kh + 5.0F;
       }
 
       // Bottom input bar
@@ -720,13 +774,19 @@ public class ScriptsScreen extends NeverStyledScreen {
          float colW = (w - gap) * 0.5F;
          float cardH = 62.0F;
          List<ScriptPresets.Preset> all = ScriptPresets.ALL;
+         int rows = (all.size() + 1) / 2;
+         float totalH = rows * cardH + Math.max(0, rows - 1) * gap;
+         this.presetsMaxScroll = Math.max(0.0F, totalH - bodyH + 6.0F);
+         this.presetsScroll = Math.clamp(this.presetsScroll, 0.0F, this.presetsMaxScroll);
+
+         this.pushScissor(m, x - 1.0F, bodyY, w + 2.0F, bodyH);
          for (int i = 0; i < all.size(); i++) {
             ScriptPresets.Preset pr = all.get(i);
             int col = i % 2;
             int row = i / 2;
             float cx = x + col * (colW + gap);
-            float cy = bodyY + row * (cardH + gap);
-            if (cy + cardH > bodyY + bodyH + 6.0F) break;
+            float cy = bodyY + row * (cardH + gap) - this.presetsScroll;
+            if (cy + cardH < bodyY - 4.0F || cy > bodyY + bodyH + 6.0F) continue;
 
             ScriptInstance installed = ScriptManager.getInstance().findScript(pr.fileName());
             rectangle.render(
@@ -749,6 +809,7 @@ public class ScriptsScreen extends NeverStyledScreen {
                this.showCodeView = true;
             });
          }
+         this.popScissor();
          return;
       }
 
@@ -888,6 +949,10 @@ public class ScriptsScreen extends NeverStyledScreen {
          this.editorScroll = Math.max(0.0F, this.editorScroll + step);
          return true;
       }
+      if (this.activeTab == Tab.PRESETS && !this.showCodeView) {
+         this.presetsScroll = Math.clamp(this.presetsScroll + step, 0.0F, this.presetsMaxScroll);
+         return true;
+      }
       return super.mouseScrolled(mx, my, hx, vy);
    }
 
@@ -895,6 +960,15 @@ public class ScriptsScreen extends NeverStyledScreen {
    public boolean keyPressed(KeyEvent event) {
       if (this.focusedField == this.chatInput && (event.input() == GLFW.GLFW_KEY_ENTER || event.input() == GLFW.GLFW_KEY_KP_ENTER)) {
          submitChatPrompt();
+         return true;
+      }
+      if ((this.focusedField == this.localUrlInput || this.focusedField == this.localModelInput)
+         && (event.input() == GLFW.GLFW_KEY_ENTER || event.input() == GLFW.GLFW_KEY_KP_ENTER)) {
+         AiAuthManager auth = AiAuthManager.getInstance();
+         auth.setLocalEndpoint(this.localUrlInput.value);
+         auth.setLocalModel(this.localModelInput.value);
+         this.focusedField = null;
+         showToast("Локальный сервер сохранён");
          return true;
       }
       return super.keyPressed(event);

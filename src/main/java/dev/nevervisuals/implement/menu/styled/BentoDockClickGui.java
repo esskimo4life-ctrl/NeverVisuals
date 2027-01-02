@@ -38,12 +38,12 @@ public final class BentoDockClickGui implements QuickImports {
 
    private static final long SESSION_START_MS = System.currentTimeMillis();
 
-   private static final float WIN_W = 588.0F;
-   private static final float WIN_H = 368.0F;
-   private static final float SIDEBAR_W = 142.0F;
+   private static final float WIN_W = 636.0F;
+   private static final float WIN_H = 408.0F;
+   private static final float SIDEBAR_W = 148.0F;
    private static final float PAD = 10.0F;
    private static final float TOP_BAR_H = 34.0F;
-   private static final float BRAND_H = 42.0F;
+   private static final float BRAND_H = 44.0F;
    private static final float PROFILE_H = 40.0F;
 
    private static final String[] SETTINGS_TABS = new String[]{"general", "friends", "waypoints"};
@@ -103,6 +103,11 @@ public final class BentoDockClickGui implements QuickImports {
    private float bodyW;
    private float bodyH;
    private float bodyMaxScroll;
+
+   private boolean bodyScrolling;
+   private double bodyDragStartY;
+   private double bodyDragLastY;
+   private boolean bodyDragMoved;
 
    private float tabAnim = 1.0F;
    private float lastFrameDt = 0.016F;
@@ -290,23 +295,22 @@ public final class BentoDockClickGui implements QuickImports {
       if (sp > 0) {
          String first = brandName.substring(0, sp + 1);
          String rest = brandName.substring(sp + 1);
-         brandFont.drawLeftInRow(matrix, first, tileX + tileS + 7.0F, sy, BRAND_H, p.textPrimary);
-         brandFont.drawLeftInRow(matrix, rest, tileX + tileS + 7.0F + brandFont.getStringWidth(first), sy, BRAND_H, p.accent);
+         brandFont.drawLeftInRow(matrix, first, tileX + tileS + 7.0F, sy + 7.0F, 14.0F, p.textPrimary);
+         brandFont.drawLeftInRow(matrix, rest, tileX + tileS + 7.0F + brandFont.getStringWidth(first), sy + 7.0F, 14.0F, p.accent);
       } else {
-         brandFont.drawLeftInRow(matrix, brandName, tileX + tileS + 7.0F, sy, BRAND_H, p.textPrimary);
+         brandFont.drawLeftInRow(matrix, brandName, tileX + tileS + 7.0F, sy + 7.0F, 14.0F, p.textPrimary);
       }
 
       FontRenderer verFont = Fonts.getSize(9, Fonts.Type.INTER_DEFAULT);
-      String ver = "1.1.46";
-      verFont.drawLeftInRow(matrix, ver, sx + SIDEBAR_W - 10.0F - verFont.getStringWidth(ver), sy + 0.5F, BRAND_H, p.textMuted);
+      verFont.drawLeftInRow(matrix, "v1.1.47", tileX + tileS + 7.0F, sy + 22.0F, 12.0F, p.textMuted);
 
       rectangle.render(ShapeProperties.create(matrix, sx + 10.0F, sy + BRAND_H, SIDEBAR_W - 20.0F, 0.65F).color(p.divider).build());
 
-      // Navigation list
+      // Navigation list (compact row height so all categories + utility tabs never touch profile card!)
       float navX = sx + 8.0F;
       float navW = SIDEBAR_W - 16.0F;
-      float navY = sy + BRAND_H + 6.0F;
-      float rowH = 19.5F;
+      float navY = sy + BRAND_H + 5.0F;
+      float rowH = 18.0F;
       float rowGap = 1.5F;
       boolean browsingCat = this.viewMode == ViewMode.CATEGORY && this.state.searchText.isEmpty();
 
@@ -324,7 +328,7 @@ public final class BentoDockClickGui implements QuickImports {
       rectangle.render(ShapeProperties.create(matrix, sx + 12.0F, navY, SIDEBAR_W - 24.0F, 0.65F).color(p.divider).build());
       navY += 5.0F;
 
-      this.drawNavRow(matrix, p, navX, navY, navW, rowH, "Скрипты (ИИ)", UiIcons.ICON_MISC, false, null, mx, my);
+      this.drawNavRow(matrix, p, navX, navY, navW, rowH, "AI Чат / Редактор", UiIcons.ICON_MISC, false, null, mx, my);
       this.hits.add(new Hit(navX, navY, navW, rowH, HIT_VIEW_MODE, ViewMode.SCRIPTS));
       navY += rowH + rowGap;
 
@@ -524,6 +528,8 @@ public final class BentoDockClickGui implements QuickImports {
          float cx = textLeft + sf.getStringWidth(disp) + 1.0F;
          rectangle.render(ShapeProperties.create(matrix, cx, ty + (TOP_BAR_H - 11.0F) * 0.5F, 1.0F, 11.0F).color(p.accent).build());
       }
+      // Register HIT_SEARCH BEFORE HIT_SEARCH_CLEAR so clear (×) wins reverse-order hit check!
+      this.hits.add(new Hit(searchX, ty, searchW, TOP_BAR_H, HIT_SEARCH, null));
       if (!this.state.searchText.isEmpty()) {
          float clrX = searchX + searchW - 18.0F;
          UiPalette.drawIcon(matrix, UiIcons.OUTLINE_CLOSE, clrX + 2.0F, ty + (TOP_BAR_H - 9.0F) * 0.5F, 9.0F, 9.0F, p.textSecondary);
@@ -540,7 +546,6 @@ public final class BentoDockClickGui implements QuickImports {
          );
          Fonts.getSize(8, Fonts.Type.INTER_BOLD).drawCenteredInRow(matrix, "CTRL+F", kbdX, ty + (TOP_BAR_H - 14.0F) * 0.5F, 32.0F, 14.0F, p.textMuted);
       }
-      this.hits.add(new Hit(searchX, ty, searchW, TOP_BAR_H, HIT_SEARCH, null));
    }
 
    private void renderContent(Object matrix, UiPalette p, GuiSharedState.NavTab activeTab, double mx, double my) {
@@ -572,6 +577,7 @@ public final class BentoDockClickGui implements QuickImports {
          scissor.pop();
          this.bodyMaxScroll = Math.max(0.0F, contentH - pageH + 8.0F);
          this.state.clampScroll(scrollKey, this.bodyMaxScroll);
+         this.drawScrollbar(matrix, p, pageY, pageH, scroll, this.bodyMaxScroll);
          return;
       }
 
@@ -593,6 +599,21 @@ public final class BentoDockClickGui implements QuickImports {
       scissor.pop();
       this.bodyMaxScroll = Math.max(0.0F, contentH - this.bodyH + 8.0F);
       this.state.clampScroll(scrollKey, this.bodyMaxScroll);
+      this.drawScrollbar(matrix, p, this.bodyY, this.bodyH, scroll, this.bodyMaxScroll);
+   }
+
+   private void drawScrollbar(Object matrix, UiPalette p, float viewY, float viewH, float scroll, float maxScroll) {
+      if (maxScroll <= 1.0F || viewH <= 16.0F) {
+         return;
+      }
+      float trackX = this.bodyX + this.bodyW + 2.5F;
+      float trackW = 2.5F;
+      float visibleRatio = Math.clamp(viewH / (viewH + maxScroll), 0.12F, 1.0F);
+      float thumbH = Math.max(18.0F, viewH * visibleRatio);
+      float scrollFrac = Math.clamp(scroll / maxScroll, 0.0F, 1.0F);
+      float thumbY = viewY + (viewH - thumbH) * scrollFrac;
+      rectangle.render(ShapeProperties.create(matrix, trackX, viewY, trackW, viewH).round(1.25F).color(0x22FFFFFF).build());
+      rectangle.render(ShapeProperties.create(matrix, trackX, thumbY, trackW, thumbH).round(1.25F).color(UiPalette.withAlpha(p.accent, 0.72F)).build());
    }
 
    private float renderModuleCards(Object matrix, UiPalette p, List<Module> modules, float x, float startY, float w, double mx, double my) {
@@ -608,15 +629,17 @@ public final class BentoDockClickGui implements QuickImports {
       int cols = 2;
       float gap = 6.0F;
       float cardW = (w - gap) / cols;
-      float headerH = 34.0F;
+      float headerH = 38.0F;
       float[] colY = new float[]{startY, startY};
 
-      FontRenderer nameFont = Fonts.getSize(12, Fonts.Type.INTER_BOLD);
-      FontRenderer metaFont = Fonts.getSize(10, Fonts.Type.INTER_BOLD);
+      FontRenderer nameFont = Fonts.getSize(11, Fonts.Type.INTER_BOLD);
+      FontRenderer descFont = Fonts.getSize(8, Fonts.Type.INTER_DEFAULT);
+      FontRenderer metaFont = Fonts.getSize(9, Fonts.Type.INTER_BOLD);
 
       for (int i = 0; i < modules.size(); i++) {
          Module m = modules.get(i);
-         int col = colY[0] <= colY[1] ? 0 : 1;
+         // Deterministic column assignment so expanding a card never makes cards below jump left/right!
+         int col = i % cols;
          float cx = x + col * (cardW + gap);
          float cy = colY[col];
 
@@ -637,15 +660,22 @@ public final class BentoDockClickGui implements QuickImports {
          float insetH = rawInsetH * expandAnim;
          float cardH = headerH + (insetH > 0.5F ? insetH + 4.0F : 0.0F);
 
+         // Cull off-screen cards so invisible HitAreas never intercept clicks!
+         if (cy + cardH < this.bodyY - 4.0F || cy > this.bodyY + this.bodyH + 4.0F) {
+            colY[col] += cardH + gap;
+            continue;
+         }
+
          boolean enabled = m.isEnabled();
          boolean hovered = mx >= cx && mx <= cx + cardW && my >= cy && my <= cy + headerH;
 
+         // Use unified theme-tinted UiPalette colors instead of hardcoded un-tinted grays
          int fill = isExpanded
-            ? 0xFF131419
-            : (enabled ? 0xFF16171E : (hovered ? 0xFF15161D : 0xFF121318));
+            ? UiPalette.lerp(p.cardBg, 0xFF000000, 0.14F)
+            : (enabled ? UiPalette.lerp(p.cardBg, p.accent, 0.07F) : (hovered ? UiPalette.lerp(p.cardBg, 0xFFFFFFFF, 0.04F) : p.cardBg));
          int border = isExpanded
-            ? 0xFF252731
-            : (enabled ? 0xFF23252F : (hovered ? 0xFF262832 : 0xFF1C1D24));
+            ? UiPalette.withAlpha(p.accent, 0.35F)
+            : (enabled ? UiPalette.withAlpha(p.accent, 0.28F) : (hovered ? p.ctrlBorder : p.cardBorder));
 
          rectangle.render(
             ShapeProperties.create(matrix, cx, cy, cardW, cardH)
@@ -687,14 +717,35 @@ public final class BentoDockClickGui implements QuickImports {
             rightReserve += 14.0F;
          }
          float titleMaxW = cx + cardW - iconX - rightReserve;
-         nameFont.drawStringWithScroll(
-            matrix,
-            title,
-            iconX,
-            cy + (headerH - 10.0F) * 0.5F + 0.5F,
-            Math.max(24.0F, titleMaxW),
-            listening ? p.accent : (enabled ? p.textPrimary : 0xFF6C6F7C)
-         );
+         String desc = m.getDescription();
+         if (desc != null && !desc.isBlank()) {
+            nameFont.drawStringWithScroll(
+               matrix,
+               title,
+               iconX,
+               cy + 9.0F,
+               Math.max(24.0F, titleMaxW),
+               listening ? p.accent : (enabled ? p.textPrimary : p.textSecondary)
+            );
+            String shortDesc = desc.length() > 42 ? desc.substring(0, 41) + "…" : desc;
+            descFont.drawStringWithScroll(
+               matrix,
+               shortDesc,
+               iconX,
+               cy + 22.5F,
+               Math.max(24.0F, titleMaxW),
+               p.textMuted
+            );
+         } else {
+            nameFont.drawStringWithScroll(
+               matrix,
+               title,
+               iconX,
+               cy + (headerH - 10.0F) * 0.5F + 0.5F,
+               Math.max(24.0F, titleMaxW),
+               listening ? p.accent : (enabled ? p.textPrimary : p.textSecondary)
+            );
+         }
 
          // Subtle expand chevron for modules with settings
          if (hasSettings) {
@@ -805,6 +856,9 @@ public final class BentoDockClickGui implements QuickImports {
       }
       if (tab.category() == ModuleCategory.COSMETICS) {
          return "Аватары, эмоции, нимб и питомцы";
+      }
+      if (tab.category() == ModuleCategory.SCRIPTS) {
+         return "Lua-скрипты, пресеты и ИИ-генератор";
       }
       return "Утилиты и клиентские функции";
    }
@@ -1052,6 +1106,17 @@ public final class BentoDockClickGui implements QuickImports {
          for (int i = this.hits.size() - 1; i >= 0; i--) {
             Hit h = this.hits.get(i);
             if (h.kind == HIT_MODULE && h.contains(mx, my)) {
+               if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                  // Allow swipe drag-to-scroll starting on card; toggle on short tap in mouseReleased or immediate if non-scrollable
+                  if (this.bodyMaxScroll > 1.0F) {
+                     this.bodyScrolling = true;
+                     this.bodyDragStartY = my;
+                     this.bodyDragLastY = my;
+                     this.bodyDragMoved = false;
+                     this.pendingTapModule = (Module) h.payload;
+                     return true;
+                  }
+               }
                Module m = (Module) h.payload;
                if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
                   if (m.isCanBind()) {
@@ -1071,6 +1136,14 @@ public final class BentoDockClickGui implements QuickImports {
                }
                return true;
             }
+         }
+         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && this.bodyMaxScroll > 1.0F) {
+            this.bodyScrolling = true;
+            this.bodyDragStartY = my;
+            this.bodyDragLastY = my;
+            this.bodyDragMoved = false;
+            this.pendingTapModule = null;
+            return true;
          }
       }
 
@@ -1096,11 +1169,39 @@ public final class BentoDockClickGui implements QuickImports {
          this.offsetY = Math.clamp((float) (rawY - this.grabY), -this.limitY, this.limitY);
          return true;
       }
+      if (this.bodyScrolling) {
+         double dy = p[1] - this.bodyDragLastY;
+         if (!this.bodyDragMoved && Math.abs(p[1] - this.bodyDragStartY) > 4.0) {
+            this.bodyDragMoved = true;
+         }
+         if (this.bodyDragMoved) {
+            List<GuiSharedState.NavTab> tabs = this.orderTabs(this.state.buildTabs(true));
+            String scrollKey = this.getCurrentScrollKey(this.state.resolveActiveTab(tabs));
+            this.state.addScroll(scrollKey, (float) dy, this.bodyMaxScroll);
+         }
+         this.bodyDragLastY = p[1];
+         return true;
+      }
       return this.state.widgets.mouseDragged(p[0], p[1]);
    }
 
    public boolean mouseReleased(int button) {
       if (this.decor.onGarlandMouseReleased(button)) {
+         return true;
+      }
+      if (this.bodyScrolling && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+         boolean moved = this.bodyDragMoved;
+         Module m = this.pendingTapModule;
+         this.bodyScrolling = false;
+         this.bodyDragMoved = false;
+         this.pendingTapModule = null;
+         if (!moved && m != null) {
+            if (m.isShowEnable()) {
+               m.switchState();
+            } else if (this.state.hasSettings(m) && !this.expanded.remove(m)) {
+               this.expanded.add(m);
+            }
+         }
          return true;
       }
       if (this.dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
@@ -1138,6 +1239,20 @@ public final class BentoDockClickGui implements QuickImports {
       if (this.state.searchFocused) {
          if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER) {
             this.state.searchFocused = false;
+            return true;
+         }
+         if (keyCode == GLFW.GLFW_KEY_V && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
+            if (mc != null && mc.keyboardHandler != null) {
+               String clip = mc.keyboardHandler.getClipboard();
+               if (clip != null && !clip.isEmpty()) {
+                  String clean = clip.replace("\r", "").replace("\n", " ");
+                  String next = this.state.searchText + clean;
+                  if (next.length() > 32) {
+                     next = next.substring(0, 32);
+                  }
+                  this.state.searchText = next;
+               }
+            }
             return true;
          }
          if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !this.state.searchText.isEmpty()) {
@@ -1178,6 +1293,8 @@ public final class BentoDockClickGui implements QuickImports {
    public boolean isCapturingInput() {
       return this.state.searchFocused || this.state.subPages.isTyping() || this.state.widgets.isCapturingInput();
    }
+
+   private Module pendingTapModule;
 
    public void onClose() {
       this.dragging = false;

@@ -1,6 +1,9 @@
 package dev.nevervisuals.mixins;
 import dev.nevervisuals.base.util.render.ModernHudStyle;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import java.util.ConcurrentModificationException;
 import java.util.List;
 import net.minecraft.client.DeltaTracker;
@@ -9,6 +12,7 @@ import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.scores.Objective;
 import org.spongepowered.asm.mixin.Final;
@@ -53,6 +57,8 @@ public abstract class InGameHudMixin implements QuickImports {
    private float displayedAir = 300.0F;
    @Unique
    private float displayedAbsorption = 0.0F;
+   @Unique
+   private long lastStatusNs = 0L;
    @Unique
    private TargetHud cachedTargetHudDraggable;
    @Unique
@@ -132,6 +138,20 @@ public abstract class InGameHudMixin implements QuickImports {
          }
 
          pipeline.endFrame();
+         // Render custom status bars AFTER never$flushExtractedGui() so deferred HUD never covers them
+         try {
+            var hbMod = dev.nevervisuals.implement.features.modules.hud.HotBar.getInstance();
+            if (hbMod != null && hbMod.isEnabled() && hbMod.getStatusBarsMode().getSelected().equals("Bars")
+               && this.minecraft.gameMode != null && this.minecraft.gameMode.canHurtPlayer()) {
+               this.renderCustomStatusBars(context);
+            }
+            HotBar hotBar = this.getHotBarDraggable(draggables);
+            if (hotBar != null && dev.nevervisuals.implement.features.modules.hud.HotBar.getInstance().isEnabled()) {
+               hotBar.drawOverlayInfo(context.pose());
+            }
+         } catch (Exception e) {
+            LoggerUtil.error("Failed hotbar overlay: " + e.getMessage());
+         }
          HudProfiler.end(HudProfiler.Section.PHASE3B_DRAGGABLES);
          HudProfiler.end(HudProfiler.Section.FRAME_TOTAL);
          HudProfiler.frameEnd();
@@ -149,6 +169,20 @@ public abstract class InGameHudMixin implements QuickImports {
             LoggerUtil.error("Failed onRender: " + e.getMessage());
          }
       }
+   }
+
+   @Unique
+   private HotBar getHotBarDraggable(List<AbstractDraggable> draggables) {
+      if (this.cachedHotBarDraggable != null) {
+         return this.cachedHotBarDraggable;
+      }
+      for (AbstractDraggable draggable : draggables) {
+         if (draggable instanceof HotBar hotBar) {
+            this.cachedHotBarDraggable = hotBar;
+            return hotBar;
+         }
+      }
+      return null;
    }
 
    @Unique
@@ -221,32 +255,72 @@ public abstract class InGameHudMixin implements QuickImports {
       }
    }
 
+   @WrapOperation(
+      method = "renderItemHotbar",
+      at = @At(
+         value = "INVOKE",
+         target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
+         ordinal = 1
+      )
+   )
+   private void never$glideVanillaHotbarSelection(
+      GuiGraphics instance,
+      RenderPipeline pipeline,
+      Identifier sprite,
+      int x,
+      int y,
+      int width,
+      int height,
+      Operation<Void> original
+   ) {
+      var smooth = dev.nevervisuals.implement.features.modules.hud.SmoothHotbar.getInstance();
+      var customHb = dev.nevervisuals.implement.features.modules.hud.HotBar.getInstance();
+      if (smooth != null && smooth.isEnabled() && smooth.vanillaOverlay.isValue()
+         && (customHb == null || !customHb.isEnabled()) && this.minecraft.player != null) {
+         float glideX = smooth.getVanillaGlidedX(this.minecraft.player.getInventory().getSelectedSlot());
+         int barLeft = instance.guiWidth() / 2 - 91 - 1;
+         original.call(new Object[]{instance, pipeline, sprite, Math.round(barLeft + glideX), y, width, height});
+         return;
+      }
+      original.call(new Object[]{instance, pipeline, sprite, x, y, width, height});
+   }
+
+   @Inject(method = "renderItemHotbar", at = @At("HEAD"), cancellable = true)
+   private void never$cancelVanillaItemHotbar(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+      if (dev.nevervisuals.implement.features.modules.hud.HotBar.getInstance().isEnabled()) {
+         ci.cancel();
+      }
+   }
+
    @Inject(method = "renderHotbarAndDecorations", at = @At("HEAD"), cancellable = true)
    private void renderMainHud(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
       if (dev.nevervisuals.implement.features.modules.hud.HotBar.getInstance().isEnabled()) {
-         context.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/hotbar_attack_indicator_background"), 0, 0, 1, 1);
          String statusBarsMode = dev.nevervisuals.implement.features.modules.hud.HotBar.getInstance().getStatusBarsMode().getSelected();
-         if (this.minecraft.gameMode.canHurtPlayer()) {
-            if (statusBarsMode.equals("Bars")) {
-               this.renderCustomStatusBars(context);
-            } else {
-               this.renderPlayerHealth(context);
-            }
+         if (statusBarsMode.equals("Bars")) {
+            // Custom status bars are drawn in onRender AFTER never$flushExtractedGui()
+            context.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/hotbar_attack_indicator_background"), 0, 0, 1, 1);
+            this.renderVehicleHealth(context);
+            ci.cancel();
          }
-
-         this.renderVehicleHealth(context);
-         ci.cancel();
+         // In "Default" mode, let vanilla render health/armor/food/XP/jump bar/attack indicator normally
+         // while never$cancelVanillaItemHotbar hides only the vanilla item bar!
       }
    }
 
    @Unique
    private void renderCustomStatusBars(GuiGraphics context) {
       if (this.minecraft.player != null) {
+         long nowNs = System.nanoTime();
+         float dt = this.lastStatusNs == 0L ? 0.016F : Mth.clamp((nowNs - this.lastStatusNs) / 1_000_000_000.0F, 0.001F, 0.05F);
+         this.lastStatusNs = nowNs;
+         float smoothK = 1.0F - (float)Math.exp(-12.0F * dt);
+
          int screenWidth = context.guiWidth();
          int screenHeight = context.guiHeight();
          float scale = this.getHotBarDraggableScale();
-         float pivotX = screenWidth / 2.0F;
-         float pivotY = screenHeight - 16.0F;
+         HotBar hb = this.getHotBarDraggable(Main.getInstance().getDraggableRepository().draggable());
+         float pivotX = hb != null ? hb.getX() + hb.getWidth() / 2.0F : screenWidth / 2.0F;
+         float pivotY = hb != null ? hb.getY() + hb.getHeight() / 2.0F : screenHeight - 16.0F;
          context.pose().pushMatrix();
          context.pose().translate(pivotX, pivotY);
          context.pose().scale(scale, scale);
@@ -261,11 +335,11 @@ public abstract class InGameHudMixin implements QuickImports {
          float saturation = this.minecraft.player.getFoodData().getSaturationLevel();
          int maxAir = this.minecraft.player.getMaxAirSupply();
          int air = this.minecraft.player.getAirSupply();
-         this.displayedHealth = this.displayedHealth + (health - this.displayedHealth) * 0.2F;
-         this.displayedAbsorption = this.displayedAbsorption + (absorption - this.displayedAbsorption) * 0.2F;
-         this.displayedArmor = this.displayedArmor + (armor - this.displayedArmor) * 0.2F;
-         this.displayedFood = this.displayedFood + (food - this.displayedFood) * 0.2F;
-         this.displayedAir = this.displayedAir + (air - this.displayedAir) * 0.2F;
+         this.displayedHealth = Mth.lerp(smoothK, this.displayedHealth, health);
+         this.displayedAbsorption = Mth.lerp(smoothK, this.displayedAbsorption, absorption);
+         this.displayedArmor = Mth.lerp(smoothK, this.displayedArmor, armor);
+         this.displayedFood = Mth.lerp(smoothK, this.displayedFood, food);
+         this.displayedAir = Mth.lerp(smoothK, this.displayedAir, air);
          int barWidth = 81;
          int barHeight = 9;
          int cornerRadius = 2;

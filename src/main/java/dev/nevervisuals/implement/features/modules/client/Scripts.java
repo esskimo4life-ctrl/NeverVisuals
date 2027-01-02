@@ -44,7 +44,7 @@ public class Scripts extends Module {
    }
 
    public Scripts() {
-      super("module.scripts.name", ModuleCategory.CLIENT);
+      super("module.scripts.name", ModuleCategory.SCRIPTS);
       this.setup(this.openStudio, this.openAiChat, this.openMcp, this.studioBind, this.mcpAutoStart);
       this.setStateSilent(true);
    }

@@ -34,10 +34,18 @@ public final class EmoteAnimation {
       }
    }
 
+   public record ScalarKeyframe(float time, float val, String easing) {}
+
    public static final class BoneAnimation {
       public List<Keyframe> rotationKeyframes = new ArrayList<>();
       public List<Keyframe> positionKeyframes = new ArrayList<>();
       public List<Keyframe> bendKeyframes = new ArrayList<>();
+      public List<ScalarKeyframe> rotXKeyframes = new ArrayList<>();
+      public List<ScalarKeyframe> rotYKeyframes = new ArrayList<>();
+      public List<ScalarKeyframe> rotZKeyframes = new ArrayList<>();
+      public List<ScalarKeyframe> posXKeyframes = new ArrayList<>();
+      public List<ScalarKeyframe> posYKeyframes = new ArrayList<>();
+      public List<ScalarKeyframe> posZKeyframes = new ArrayList<>();
    }
 
    private static final class BoneTransform {
@@ -54,6 +62,7 @@ public final class EmoteAnimation {
    public boolean isLoop;
    public boolean isEmotecraft;
    public boolean usesPixelCoords;
+   public boolean v3SeparateTorso;
    public boolean isMovement;
    public boolean isDance;
    public float returnTime;
@@ -85,11 +94,18 @@ public final class EmoteAnimation {
       }
 
       BoneTransform bodyT = this.getTransform(this.bones.get("body"), timeInSeconds);
+      BoneTransform torsoV3T = this.v3SeparateTorso ? this.getTransform(this.bones.get("torso_v3"), timeInSeconds) : null;
       BoneTransform headT = this.getTransform(this.bones.get("head"), timeInSeconds);
       BoneTransform rArmT = this.getTransform(this.bones.get("right_arm"), timeInSeconds);
       BoneTransform lArmT = this.getTransform(this.bones.get("left_arm"), timeInSeconds);
       BoneTransform rLegT = this.getTransform(this.bones.get("right_leg"), timeInSeconds);
       BoneTransform lLegT = this.getTransform(this.bones.get("left_leg"), timeInSeconds);
+
+      // Subtle pitch approximation for rigid limbs with elbow/knee bend (keeps straight boxes readable)
+      rArmT.rotX += rArmT.bend * 0.30F;
+      lArmT.rotX += lArmT.bend * 0.30F;
+      rLegT.rotX += rLegT.bend * 0.30F;
+      lLegT.rotX += lLegT.bend * 0.30F;
 
       Quaternionf bodyRot = new Quaternionf().rotateZ(bodyT.rotZ).rotateY(bodyT.rotY).rotateX(bodyT.rotX);
       Vector3f waistOffset = new Vector3f(0.0F, -WAIST_Y, 0.0F);
@@ -98,16 +114,18 @@ public final class EmoteAnimation {
       float by = WAIST_Y + bodyT.posY + waistOffset.y;
       float bz = bodyT.posZ + waistOffset.z;
 
-      BonePose bodyP = new BonePose(bx, by, bz, bodyT.rotX, bodyT.rotY, bodyT.rotZ);
+      BonePose bodyP = torsoV3T != null
+         ? computeChildPose(bodyRot, bodyT, torsoV3T, new Vector3f(0.0F, -WAIST_Y, 0.0F))
+         : new BonePose(bx, by, bz, bodyT.rotX, bodyT.rotY, bodyT.rotZ);
       BonePose headP = computeChildPose(bodyRot, bodyT, headT, new Vector3f(0.0F, -WAIST_Y, 0.0F));
       BonePose rArmP = computeChildPose(bodyRot, bodyT, rArmT, new Vector3f(-5.0F, -10.0F, 0.0F));
       BonePose lArmP = computeChildPose(bodyRot, bodyT, lArmT, new Vector3f(5.0F, -10.0F, 0.0F));
       BonePose rLegP = this.isEmotecraft
-         ? computeChildPose(bodyRot, bodyT, rLegT, new Vector3f(-1.9F, 0.0F, 0.0F))
-         : new BonePose(-1.9F + bodyT.posX + rLegT.posX, WAIST_Y + bodyT.posY + rLegT.posY, bodyT.posZ + rLegT.posZ, rLegT.rotX, rLegT.rotY, rLegT.rotZ);
+         ? computeChildPose(bodyRot, bodyT, rLegT, new Vector3f(-1.9F, 0.0F, 0.1F))
+         : new BonePose(-1.9F + bodyT.posX + rLegT.posX, WAIST_Y + bodyT.posY + rLegT.posY, 0.1F + bodyT.posZ + rLegT.posZ, rLegT.rotX, rLegT.rotY, rLegT.rotZ);
       BonePose lLegP = this.isEmotecraft
-         ? computeChildPose(bodyRot, bodyT, lLegT, new Vector3f(1.9F, 0.0F, 0.0F))
-         : new BonePose(1.9F + bodyT.posX + lLegT.posX, WAIST_Y + bodyT.posY + lLegT.posY, bodyT.posZ + lLegT.posZ, lLegT.rotX, lLegT.rotY, lLegT.rotZ);
+         ? computeChildPose(bodyRot, bodyT, lLegT, new Vector3f(1.9F, 0.0F, -0.1F))
+         : new BonePose(1.9F + bodyT.posX + lLegT.posX, WAIST_Y + bodyT.posY + lLegT.posY, -0.1F + bodyT.posZ + lLegT.posZ, lLegT.rotX, lLegT.rotY, lLegT.rotZ);
 
       float maxFloorY = 24.0F;
       maxFloorY = Math.max(maxFloorY, posePointY(rLegP, 0.0F, 12.0F, 0.0F));
@@ -172,11 +190,17 @@ public final class EmoteAnimation {
       float w = Math.max(0.0F, Math.min(1.0F, weight));
 
       BoneTransform bodyT = this.getTransform(this.bones.get("body"), timeInSeconds);
+      BoneTransform torsoV3T = this.v3SeparateTorso ? this.getTransform(this.bones.get("torso_v3"), timeInSeconds) : null;
       BoneTransform headT = this.getTransform(this.bones.get("head"), timeInSeconds);
       BoneTransform rArmT = this.getTransform(this.bones.get("right_arm"), timeInSeconds);
       BoneTransform lArmT = this.getTransform(this.bones.get("left_arm"), timeInSeconds);
       BoneTransform rLegT = this.getTransform(this.bones.get("right_leg"), timeInSeconds);
       BoneTransform lLegT = this.getTransform(this.bones.get("left_leg"), timeInSeconds);
+
+      rArmT.rotX += rArmT.bend * 0.30F;
+      lArmT.rotX += lArmT.bend * 0.30F;
+      rLegT.rotX += rLegT.bend * 0.30F;
+      lLegT.rotX += lLegT.bend * 0.30F;
 
       Quaternionf bodyRot = new Quaternionf().rotateZ(bodyT.rotZ).rotateY(bodyT.rotY).rotateX(bodyT.rotX);
       Vector3f waistOffset = new Vector3f(0.0F, -WAIST_Y, 0.0F);
@@ -185,37 +209,39 @@ public final class EmoteAnimation {
       float targetBodyY = WAIST_Y + bodyT.posY + waistOffset.y;
       float targetBodyZ = bodyT.posZ + waistOffset.z;
 
-      blendPart(model.body, bodyT.rotX, bodyT.rotY, bodyT.rotZ, targetBodyX, targetBodyY, targetBodyZ, w);
+      if (torsoV3T != null) {
+         applyChild(model.body, bodyRot, bodyT, torsoV3T, new Vector3f(0.0F, -WAIST_Y, 0.0F), w);
+      } else {
+         blendPart(model.body, bodyT.rotX, bodyT.rotY, bodyT.rotZ, targetBodyX, targetBodyY, targetBodyZ, w);
+      }
       applyChild(model.head, bodyRot, bodyT, headT, new Vector3f(0.0F, -WAIST_Y, 0.0F), w);
       applyChild(model.rightArm, bodyRot, bodyT, rArmT, new Vector3f(-5.0F, -10.0F, 0.0F), w);
       applyChild(model.leftArm, bodyRot, bodyT, lArmT, new Vector3f(5.0F, -10.0F, 0.0F), w);
 
       if (this.isEmotecraft) {
-         applyChild(model.rightLeg, bodyRot, bodyT, rLegT, new Vector3f(-1.9F, 0.0F, 0.0F), w);
-         applyChild(model.leftLeg, bodyRot, bodyT, lLegT, new Vector3f(1.9F, 0.0F, 0.0F), w);
+         applyChild(model.rightLeg, bodyRot, bodyT, rLegT, new Vector3f(-1.9F, 0.0F, 0.1F), w);
+         applyChild(model.leftLeg, bodyRot, bodyT, lLegT, new Vector3f(1.9F, 0.0F, -0.1F), w);
       } else {
          blendPart(
             model.rightLeg, rLegT.rotX, rLegT.rotY, rLegT.rotZ,
-            -1.9F + bodyT.posX + rLegT.posX, WAIST_Y + bodyT.posY + rLegT.posY, bodyT.posZ + rLegT.posZ, w
+            -1.9F + bodyT.posX + rLegT.posX, WAIST_Y + bodyT.posY + rLegT.posY, 0.1F + bodyT.posZ + rLegT.posZ, w
          );
          blendPart(
             model.leftLeg, lLegT.rotX, lLegT.rotY, lLegT.rotZ,
-            1.9F + bodyT.posX + lLegT.posX, WAIST_Y + bodyT.posY + lLegT.posY, bodyT.posZ + lLegT.posZ, w
+            1.9F + bodyT.posX + lLegT.posX, WAIST_Y + bodyT.posY + lLegT.posY, -0.1F + bodyT.posZ + lLegT.posZ, w
          );
       }
 
-      // Clamp floor penetration so legs/body never clip into the ground
+      // Clamp floor penetration to match actual rendered straight-limb length (bend = 0)
       float maxFloorY = 24.0F;
-      float rBend = rLegT.bend * w;
-      float lBend = lLegT.bend * w;
-      maxFloorY = Math.max(maxFloorY, legFootY(model.rightLeg, 0.0F, 0.0F, rBend));
-      maxFloorY = Math.max(maxFloorY, legFootY(model.rightLeg, 0.0F, 2.0F, rBend));
-      maxFloorY = Math.max(maxFloorY, legFootY(model.rightLeg, 0.0F, -2.0F, rBend));
+      maxFloorY = Math.max(maxFloorY, legFootY(model.rightLeg, 0.0F, 0.0F, 0.0F));
+      maxFloorY = Math.max(maxFloorY, legFootY(model.rightLeg, 0.0F, 2.0F, 0.0F));
+      maxFloorY = Math.max(maxFloorY, legFootY(model.rightLeg, 0.0F, -2.0F, 0.0F));
       maxFloorY = Math.max(maxFloorY, partPointY(model.rightLeg, 0.0F, 6.0F, 0.0F));
       maxFloorY = Math.max(maxFloorY, model.rightLeg.y);
-      maxFloorY = Math.max(maxFloorY, legFootY(model.leftLeg, 0.0F, 0.0F, lBend));
-      maxFloorY = Math.max(maxFloorY, legFootY(model.leftLeg, 0.0F, 2.0F, lBend));
-      maxFloorY = Math.max(maxFloorY, legFootY(model.leftLeg, 0.0F, -2.0F, lBend));
+      maxFloorY = Math.max(maxFloorY, legFootY(model.leftLeg, 0.0F, 0.0F, 0.0F));
+      maxFloorY = Math.max(maxFloorY, legFootY(model.leftLeg, 0.0F, 2.0F, 0.0F));
+      maxFloorY = Math.max(maxFloorY, legFootY(model.leftLeg, 0.0F, -2.0F, 0.0F));
       maxFloorY = Math.max(maxFloorY, partPointY(model.leftLeg, 0.0F, 6.0F, 0.0F));
       maxFloorY = Math.max(maxFloorY, model.leftLeg.y);
       maxFloorY = Math.max(maxFloorY, partPointY(model.body, 0.0F, 12.0F, 0.0F));
@@ -302,16 +328,41 @@ public final class EmoteAnimation {
       }
    }
 
+   private static float interpolateScalar(List<ScalarKeyframe> kfs, float time) {
+      if (kfs.isEmpty()) return 0.0F;
+      if (time <= kfs.get(0).time) return kfs.get(0).val;
+      ScalarKeyframe last = kfs.get(kfs.size() - 1);
+      if (time >= last.time) return last.val;
+      for (int i = 0; i < kfs.size() - 1; i++) {
+         ScalarKeyframe prev = kfs.get(i);
+         ScalarKeyframe next = kfs.get(i + 1);
+         if (time >= prev.time && time < next.time) {
+            float d = next.time > prev.time ? (time - prev.time) / (next.time - prev.time) : 0.0F;
+            float ed = applyEasing(next.easing, d);
+            return lerp(prev.val, next.val, ed);
+         }
+      }
+      return last.val;
+   }
+
    private BoneTransform getTransform(BoneAnimation anim, float time) {
       BoneTransform t = new BoneTransform();
       if (anim == null) return t;
-      if (!anim.rotationKeyframes.isEmpty()) {
+      if (!anim.rotXKeyframes.isEmpty()) {
+         t.rotX = (float)Math.toRadians(interpolateScalar(anim.rotXKeyframes, time));
+         t.rotY = (float)Math.toRadians(interpolateScalar(anim.rotYKeyframes, time));
+         t.rotZ = (float)Math.toRadians(interpolateScalar(anim.rotZKeyframes, time));
+      } else if (!anim.rotationKeyframes.isEmpty()) {
          float[] r = interpolate(anim.rotationKeyframes, time, true);
          t.rotX = (float)Math.toRadians(r[0]);
          t.rotY = (float)Math.toRadians(r[1]);
          t.rotZ = (float)Math.toRadians(r[2]);
       }
-      if (!anim.positionKeyframes.isEmpty()) {
+      if (!anim.posXKeyframes.isEmpty()) {
+         t.posX = interpolateScalar(anim.posXKeyframes, time);
+         t.posY = interpolateScalar(anim.posYKeyframes, time);
+         t.posZ = interpolateScalar(anim.posZKeyframes, time);
+      } else if (!anim.positionKeyframes.isEmpty()) {
          float[] p = interpolate(anim.positionKeyframes, time, false);
          t.posX = p[0];
          t.posY = p[1];
@@ -344,9 +395,7 @@ public final class EmoteAnimation {
          }
       }
       float d = next.time > prev.time ? (time - prev.time) / (next.time - prev.time) : 0.0F;
-      float ed = applyEasing(prev.easing, d);
-      // Direct linear interpolation between keyframes preserves full 360-degree flips & spins!
-      // Shortest-arc blending is used only in blendPart() when fading into/out of vanilla idle pose.
+      float ed = applyEasing(next.easing, d);
       return new float[]{
          lerp(prev.x, next.x, ed),
          lerp(prev.y, next.y, ed),
@@ -393,6 +442,18 @@ public final class EmoteAnimation {
          float c1 = 1.70158F;
          float u = t - 1.0F;
          return 1.0F + (c1 + 1.0F) * u * u * u + c1 * u * u;
+      }
+      if (e.contains("EASEINOUTCIRC")) {
+         return t < 0.5F
+            ? (1.0F - (float)Math.sqrt(Math.max(0.0, 1.0 - Math.pow(2.0F * t, 2.0)))) * 0.5F
+            : ((float)Math.sqrt(Math.max(0.0, 1.0 - Math.pow(-2.0F * t + 2.0F, 2.0))) + 1.0F) * 0.5F;
+      }
+      if (e.contains("EASEINCIRC")) {
+         return 1.0F - (float)Math.sqrt(Math.max(0.0, 1.0 - t * t));
+      }
+      if (e.contains("EASEOUTCIRC")) {
+         float u = t - 1.0F;
+         return (float)Math.sqrt(Math.max(0.0, 1.0 - u * u));
       }
       return t;
    }

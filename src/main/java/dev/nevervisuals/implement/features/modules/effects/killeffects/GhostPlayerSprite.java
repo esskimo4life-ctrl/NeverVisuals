@@ -95,10 +95,20 @@ final class GhostPlayerSprite {
             AvatarRenderer<AbstractClientPlayer> renderer = (AvatarRenderer<AbstractClientPlayer>)avatarRaw;
             AvatarRenderState state = renderer.createRenderState();
             renderer.extractRenderState(player, state, 1.0F);
-            // Relaxed floating soul pose
+            // Relaxed floating soul pose (never stuck in dying/crouch frame)
+            state.deathTime = 0.0F;
+            state.hasRedOverlay = false;
+            state.displayFireAnimation = false;
+            state.pose = net.minecraft.world.entity.Pose.STANDING;
             state.walkAnimationSpeed = 0.0F;
             state.isCrouching = false;
             model.setupAnim(state);
+            model.rightArm.xRot = -0.35F;
+            model.rightArm.zRot = -0.22F;
+            model.leftArm.xRot = -0.35F;
+            model.leftArm.zRot = 0.22F;
+            model.rightLeg.xRot = 0.22F;
+            model.leftLeg.xRot = 0.30F;
             return new GhostPlayerSprite(
                origin, yaw, height, tintRgb, startedAtNanos,
                true, player.getSkin().model() == PlayerModelType.SLIM,
@@ -182,12 +192,32 @@ final class GhostPlayerSprite {
          });
          ps.popPose();
       } else {
-         // Non-player mob fallback: soft translucent rising ghost silhouette
-         ctx.submitTexture(WISP, (pose, vc) -> {
-            KillMeshHelper.emitBillboard(pose, vc, rx, ry + this.height * 0.5, rz, 0.42, this.height * 0.48, 0.0, this.tintRgb, alpha * 0.85);
-            KillMeshHelper.emitBillboard(pose, vc, rx, ry + this.height * 0.82, rz, 0.24, 0.24, 0.0, 0xFFFFFF, alpha * 0.72);
-         });
+         // Non-player mob fallback: articulated ghostly player silhouette (NEVER spheres!)
+         ctx.submitTranslucentQuads((pose, vc) ->
+            KillMeshHelper.emitGhostPlayerSilhouette(
+               pose.pose(), vc, rx, ry, rz, Math.toRadians(this.yaw), this.height / 1.8,
+               this.tintRgb, 0xE8F8FF, alpha * 0.90, sec
+            )
+         );
       }
+
+      // Spectral halo & wings matching Studio SPIRIT presentation
+      double wingY = ry + this.height * 0.62;
+      double haloY = ry + this.height + 0.16;
+      double flap = Math.sin(sec * 5.2) * 0.36;
+      ctx.submitEnergyQuads((pose, vc) -> {
+         org.joml.Matrix4f m = pose.pose();
+         KillMeshHelper.emitFlatRing(m, vc, rx, haloY, rz, 0.26, 0.38, 24, this.tintRgb, alpha * 0.78, sec * 2.0);
+         for (int side : new int[]{-1, 1}) {
+            for (int f = 0; f < 4; f++) {
+               double fLen = 0.85 - f * 0.14;
+               double ang = flap * 0.5 + f * 0.12;
+               double wx = rx + side * (0.26 + Math.cos(ang) * fLen * 0.58);
+               double wy = wingY + 0.12 - f * 0.12 + Math.sin(ang) * 0.18;
+               KillMeshHelper.emitShadedBox(m, vc, wx, wy, rz - 0.12, fLen * 0.42, 0.065, 0.022, 0, side * flap, side * (0.26 - f * 0.11), 0xE0F2FE, alpha * 0.65, 16, 0.4, 0.2, 1.0);
+            }
+         }
+      });
    }
 
    private static PlayerModel getModel(boolean slim) {

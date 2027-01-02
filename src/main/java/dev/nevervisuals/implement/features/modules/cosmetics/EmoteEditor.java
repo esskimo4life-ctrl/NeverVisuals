@@ -38,6 +38,11 @@ public class EmoteEditor extends Module {
       this.setup(this.openEditor, this.openWheel, this.wheelBind, this.stopOnMove, this.thirdPersonOnEmote);
    }
 
+   @Override
+   public void deactivate() {
+      EmotionManager.stop();
+   }
+
    @EventHandler
    public void onKey(KeyEvent event) {
       if (!this.isEnabled() || mc.player == null || mc.screen != null) return;
@@ -50,10 +55,13 @@ public class EmoteEditor extends Module {
    @EventHandler
    public void onTick(TickEvent event) {
       if (!EmotionManager.isPlaying() || mc.player == null) return;
+      // Ensure non-looping emotes expire even in 1st person when PlayerModel.setupAnim isn't called
+      EmotionManager.getCurrentSeconds();
+      if (!EmotionManager.isPlaying()) return;
       if (this.stopOnMove.isValue() && EmotionManager.getElapsedMs() > 350L) {
          double dx = mc.player.getX() - mc.player.xo;
          double dz = mc.player.getZ() - mc.player.zo;
-         if (dx * dx + dz * dz > 0.0025) {
+         if (dx * dx + dz * dz > 0.0025 || mc.player.swinging || mc.player.isUsingItem()) {
             EmotionManager.stop();
          }
       }

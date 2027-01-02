@@ -10,6 +10,7 @@ public enum ModuleCategory implements Category {
    WORLD("category.world", 61464),
    COSMETICS("category.cosmetics", -1),
    CLIENT("category.client", 61462),
+   SCRIPTS("category.scripts", -1),
    PERSONAL_INFO("category.personal_info", -1),
    HOME("category.home", -1),
    SEARCH("category.search", -1);

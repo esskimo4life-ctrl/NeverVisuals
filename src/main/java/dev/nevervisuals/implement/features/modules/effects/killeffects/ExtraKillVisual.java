@@ -90,20 +90,26 @@ final class ExtraKillVisual {
          // Glossy dark crimson blood pool base
          KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.03, oz, 0.0, poolR, 32, 0x5A060D, alpha * 0.90, 0.0);
          KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.04, oz, poolR * 0.48, poolR * 0.85, 28, 0x8F0B18, alpha * 0.72, sec * 0.2);
+      });
 
-         // 8 jagged erupting 3D crimson crystal spires tilted outward radially
+      // Solid opaque 3D ruby crystal spires (depthWrite=true -> clean occlusion!)
+      ctx.submitQuads((pose, vc) -> {
+         Matrix4f m = pose.pose();
          double spireGrow = KillMeshHelper.easeOutBack(Math.min(1.0, t / 0.28));
          for (int i = 0; i < 8; i++) {
             double ang = i * (TAU / 8.0) + 0.22;
             double dist = 0.62 + (i % 2) * 0.38;
-            double h = (1.15 + (i % 3) * 0.42) * spireGrow * fade;
+            double h = (1.25 + (i % 3) * 0.45) * spireGrow * fade;
             if (h <= 0.05) continue;
             double bx = ox + Math.cos(ang) * dist;
             double bz = oz + Math.sin(ang) * dist;
-            double tilt = 0.34 + (i % 2) * 0.14;
+            double tilt = 0.30 + (i % 2) * 0.14;
             int col = (i % 2 == 0) ? 0xC81422 : 0x8E0D1B;
-            KillMeshHelper.emitShadedBox(m, vc, bx, floor + h * 0.45, bz, 0.13, h * 0.45, 0.13, Math.sin(ang) * tilt, -ang, -Math.cos(ang) * tilt, col, alpha * 0.94, 24, 0.65, 0.25, 1.0);
-            KillMeshHelper.emitShadedBox(m, vc, bx + Math.cos(ang) * 0.18, floor + h * 0.88, bz + Math.sin(ang) * 0.18, 0.07, h * 0.24, 0.07, Math.sin(ang) * tilt, -ang, -Math.cos(ang) * tilt, 0xFF334B, alpha * 0.90, 28, 0.8, 0.3, 1.0);
+            KillMeshHelper.emitHexCrystal(
+               m, vc, bx, floor, bz,
+               Math.cos(ang) * Math.sin(tilt), Math.cos(tilt), Math.sin(ang) * Math.sin(tilt),
+               h, 0.16 + (i % 2) * 0.05, col, alpha * 0.96, 28, 0.75, 0.30, 1.0
+            );
          }
       });
 
@@ -150,8 +156,8 @@ final class ExtraKillVisual {
       final double sy = swordY;
       final double sTilt = recoil;
 
-      // Giant engraved 3D Golden Greatsword of Judgment
-      ctx.submitTranslucentQuads((pose, vc) -> {
+      // Giant engraved 3D Golden Greatsword of Judgment (opaque depthWrite=true!)
+      ctx.submitQuads((pose, vc) -> {
          Matrix4f m = pose.pose();
          // Ivory-gold chamfered double-edged blade
          KillMeshHelper.emitShadedBox(m, vc, ox, sy + 1.45, oz, 0.20, 1.35, 0.045, sTilt, 0.25, 0, 0xFFFBEB, alpha, 40, 0.85, 0.35, 1.0);
@@ -162,9 +168,9 @@ final class ExtraKillVisual {
          KillMeshHelper.emitShadedBox(m, vc, ox, sy + 2.86, oz, 0.86, 0.10, 0.11, sTilt, 0.25, 0, 0xF59E0B, alpha, 44, 0.85, 0.3, 1.0);
          KillMeshHelper.emitShadedBox(m, vc, ox - 0.95, sy + 3.00, oz, 0.24, 0.09, 0.09, sTilt, 0.25, 0.35, 0xFBBF24, alpha, 46, 0.85, 0.3, 1.0);
          KillMeshHelper.emitShadedBox(m, vc, ox + 0.95, sy + 3.00, oz, 0.24, 0.09, 0.09, sTilt, 0.25, -0.35, 0xFBBF24, alpha, 46, 0.85, 0.3, 1.0);
-         // Leather grip & glowing ruby pommel
+         // Leather grip & lit golden pommel
          KillMeshHelper.emitShadedBox(m, vc, ox, sy + 3.36, oz, 0.075, 0.42, 0.075, sTilt, 0.25, 0, 0x451A03, alpha, 16, 0.3, 0.1, 1.0);
-         KillMeshHelper.emitShadedSphere(m, vc, ox, sy + 3.86, oz, 0.16, 8, 12, 0xFDE047, alpha, false, 48, 0.9, 1.0);
+         KillMeshHelper.emitShadedSphere(m, vc, ox, sy + 3.86, oz, 0.16, 8, 12, 0xFDE047, alpha, true, 48, 0.9, 1.0);
       });
 
       ctx.submitEnergyQuads((pose, vc) -> {
@@ -246,11 +252,9 @@ final class ExtraKillVisual {
             KillMeshHelper.emitFlatRing(m, vc, ox, floor + 6.72, oz, 0.0, 1.25 * gateGrow, 28, 0xE0F2FE, alpha * gateGrow * 0.55, -sec * 2.4);
          }
 
-         // Glowing ethereal humanoid soul silhouette
+         // Ghostly articulated player silhouette rising toward the portal (NO spheres!)
          float sFade = alpha * (float)(1.0 - KillMeshHelper.smooth(0.76, 0.92, t));
-         KillMeshHelper.emitShadedSphere(m, vc, ox, riseY + 0.55, oz, 0.22, 8, 12, 0xFFFFFF, sFade * 0.95, false, 0, 0, 1.0);
-         KillMeshHelper.emitShadedBox(m, vc, ox, riseY + 0.05, oz, 0.19, 0.34, 0.11, 0, sec * 0.8, 0, col, sFade * 0.78, 18, 0.5, 0.2, 1.0);
-         KillMeshHelper.emitShadedSphere(m, vc, ox, riseY + 0.15, oz, 0.56, 8, 12, col, sFade * 0.28, false, 0, 0, 1.0);
+         KillMeshHelper.emitGhostPlayerSilhouette(m, vc, ox, riseY - 0.55, oz, sec * 0.65, 1.0, col, 0xFFFFFF, sFade * 0.92, sec);
 
          // Articulated flapping 3D spirit wings flanking the ascending soul
          for (int side : new int[]{-1, 1}) {
@@ -304,7 +308,7 @@ final class ExtraKillVisual {
          {-0.58, 0.62}, {0.58, 0.62}
       };
 
-      ctx.submitTranslucentQuads((pose, vc) -> {
+      ctx.submitQuads((pose, vc) -> {
          Matrix4f m = pose.pose();
          for (int i = 0; i < offsets.length; i++) {
             double phase = (i % 2 == 0) ? 0.0 : Math.PI;
@@ -471,11 +475,13 @@ final class ExtraKillVisual {
       int vein = 0x06B6D4;
 
       ctx.submitTranslucentQuads((pose, vc) -> {
-         Matrix4f m = pose.pose();
          // Abyssal dark sculk rift pool
-         KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.03, oz, 0.0, 1.45 * riftAlpha, 32, 0x02060B, riftAlpha * 0.96, 0.0);
+         KillMeshHelper.emitFlatRing(pose.pose(), vc, ox, floor + 0.03, oz, 0.0, 1.45 * riftAlpha, 32, 0x02060B, riftAlpha * 0.96, 0.0);
+      });
 
-         // Two colossal sculpted articulated hands erupting from left (-1) and right (+1)
+      // Solid opaque hands with hierarchically connected 2-joint curling fingers
+      ctx.submitQuads((pose, vc) -> {
+         Matrix4f m = pose.pose();
          if (handLift > -0.35) {
             for (int side : new int[]{-1, 1}) {
                double hx = ox + side * handSpread;
@@ -486,20 +492,29 @@ final class ExtraKillVisual {
                KillMeshHelper.emitShadedBox(m, vc, hx + side * 0.10, hy - 0.36, oz, 0.22, 0.42, 0.18, 0, 0, leanZ, obs, riftAlpha, 14, 0.3, 0.15, 1.0);
                // Wide sculpted palm
                KillMeshHelper.emitShadedBox(m, vc, hx, hy + 0.24, oz, 0.12, 0.28, 0.28, 0, 0, leanZ, palmCol, riftAlpha, 16, 0.35, 0.15, 1.0);
-               // 4 articulated 2-joint curling fingers + sharp cyan claws
+               // 4 hierarchically connected 2-joint curling fingers + sharp cyan claws
                for (int f = 0; f < 4; f++) {
                   double fz = oz + (-0.21 + f * 0.14);
-                  double fLen = (f == 1 || f == 2) ? 0.32 : 0.26;
-                  // Proximal segment
-                  double fx1 = hx - side * (0.08 + Math.sin(fingerCurl * 0.65) * fLen * 0.45);
-                  double fy1 = hy + 0.56 + Math.cos(fingerCurl * 0.65) * fLen * 0.45;
-                  KillMeshHelper.emitShadedBox(m, vc, fx1, fy1, fz, 0.058, fLen * 0.45, 0.052, 0, 0, side * fingerCurl * 0.65, palmCol, riftAlpha, 16, 0.35, 0.15, 1.0);
-                  // Distal curled segment
-                  double fx2 = fx1 - side * Math.sin(fingerCurl * 1.15) * fLen * 0.52;
-                  double fy2 = fy1 + Math.cos(fingerCurl * 1.15) * fLen * 0.40;
-                  KillMeshHelper.emitShadedBox(m, vc, fx2, fy2, fz, 0.048, fLen * 0.36, 0.044, 0, 0, side * fingerCurl * 1.1, obs, riftAlpha, 18, 0.4, 0.2, 1.0);
-                  // Glowing cyan claw tip
-                  KillMeshHelper.emitShadedBox(m, vc, fx2 - side * 0.05, fy2 - 0.02, fz, 0.032, 0.07, 0.032, 0, 0, side * 1.25, 0x22D3EE, riftAlpha, 26, 0.7, 0.3, 1.0);
+                  double fLen = (f == 1 || f == 2) ? 0.34 : 0.28;
+                  double seg1 = fLen * 0.56;
+                  double seg2 = fLen * 0.48;
+                  double ang1 = side * fingerCurl * 0.62;
+                  double ang2 = side * fingerCurl * 1.18;
+                  // Knuckle base anchored at top edge of palm
+                  double kx = hx - Math.sin(leanZ) * 0.26;
+                  double ky = hy + 0.24 + Math.cos(leanZ) * 0.26;
+                  double m1x = kx - Math.sin(ang1) * (seg1 * 0.5);
+                  double m1y = ky + Math.cos(ang1) * (seg1 * 0.5);
+                  double jx = kx - Math.sin(ang1) * seg1;
+                  double jy = ky + Math.cos(ang1) * seg1;
+                  KillMeshHelper.emitShadedBox(m, vc, m1x, m1y, fz, 0.056, seg1 * 0.52, 0.052, 0, 0, ang1, palmCol, riftAlpha, 16, 0.35, 0.15, 1.0);
+                  double m2x = jx - Math.sin(ang2) * (seg2 * 0.5);
+                  double m2y = jy + Math.cos(ang2) * (seg2 * 0.5);
+                  double tx = jx - Math.sin(ang2) * seg2;
+                  double ty = jy + Math.cos(ang2) * seg2;
+                  KillMeshHelper.emitShadedBox(m, vc, m2x, m2y, fz, 0.048, seg2 * 0.52, 0.044, 0, 0, ang2, obs, riftAlpha, 18, 0.4, 0.2, 1.0);
+                  // Glowing cyan claw tip anchored directly at distal tip
+                  KillMeshHelper.emitShadedBox(m, vc, tx - Math.sin(ang2) * 0.045, ty + Math.cos(ang2) * 0.045, fz, 0.032, 0.065, 0.032, 0, 0, ang2, 0x22D3EE, riftAlpha, 26, 0.7, 0.3, 1.0);
                }
                // Opposing thumb wrapping forward
                KillMeshHelper.emitShadedBox(m, vc, hx - side * 0.12, hy + 0.30, oz + 0.32, 0.06, 0.18, 0.06, 0.45, 0, side * (0.5 + clamp * 0.5), palmCol, riftAlpha, 16, 0.35, 0.15, 1.0);
@@ -513,11 +528,10 @@ final class ExtraKillVisual {
          // Pulsing cyan sculk rift rim & veins
          KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.055, oz, 1.12 * riftAlpha, 1.56 * riftAlpha, 36, vein, riftAlpha * 0.85, sec * 1.6);
          KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.07, oz, 0.65 * riftAlpha, 0.92 * riftAlpha, 28, 0x22D3EE, riftAlpha * 0.62, -sec * 2.2);
-         // Victim's glowing pale-cyan soul orb trapped between the hands
+         // Ghostly soul silhouette trapped between the hands (never spheres!)
          if (soulY > floor + 0.08) {
             float sf = riftAlpha * (float)(1.0 - KillMeshHelper.smooth(0.68, 0.82, t));
-            KillMeshHelper.emitShadedSphere(m, vc, ox, soulY, oz, 0.24, 8, 12, 0xECFEFF, sf * 0.92, false, 0, 0, 1.0);
-            KillMeshHelper.emitShadedSphere(m, vc, ox, soulY, oz, 0.40, 8, 12, 0x22D3EE, sf * 0.48, false, 0, 0, 1.0);
+            KillMeshHelper.emitGhostPlayerSilhouette(m, vc, ox, soulY - 0.85, oz, sec * 0.5, 0.85, 0x22D3EE, 0xECFEFF, sf * 0.82, sec);
          }
          // Closing cyan sonic shockwave ring
          if (t > 0.76) {
@@ -552,18 +566,17 @@ final class ExtraKillVisual {
       int bone = 0x52525B;
       int mem = 0x3B0764;
 
-      ctx.submitTranslucentQuads((pose, vc) -> {
+      // Opaque dragon body & bone spars (depthWrite=true!)
+      ctx.submitQuads((pose, vc) -> {
          Matrix4f m = pose.pose();
          Matrix4f d = new Matrix4f(m).translate((float)dx, (float)dy, (float)(oz + dz)).rotateX((float)-pitch);
 
          // Heavy armored dragon torso
          KillMeshHelper.emitShadedBox(d, vc, 0, 0, 0, 0.46, 0.42, 1.15, 0, 0, 0, scaleDark, alpha, 16, 0.4, 0.18, 1.0);
-         // Dorsal silver-grey spine plates down torso
          for (int s = -1; s <= 1; s++) {
             KillMeshHelper.emitShadedBox(d, vc, 0, 0.50, s * 0.55, 0.09, 0.14, 0.18, 0, 0, 0, bone, alpha, 20, 0.5, 0.2, 1.0);
          }
 
-         // 4-segment undulating neck reaching forward (+Z)
          for (int n = 1; n <= 4; n++) {
             double ny = 0.05 + Math.sin(sec * 6.0 - n * 0.5) * 0.08;
             double nz = 1.05 + n * 0.42;
@@ -571,19 +584,15 @@ final class ExtraKillVisual {
             KillMeshHelper.emitShadedBox(d, vc, 0, ny + 0.26, nz, 0.07, 0.10, 0.11, 0, 0, 0, bone, alpha, 20, 0.5, 0.2, 1.0);
          }
 
-         // Sculpted dragon head + snout + swept horns + articulated opening jaw
          double hz = 3.02;
          double hy = 0.10 + Math.sin(sec * 6.0 - 2.0) * 0.08;
          KillMeshHelper.emitShadedBox(d, vc, 0, hy, hz, 0.34, 0.28, 0.36, 0, 0, 0, scaleDark, alpha, 18, 0.45, 0.2, 1.0);
          KillMeshHelper.emitShadedBox(d, vc, 0, hy + 0.02, hz + 0.52, 0.22, 0.14, 0.30, 0, 0, 0, scaleMid, alpha, 18, 0.45, 0.2, 1.0);
-         // Articulated lower jaw opening during dragonfire breath
          KillMeshHelper.emitShadedBox(d, vc, 0, hy - 0.18 - jawOpen * 0.18, hz + 0.46, 0.20, 0.08, 0.28, jawOpen, 0, 0, scaleDark, alpha, 16, 0.4, 0.15, 1.0);
-         // Swept horns
          for (int side : new int[]{-1, 1}) {
             KillMeshHelper.emitShadedBox(d, vc, side * 0.22, hy + 0.34, hz - 0.18, 0.07, 0.12, 0.24, -0.35, 0, 0, bone, alpha, 22, 0.5, 0.2, 1.0);
          }
 
-         // 4-segment whipping tail trailing backward (-Z)
          for (int k = 1; k <= 4; k++) {
             double tx = Math.sin(sec * 7.5 - k * 0.7) * k * 0.14;
             double ty = Math.cos(sec * 6.5 - k * 0.6) * k * 0.06;
@@ -593,20 +602,39 @@ final class ExtraKillVisual {
             KillMeshHelper.emitShadedBox(d, vc, tx, ty + w + 0.06, tz, 0.055, 0.09, 0.11, 0, 0, 0, bone, alpha, 20, 0.5, 0.2, 1.0);
          }
 
-         // Huge 2-segment articulated flapping bat wings (wingspan ~ 4.8 blocks!)
+         // Inner & outer wing bone spars chained from shoulder -> elbow -> tip
          for (int side : new int[]{-1, 1}) {
             double innerRoll = side * flap;
-            double outerRoll = side * (flap * 1.45 - 0.22);
-            double ix = side * 1.15;
-            double iy = 0.18 + Math.sin(flap) * 0.55;
-            // Inner bone spar & membrane
-            KillMeshHelper.emitShadedBox(d, vc, ix, iy, 0.28, 0.85, 0.09, 0.10, 0, 0, innerRoll, bone, alpha, 20, 0.45, 0.2, 1.0);
-            KillMeshHelper.emitShadedBox(d, vc, ix, iy - 0.04, -0.36, 0.82, 0.025, 0.62, 0, 0, innerRoll, mem, alpha * 0.86, 16, 0.35, 0.15, 1.0);
-            // Outer bone spar & tapered membrane
-            double oxW = ix + side * 1.25 * Math.cos(flap);
-            double oyW = iy + Math.sin(flap) * 1.20;
-            KillMeshHelper.emitShadedBox(d, vc, oxW, oyW, 0.12, 0.92, 0.07, 0.08, 0, 0, outerRoll, bone, alpha, 20, 0.45, 0.2, 1.0);
-            KillMeshHelper.emitShadedBox(d, vc, oxW, oyW - 0.04, -0.42, 0.88, 0.022, 0.52, 0, 0, outerRoll, 0x581C87, alpha * 0.82, 16, 0.35, 0.15, 1.0);
+            double outerRoll = side * (flap * 1.42 - 0.22);
+            double shX = side * 0.44, shY = 0.20;
+            double elX = shX + side * 1.62 * Math.cos(flap);
+            double elY = shY + 1.62 * Math.sin(flap);
+            double ix = (shX + elX) * 0.5;
+            double iy = (shY + elY) * 0.5;
+            KillMeshHelper.emitShadedBox(d, vc, ix, iy, 0.28, 0.85, 0.085, 0.095, 0, 0, innerRoll, bone, alpha, 20, 0.45, 0.2, 1.0);
+            double oAng = flap * 1.42 - 0.22;
+            double oxW = elX + side * 0.90 * Math.cos(oAng);
+            double oyW = elY + 0.90 * Math.sin(oAng);
+            KillMeshHelper.emitShadedBox(d, vc, oxW, oyW, 0.12, 0.92, 0.068, 0.078, 0, 0, outerRoll, bone, alpha, 20, 0.45, 0.2, 1.0);
+         }
+      });
+
+      // Translucent bat wing membranes (depthWrite=false)
+      ctx.submitTranslucentQuads((pose, vc) -> {
+         Matrix4f d = new Matrix4f(pose.pose()).translate((float)dx, (float)dy, (float)(oz + dz)).rotateX((float)-pitch);
+         for (int side : new int[]{-1, 1}) {
+            double innerRoll = side * flap;
+            double outerRoll = side * (flap * 1.42 - 0.22);
+            double shX = side * 0.44, shY = 0.20;
+            double elX = shX + side * 1.62 * Math.cos(flap);
+            double elY = shY + 1.62 * Math.sin(flap);
+            double ix = (shX + elX) * 0.5;
+            double iy = (shY + elY) * 0.5;
+            double oAng = flap * 1.42 - 0.22;
+            double oxW = elX + side * 0.90 * Math.cos(oAng);
+            double oyW = elY + 0.90 * Math.sin(oAng);
+            KillMeshHelper.emitShadedBox(d, vc, ix, iy - 0.04, -0.36, 0.82, 0.024, 0.62, 0, 0, innerRoll, mem, alpha * 0.82, 16, 0.35, 0.15, 1.0);
+            KillMeshHelper.emitShadedBox(d, vc, oxW, oyW - 0.04, -0.42, 0.88, 0.020, 0.52, 0, 0, outerRoll, 0x581C87, alpha * 0.78, 16, 0.35, 0.15, 1.0);
          }
       });
 
@@ -663,7 +691,7 @@ final class ExtraKillVisual {
       float portalOpen = (float)KillMeshHelper.smooth(0.14, 0.30, t) * close;
       double frameLift = (1.0 - grow) * -0.18;
 
-      ctx.submitTranslucentQuads((pose, vc) -> {
+      ctx.submitQuads((pose, vc) -> {
          Matrix4f m = pose.pose();
          // 12 sculpted End Portal Frame blocks
          for (int i = 0; i < frames.length; i++) {
@@ -693,8 +721,8 @@ final class ExtraKillVisual {
                float ep = (float)KillMeshHelper.smooth(eyeStart, eyeStart + 0.08, t);
                double eyeDrop = (1.0 - ep) * 0.65;
                double ey = fy + h + 0.075 + eyeDrop;
-               // Eye outer shell (glossy emerald)
-               KillMeshHelper.emitShadedSphere(m, vc, fx, ey, fz, 0.105, 6, 10, 0x18B87E, alpha * ep, false, 0, 0, 1.0);
+               // Eye outer shell (lit glossy emerald)
+               KillMeshHelper.emitShadedSphere(m, vc, fx, ey, fz, 0.105, 6, 10, 0x18B87E, alpha * ep, true, 32, 0.7, 1.0);
                // Eye vertical dark slit pupil facing center
                double yawToCenter = Math.atan2(ox - fx, oz - fz);
                KillMeshHelper.emitShadedBox(m, vc, fx, ey + 0.02, fz, 0.022, 0.068, 0.075, 0, yawToCenter, 0, 0x051814, alpha * ep, 16, 0.5, 0.2, 1.0);
@@ -735,13 +763,13 @@ final class ExtraKillVisual {
             KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.295, oz, 0.28 * portalOpen, 0.52 * portalOpen, 28, 0x2DD4BF, portalOpen * 0.55, -sec * 3.1);
             KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.31, oz, 0.58 * portalOpen, 0.72 * portalOpen, 36, 0x67E8F9, portalOpen * 0.42, sec * 1.6);
 
-            // Victim's glowing emerald-cyan soul silhouette dragged downward into the void
+            // Victim's ghostly emerald-cyan silhouette dragged downward into the void (NO spheres!)
             double drag = KillMeshHelper.smooth(0.24, 0.82, t);
             double soulY = floor + 1.55 - drag * 1.55;
             if (soulY > floor + 0.15) {
                float sf = (float)(1.0 - KillMeshHelper.smooth(0.68, 0.86, t)) * portalOpen;
-               KillMeshHelper.emitShadedSphere(m, vc, ox, soulY, oz, 0.24 * (1.0 - drag * 0.35), 8, 12, 0x6EE7B7, sf * 0.72, false, 0, 0, 1.0);
-               KillMeshHelper.emitShadedSphere(m, vc, ox, soulY, oz, 0.14 * (1.0 - drag * 0.35), 6, 10, 0xECFDF5, sf * 0.90, false, 0, 0, 1.0);
+               double gs = Math.max(0.35, 0.90 - drag * 0.32);
+               KillMeshHelper.emitGhostPlayerSilhouette(m, vc, ox, soulY - 1.2 * gs, oz, sec * 1.6, gs, 0x10B981, 0xECFDF5, sf * 0.80, sec);
             }
 
             // Rising / spiraling Ender wisps around the frame
@@ -794,34 +822,29 @@ final class ExtraKillVisual {
       double tiltZ = Math.cos(sec * 2.1) * 0.055;
       float ws = warpScale;
 
-      ctx.submitTranslucentQuads((pose, vc) -> {
+      // Opaque metallic saucer hull (depthWrite=true!)
+      ctx.submitQuads((pose, vc) -> {
          Matrix4f m = pose.pose();
-         // Lower gunmetal bevel hull
          emitRadialTier(vc, m, ox, finalY, oz, 0.92 * ws, 1.66 * ws, -0.22, 0.00, 24, 0x334155, alpha, tiltX, tiltZ);
-         // Outer razor-bevelled titanium rim band
          emitRadialTier(vc, m, ox, finalY, oz, 1.66 * ws, 1.66 * ws, 0.00, 0.09, 24, 0x64748B, alpha, tiltX, tiltZ);
-         // Upper brushed-silver saucer bevel
          emitRadialTier(vc, m, ox, finalY, oz, 1.66 * ws, 1.06 * ws, 0.09, 0.26, 24, 0x94A3B8, alpha, tiltX, tiltZ);
-         // Mid polished alloy deck ring
          emitRadialTier(vc, m, ox, finalY, oz, 1.06 * ws, 0.72 * ws, 0.26, 0.34, 24, 0xCBD5E1, alpha, tiltX, tiltZ);
-         // Recessed dark underside thruster bay
          emitRadialTier(vc, m, ox, finalY, oz, 0.56 * ws, 0.92 * ws, -0.32, -0.22, 20, 0x1E293B, alpha, tiltX, tiltZ);
-
-         // 6 radial structural armor ribs across the upper deck
          for (int i = 0; i < 6; i++) {
             double ang = yaw + i * (TAU / 6.0);
             double rx = ox + Math.cos(ang) * 1.18 * ws;
             double rz = oz + Math.sin(ang) * 1.18 * ws;
             KillMeshHelper.emitShadedBox(m, vc, rx, finalY + 0.19, rz, 0.36 * ws, 0.045, 0.065 * ws, 0, -ang, tiltZ, 0x475569, alpha, 14, 0.45, 0.2, 1.0);
          }
-
-         // Alien pilot silhouette inside the cupola
-         KillMeshHelper.emitShadedSphere(m, vc, ox, finalY + 0.48, oz, 0.15 * ws, 6, 10, 0x14532D, alpha * 0.92, false, 0, 0, 1.0);
-         KillMeshHelper.emitShadedBox(m, vc, ox, finalY + 0.36, oz, 0.14 * ws, 0.08, 0.10 * ws, 0, yaw, tiltZ, 0x052E16, alpha * 0.9, 10, 0.2, 0.1, 1.0);
-
-         // Translucent cyan-teal glass cockpit cupola dome
-         KillMeshHelper.emitShadedSphere(m, vc, ox, finalY + 0.34, oz, 0.62 * ws, 10, 18, 0x38BDF8, alpha * 0.58, false, 0, 0, 1.0);
+         // Lit alien pilot silhouette inside cupola
+         KillMeshHelper.emitShadedSphere(m, vc, ox, finalY + 0.48, oz, 0.15 * ws, 6, 10, 0x14532D, alpha * 0.96, true, 16, 0.3, 1.0);
+         KillMeshHelper.emitShadedBox(m, vc, ox, finalY + 0.36, oz, 0.14 * ws, 0.08, 0.10 * ws, 0, yaw, tiltZ, 0x052E16, alpha * 0.95, 10, 0.2, 0.1, 1.0);
       });
+
+      // Translucent cyan-teal glass cockpit cupola dome (depthWrite=false)
+      ctx.submitTranslucentQuads((pose, vc) ->
+         KillMeshHelper.emitShadedSphere(pose.pose(), vc, ox, finalY + 0.34, oz, 0.62 * ws, 10, 18, 0x38BDF8, alpha * 0.46, true, 48, 0.85, 1.0)
+      );
 
       float fBeam = beamAlpha;
       float fOrbY = orbY;
@@ -856,9 +879,8 @@ final class ExtraKillVisual {
             }
             // Ground illumination circle
             KillMeshHelper.emitFlatRing(m, vc, ox, floor + 0.05, oz, 0.15, 1.48, 32, 0x4ADE80, fBeam * 0.72, sec * 2.0);
-            // Levitating abducted victim energy core
-            KillMeshHelper.emitShadedSphere(m, vc, ox, fOrbY, oz, 0.24, 8, 12, 0xECFDF5, fBeam, false, 0, 0, 1.0);
-            KillMeshHelper.emitShadedSphere(m, vc, ox, fOrbY, oz, 0.42, 8, 12, 0x4ADE80, fBeam * 0.48, false, 0, 0, 1.0);
+            // Ghostly abducted victim silhouette ascending tractor beam (NO spheres!)
+            KillMeshHelper.emitGhostPlayerSilhouette(m, vc, ox, Math.max(floor + 0.05, fOrbY - 0.8), oz, sec * 3.0, 0.78, 0x4ADE80, 0xECFDF5, fBeam * 0.85, sec);
          }
          // Hyperspace departure flash ring
          if (t > 0.78) {
@@ -899,7 +921,7 @@ final class ExtraKillVisual {
       double sq = squash;
       double rotY = 0.38; // slight heroic 3/4 silhouette
 
-      ctx.submitTranslucentQuads((pose, vc) -> {
+      ctx.submitQuads((pose, vc) -> {
          Matrix4f m = pose.pose();
          double cos = Math.cos(rotY), sin = Math.sin(rotY);
 

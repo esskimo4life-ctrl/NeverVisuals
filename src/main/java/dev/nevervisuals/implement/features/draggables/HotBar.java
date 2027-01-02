@@ -6,6 +6,7 @@ import java.util.Objects;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3x2f;
@@ -22,7 +23,8 @@ import dev.nevervisuals.core.perftest.HudProfiler;
 import dev.nevervisuals.mixins.accessor.HudAccessor;
 
 public class HotBar extends AbstractDraggable {
-   private float selectItemX;
+   private float selectItemX = Float.NaN;
+   private long lastFrameNs = 0L;
    private final String[] cachedBindNames = new String[9];
    private boolean cachedShowBinds = false;
    private boolean cachedIsSpectator = false;
@@ -59,21 +61,35 @@ public class HotBar extends AbstractDraggable {
    }
 
    @Override
+   public void validPosition() {
+      if (mc != null && mc.getWindow() != null) {
+         float scale = this.getDraggableScale();
+         this.setX((mc.getWindow().getGuiScaledWidth() - this.getWidth()) / 2);
+         this.setY(Math.round(mc.getWindow().getGuiScaledHeight() - 5 - this.getHeight() / 2.0F - this.getHeight() / 2.0F * scale));
+      }
+   }
+
+   @Override
    public void drawDraggable(GuiGraphics context) {
       Matrix3x2fStack matrix = context.pose();
       net.minecraft.world.entity.player.Inventory inventory = Objects.requireNonNull(mc.player).getInventory();
       ItemStack offHand = mc.player.getOffhandItem();
-      float scale = this.getDraggableScale();
       var smoothHb = dev.nevervisuals.implement.features.modules.hud.SmoothHotbar.getInstance();
       boolean useSmooth = smoothHb != null && smoothHb.isEnabled();
       if (useSmooth) {
          this.selectItemX = smoothHb.stepSlotX(inventory.getSelectedSlot());
       } else {
-         this.selectItemX = MathUtil.interpolateSmooth(1.0, this.selectItemX, inventory.getSelectedSlot() * 20);
+         long nowNs = System.nanoTime();
+         float dt = this.lastFrameNs == 0L ? 0.016F : Mth.clamp((nowNs - this.lastFrameNs) / 1_000_000_000.0F, 0.001F, 0.05F);
+         this.lastFrameNs = nowNs;
+         float targetX = inventory.getSelectedSlot() * 20.0F;
+         if (Float.isNaN(this.selectItemX)) {
+            this.selectItemX = targetX;
+         } else {
+            float k = 1.0F - (float)Math.exp(-20.0F * dt);
+            this.selectItemX = Mth.clamp(Mth.lerp(k, this.selectItemX, targetX), 0.0F, 160.0F);
+         }
       }
-      boolean modern = ModernHudStyle.active();
-      this.setX((mc.getWindow().getGuiScaledWidth() - this.getWidth()) / 2);
-      this.setY(Math.round(mc.getWindow().getGuiScaledHeight() - 5 - this.getHeight() / 2.0F - this.getHeight() / 2.0F * scale));
       long t0 = HudProfiler.nano();
       float panelRound = HudStyleRenderer.getDefaultRound();
       int selAcc = HudStyleRenderer.getAccentColor();
@@ -84,7 +100,7 @@ public class HotBar extends AbstractDraggable {
             ShapeProperties.create(matrix, selX - 1.5F, this.getY() - 0.5F, 23.0F, 23.0F)
                .round(6.5F)
                .softness(0.5F)
-               .color(ColorUtil.multAlpha(selAcc, 0.28F))
+               .color(ColorUtil.multAlpha(selAcc, 0.24F))
                .build()
          );
       }
@@ -93,7 +109,7 @@ public class HotBar extends AbstractDraggable {
          ShapeProperties.create(matrix, selX, this.getY() + 1.0F, 20.0F, 20.0F)
             .round(5.5F)
             .softness(0.3F)
-            .color(ColorUtil.multAlpha(selAcc, useSmooth && smoothHb.accentGlow.isValue() ? 0.30F : 0.24F))
+            .color(ColorUtil.multAlpha(selAcc, useSmooth && smoothHb.accentGlow.isValue() ? 0.28F : 0.22F))
             .build()
       );
       rectangle.render(
@@ -102,6 +118,11 @@ public class HotBar extends AbstractDraggable {
             .color(selAcc)
             .build()
       );
+      // Draw offhand panel in main panel pass (never mid-vanilla-flush!) aligned with main hotbar
+      float offHandX = !offHand.isEmpty() ? this.getX() + (Objects.requireNonNull(mc.player).getMainArm().equals(HumanoidArm.RIGHT) ? -28 : 188) : Float.NaN;
+      if (!offHand.isEmpty()) {
+         HudStyleRenderer.drawPanel(matrix, offHandX - 2.0F, this.getY() - 1.0F, 24.0F, 24.0F, panelRound);
+      }
       HudProfiler.recordComponent("HB:BG", t0);
       var maceMod = dev.nevervisuals.implement.features.modules.hud.MaceIndicator.getInstance();
       boolean maceEnabled = maceMod != null && maceMod.isEnabled();
@@ -114,7 +135,7 @@ public class HotBar extends AbstractDraggable {
                float prog = dev.nevervisuals.implement.features.modules.hud.MaceIndicator.computeChargeProgress(dmg);
                int mcCol = dev.nevervisuals.implement.features.modules.hud.MaceIndicator.computeColor(prog);
                rectangle.render(
-                  ShapeProperties.create(matrix, this.getX() + i * 20 + 1.0F, this.getY() + 1.0F, 19.0F, 20.0F)
+                  ShapeProperties.create(matrix, this.getX() + i * 20 + 1.0F, this.getY() + 1.0F, 20.0F, 20.0F)
                      .round(5.0F)
                      .color(ColorUtil.multAlpha(mcCol, 0.28F + 0.22F * prog))
                      .build()
@@ -129,7 +150,6 @@ public class HotBar extends AbstractDraggable {
       }
 
       long ti = HudProfiler.nano();
-      float offHandX = !offHand.isEmpty() ? this.getX() + (Objects.requireNonNull(mc.player).getMainArm().equals(HumanoidArm.RIGHT) ? -26 : 186) : Float.NaN;
       float hotbarY = this.getY() + 2;
       float hotbarX = this.getX();
       Matrix3x2f matrixSnapshot = new Matrix3x2f(context.pose());
@@ -143,9 +163,9 @@ public class HotBar extends AbstractDraggable {
                   for (int i = 0; i < 9; i++) {
                      ItemStack stack = (ItemStack)inventory.getNonEquipmentItems().get(i);
                      if (!stack.isEmpty()) {
-                        float popY = useSmooth ? smoothHb.getSlotPopOffset(i) : 0.0F;
+                        float popY = useSmooth ? Math.round(smoothHb.getSlotPopOffset(i)) : 0.0F;
                         context.pose().pushMatrix();
-                        context.pose().translate(hotbarX + i * 20 + 2.0F + 1.0F, hotbarY + 1.0F + popY);
+                        context.pose().translate(hotbarX + i * 20 + 3.0F, hotbarY + 1.0F + popY);
                         context.renderItem(stack, 0, 0);
                         context.renderItemDecorations(mc.font, stack, 0, 0);
                         if (maceEnabled && stack.is(net.minecraft.world.item.Items.MACE) && (!maceMod.onlyWhenHeld.isValue() || i == selectedSlot)) {
@@ -156,9 +176,8 @@ public class HotBar extends AbstractDraggable {
                   }
 
                   if (!offHand.isEmpty()) {
-                     HudStyleRenderer.drawPanel(context.pose(), offHandX - 2.0F, hotbarY - 2.0F, 22.0F, 22.0F, 6.5F);
                      context.pose().pushMatrix();
-                     context.pose().translate(offHandX + 1.0F, hotbarY + 1.0F);
+                     context.pose().translate(offHandX + 2.0F, hotbarY + 1.0F);
                      context.renderItem(offHand, 0, 0);
                      context.renderItemDecorations(mc.font, offHand, 0, 0);
                      if (maceEnabled && offHand.is(net.minecraft.world.item.Items.MACE)) {
@@ -174,11 +193,9 @@ public class HotBar extends AbstractDraggable {
          );
       HudProfiler.recordComponent("HB:Items", ti);
       long te = HudProfiler.nano();
-      if (!this.cachedIsSpectator && !this.cachedIsCreative) {
+      if (!this.cachedIsSpectator && !this.cachedIsCreative && !dev.nevervisuals.implement.features.modules.hud.HotBar.getInstance().getStatusBarsMode().isSelected("Default")) {
          this.drawExperienceBar(matrix);
       }
-
-      this.drawOverlayInfo(matrix);
       HudProfiler.recordComponent("HB:Overlay", te);
    }
 

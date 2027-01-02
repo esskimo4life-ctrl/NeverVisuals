@@ -191,7 +191,7 @@ public final class SubPages implements QuickImports {
 
       // 4. Custom picker if Custom is selected
       if (theme.preset.isSelected("Custom")) {
-         float settingsH = this.widgets.measureSettingsHeight(theme.settings());
+         float settingsH = this.widgets.measureSettingsHeight(theme.settings(), w - 20.0F);
          if (settingsH > 1.0F) {
             p.drawCard(matrix, x, curY, w, settingsH + 14.0F, false, false);
             this.widgets.renderSettings(matrix, theme.settings(), x + 10.0F, curY + 7.0F, w - 20.0F, p, mouseX, mouseY);
@@ -313,7 +313,7 @@ public final class SubPages implements QuickImports {
       }
 
       if (gps != null) {
-         float settingsH = this.widgets.measureSettingsHeight(gps.settings());
+         float settingsH = this.widgets.measureSettingsHeight(gps.settings(), w - 20.0F);
          if (settingsH > 1.0F) {
             curY += 4.0F;
             p.drawCard(matrix, x, curY, w, settingsH + 14.0F, false, false);

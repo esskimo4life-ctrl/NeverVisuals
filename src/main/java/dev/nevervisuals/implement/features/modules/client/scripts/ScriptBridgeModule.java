@@ -30,7 +30,7 @@ public final class ScriptBridgeModule extends Module {
    private boolean syncing = false;
 
    public ScriptBridgeModule(String scriptId, ScriptPresets.Preset preset, ScriptInstance instance) {
-      super("script_" + scriptId, ModuleCategory.CLIENT);
+      super("script_" + scriptId, ModuleCategory.SCRIPTS);
       this.scriptId = scriptId;
       this.preset = preset;
       this.instance = instance;
@@ -53,14 +53,26 @@ public final class ScriptBridgeModule extends Module {
    }
 
    @Override
+   public void setState(boolean state) {
+      // Allow toggling/downloading built-in scripts even outside a world (Main Menu)
+      super.setStateSilent(state);
+      if (state) {
+         this.activate();
+      } else {
+         this.deactivate();
+      }
+   }
+
+   @Override
    public String getVisibleName() {
-      if (this.instance != null && this.instance.name != null && !this.instance.name.isBlank()) {
+      if (this.instance != null && this.instance.name != null && !this.instance.name.isBlank()
+         && !this.instance.name.equalsIgnoreCase(this.scriptId)) {
          return this.instance.name;
       }
       if (this.preset != null) {
          return this.preset.title();
       }
-      return this.scriptId;
+      return this.scriptId.replace('_', ' ');
    }
 
    @Override
@@ -138,7 +150,7 @@ public final class ScriptBridgeModule extends Module {
       if (this.instance == null) {
          // Not yet installed built-in preset -> 1-click "Скачать" button
          built.add(
-            new ButtonSetting("Скачать", "Установить и включить готовый скрипт")
+            new ButtonSetting("setting.script.download.name", "setting.script.download.desc")
                .setButtonName("Скачать")
                .onClick(this::downloadAndEnable)
          );
@@ -159,12 +171,13 @@ public final class ScriptBridgeModule extends Module {
                case COLOR -> new ColorSetting(ss.name, ss.name)
                   .value(ss.colorValue);
             };
+            ui.literal();
             this.bindings.add(new SettingBinding(ss, ui));
             built.add(ui);
          }
 
          built.add(
-            new ButtonSetting("Перезагрузить", "Обновить скрипт с диска")
+            new ButtonSetting("setting.script.reload.name", "setting.script.reload.desc")
                .setButtonName("Обновить")
                .onClick(() -> {
                   if (this.instance != null) {
@@ -173,7 +186,7 @@ public final class ScriptBridgeModule extends Module {
                })
          );
          built.add(
-            new ButtonSetting("Удалить", "Удалить скрипт")
+            new ButtonSetting("setting.script.delete.name", "setting.script.delete.desc")
                .setButtonName("Удалить")
                .onClick(() -> {
                   if (this.instance != null) {
@@ -202,8 +215,12 @@ public final class ScriptBridgeModule extends Module {
             case SLIDER -> {
                if (ui instanceof ValueSetting vs) {
                   double val = vs.getValue();
-                  if (Math.abs(val - ss.numValue) > 1.0E-4) {
-                     ss.setNumClamped(val);
+                  // Snap to step & compare post-clamp value so state.json isn't rewritten 20x/sec!
+                  double step = ss.step > 0.0 ? ss.step : 0.01;
+                  double snapped = Math.max(ss.min, Math.min(ss.max, Math.round(val / step) * step));
+                  if (Math.abs(snapped - ss.numValue) > Math.max(1.0E-4, step * 0.25)) {
+                     ss.setNumClamped(snapped);
+                     vs.setValue((float)ss.numValue);
                      dirty = true;
                   }
                }

@@ -255,6 +255,26 @@ public class Souls extends Module {
             continue;
          }
          if (!soul.hasPlayerPose) {
+            // Non-player mob fallback: articulated ghostly humanoid silhouette (NEVER just orbs!)
+            float riseT = (float)Math.pow(t, 0.85);
+            float alpha = smoothstep(0.0F, 0.12F, t) * (1.0F - smoothstep(0.28F, 1.0F, t)) * 0.72F;
+            if (alpha <= 0.015F) {
+               continue;
+            }
+            double wy = soul.y + riseT * maxRise;
+            int tintRgb = this.resolveTint() & 0xFFFFFF;
+            double sec = (now - soul.startMs) * 0.001;
+            poseStack.pushPose();
+            poseStack.setIdentity();
+            poseStack.translate(soul.x - camPos.x, wy - camPos.y, soul.z - camPos.z);
+            final double sYaw = Math.toRadians(soul.yaw);
+            final double sScale = soul.height / 1.8;
+            collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(WHITE_TEX_ID), (pose, consumer) -> {
+               dev.nevervisuals.implement.features.modules.effects.killeffects.KillMeshHelper.emitGhostPlayerSilhouette(
+                  pose.pose(), consumer, 0.0, 0.0, 0.0, sYaw, sScale, tintRgb, 0xE8F8FF, alpha, sec
+               );
+            });
+            poseStack.popPose();
             continue;
          }
          PlayerModel model = soul.slim ? this.slimModel : this.wideModel;

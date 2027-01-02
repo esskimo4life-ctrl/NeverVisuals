@@ -110,7 +110,8 @@ public final class ScriptSpring {
                String k = key.tojstring();
                switch (k) {
                   case "value": return LuaValue.valueOf(ScriptSpring.this.value);
-                  case "target": return LuaValue.valueOf(ScriptSpring.this.target);
+                  case "goal":
+                  case "target_value": return LuaValue.valueOf(ScriptSpring.this.target);
                   case "velocity": return LuaValue.valueOf(ScriptSpring.this.velocity);
                   case "stiffness": return LuaValue.valueOf(ScriptSpring.this.stiffness);
                   case "damping": return LuaValue.valueOf(ScriptSpring.this.damping);

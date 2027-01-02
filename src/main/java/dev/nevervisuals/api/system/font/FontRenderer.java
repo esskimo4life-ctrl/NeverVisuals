@@ -32,6 +32,7 @@ import dev.nevervisuals.base.util.render.compat.GLCompat;
 import dev.nevervisuals.base.util.render.compat.GuiMatrixCompat;
 import dev.nevervisuals.base.util.render.compat.LegacyShaderProgram;
 import dev.nevervisuals.base.util.render.compat.RawShaderDraw;
+import dev.nevervisuals.core.Main;
 import dev.nevervisuals.core.perftest.HudProfiler;
 
 public class FontRenderer implements QuickImports {
@@ -326,12 +327,26 @@ public class FontRenderer implements QuickImports {
    }
 
    public void drawStringWithScroll(Object matrix, String text, double x, double y, float width, int color) {
-      String separation = "  |  ";
-      float textWidth = this.getStringWidth(text + separation);
-      if (textWidth - width < 10.0F) {
+      if (text == null || text.isEmpty()) {
+         return;
+      }
+      if (width <= 2.0F || this.getStringWidth(text) <= width) {
          this.drawString(matrix, text, x, y, color);
+         return;
+      }
+      String separation = "  |  ";
+      float scrollWidth = this.getStringWidth(text + separation);
+      var main = Main.getInstance();
+      var scissor = main != null ? main.getScissorManager() : null;
+      if (scissor != null) {
+         scissor.push(GuiMatrixCompat.positionMatrix(matrix), (float)x, (float)y - 2.0F, width, this.getStringHeight(text) + 6.0F);
+         try {
+            this.drawString(matrix, text + separation + text, x - MathUtil.textScrolling(scrollWidth), y, color);
+         } finally {
+            scissor.pop();
+         }
       } else {
-         this.drawString(matrix, text + separation + text, x - MathUtil.textScrolling(textWidth), y, color);
+         this.drawString(matrix, text + separation + text, x - MathUtil.textScrolling(scrollWidth), y, color);
       }
    }
 

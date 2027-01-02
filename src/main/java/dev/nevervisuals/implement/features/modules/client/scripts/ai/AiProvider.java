@@ -14,12 +14,12 @@ public enum AiProvider {
       true,
       false,
       List.of(
-         new ModelOpt("deepseek/deepseek-chat-v3-0324:free", "DeepSeek V3 (Free)"),
-         new ModelOpt("deepseek/deepseek-r1:free", "DeepSeek R1 (Free)"),
-         new ModelOpt("qwen/qwen-2.5-coder-32b-instruct:free", "Qwen Coder 32B (Free)"),
+         new ModelOpt("openrouter/free", "Auto Free (Best)"),
+         new ModelOpt("qwen/qwen3-coder:free", "Qwen3 Coder (Free)"),
+         new ModelOpt("deepseek/deepseek-r1-0528:free", "DeepSeek R1 (Free)"),
          new ModelOpt("deepseek/deepseek-chat", "DeepSeek V3"),
-         new ModelOpt("anthropic/claude-sonnet-4", "Claude Sonnet 4"),
-         new ModelOpt("openai/gpt-4.1-mini", "ChatGPT 4.1 Mini"),
+         new ModelOpt("anthropic/claude-sonnet-4.6", "Claude Sonnet 4.6"),
+         new ModelOpt("openai/gpt-5-mini", "GPT-5 Mini"),
          new ModelOpt("google/gemini-2.5-flash", "Gemini 2.5 Flash")
       )
    ),
@@ -31,7 +31,7 @@ public enum AiProvider {
       false,
       List.of(
          new ModelOpt("deepseek-chat", "DeepSeek V3"),
-         new ModelOpt("deepseek-reasoner", "DeepSeek R1")
+         new ModelOpt("deepseek-reasoner", "DeepSeek Reasoner")
       )
    ),
    GEMINI(
@@ -42,7 +42,8 @@ public enum AiProvider {
       false,
       List.of(
          new ModelOpt("gemini-2.5-flash", "Gemini 2.5 Flash"),
-         new ModelOpt("gemini-2.5-pro", "Gemini 2.5 Pro")
+         new ModelOpt("gemini-2.5-pro", "Gemini 2.5 Pro"),
+         new ModelOpt("gemini-2.5-flash-lite", "Gemini 2.5 Flash-Lite")
       )
    ),
    OPENAI(
@@ -52,9 +53,9 @@ public enum AiProvider {
       false,
       false,
       List.of(
-         new ModelOpt("gpt-4.1-mini", "GPT-4.1 Mini"),
-         new ModelOpt("gpt-4.1", "GPT-4.1"),
-         new ModelOpt("gpt-4o-mini", "GPT-4o Mini")
+         new ModelOpt("gpt-5-mini", "GPT-5 Mini"),
+         new ModelOpt("gpt-5", "GPT-5"),
+         new ModelOpt("gpt-4.1-mini", "GPT-4.1 Mini")
       )
    ),
    CLAUDE(
@@ -64,8 +65,8 @@ public enum AiProvider {
       false,
       true,
       List.of(
-         new ModelOpt("claude-sonnet-4-20250514", "Claude Sonnet 4"),
-         new ModelOpt("claude-3-5-haiku-20241022", "Claude 3.5 Haiku")
+         new ModelOpt("claude-sonnet-4-6", "Claude Sonnet 4.6"),
+         new ModelOpt("claude-haiku-4-5-20251001", "Claude Haiku 4.5")
       )
    ),
    GROQ(
@@ -76,18 +77,19 @@ public enum AiProvider {
       false,
       List.of(
          new ModelOpt("llama-3.3-70b-versatile", "Llama 3.3 70B (Free)"),
-         new ModelOpt("deepseek-r1-distill-llama-70b", "DeepSeek R1 70B (Free)"),
-         new ModelOpt("qwen-qwq-32b", "Qwen QwQ 32B (Free)")
+         new ModelOpt("qwen/qwen3-32b", "Qwen3 32B (Free)"),
+         new ModelOpt("meta-llama/llama-4-scout-17b-16e-instruct", "Llama 4 Scout (Free)"),
+         new ModelOpt("openai/gpt-oss-120b", "GPT-OSS 120B (Free)")
       )
    ),
    LOCAL(
       "Локальный",
-      "http://127.0.0.1:1234/v1/chat/completions",
-      "http://127.0.0.1:1234",
+      "http://127.0.0.1:11434/v1/chat/completions",
+      "http://127.0.0.1:11434",
       false,
       false,
       List.of(
-         new ModelOpt("local-model", "LM Studio / Ollama")
+         new ModelOpt("local-model", "Авто / Локальная")
       )
    );
 

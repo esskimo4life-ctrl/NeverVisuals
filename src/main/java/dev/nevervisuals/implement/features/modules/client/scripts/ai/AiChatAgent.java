@@ -33,6 +33,10 @@ public final class AiChatAgent {
    private static final AiChatAgent INSTANCE = new AiChatAgent();
 
    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
+   private final HttpClient localHttp = HttpClient.newBuilder()
+      .version(HttpClient.Version.HTTP_1_1)
+      .connectTimeout(Duration.ofSeconds(15))
+      .build();
    private final Map<AiProvider, List<ChatEntry>> histories = new EnumMap<>(AiProvider.class);
 
    private volatile boolean busy = false;
@@ -172,26 +176,56 @@ public final class AiChatAgent {
             }
          }
       } catch (Exception e) {
-         getHistory(provider).add(new ChatEntry(false, "Ошибка " + provider.label + ": " + e.getMessage(), null, true));
+         String msg = friendlyErrorMessage(provider, e);
+         getHistory(provider).add(new ChatEntry(false, msg, null, true));
       } finally {
          this.busy = false;
          this.statusLabel = "";
       }
    }
 
+   private static String friendlyErrorMessage(AiProvider provider, Throwable e) {
+      Throwable cur = e;
+      while (cur.getCause() != null && cur.getCause() != cur) {
+         cur = cur.getCause();
+      }
+      if (cur instanceof java.net.ConnectException) {
+         if (provider == AiProvider.LOCAL) {
+            return "Не удалось подключиться к локальному серверу (" + AiAuthManager.getInstance().getLocalEndpoint()
+               + "). Убедись, что Ollama / LM Studio / llama.cpp запущен и слушает этот порт.";
+         }
+         return "Нет соединения с " + provider.label + ".";
+      }
+      if (cur instanceof java.net.http.HttpTimeoutException) {
+         return "Таймаут ответа от " + provider.label + " (модель слишком долго думает).";
+      }
+      String m = cur.getMessage();
+      if (m == null || m.isBlank()) {
+         m = cur.getClass().getSimpleName();
+      }
+      return "Ошибка " + provider.label + ": " + m;
+   }
+
    private String callProvider(
       AiProvider provider, String endpoint, String apiKey, String model, String systemPrompt, List<JsonObject> msgs
    ) throws Exception {
+      boolean isLocal = provider == AiProvider.LOCAL;
+      boolean isOllamaNative = isLocal && endpoint.endsWith("/api/chat");
+      boolean isOpenAiReasoning = provider == AiProvider.OPENAI
+         && (model.startsWith("gpt-5") || model.startsWith("o1") || model.startsWith("o3") || model.startsWith("o4"));
+
       JsonObject body = new JsonObject();
       body.addProperty("model", model);
-      body.addProperty("temperature", 0.35);
+      if (!isOpenAiReasoning) {
+         body.addProperty("temperature", 0.35);
+      }
 
       HttpRequest.Builder rb = HttpRequest.newBuilder(URI.create(endpoint))
          .header("Content-Type", "application/json")
-         .timeout(Duration.ofSeconds(50));
+         .timeout(Duration.ofSeconds(isLocal ? 180 : 90));
 
       if (provider.anthropicFormat) {
-         body.addProperty("max_tokens", 2048);
+         body.addProperty("max_tokens", 4096);
          body.addProperty("system", systemPrompt);
          JsonArray arr = new JsonArray();
          for (JsonObject m : msgs) arr.add(m);
@@ -206,8 +240,14 @@ public final class AiChatAgent {
          arr.add(sys);
          for (JsonObject m : msgs) arr.add(m);
          body.add("messages", arr);
-         body.addProperty("max_tokens", 2048);
-         if (provider != AiProvider.LOCAL && !apiKey.isBlank()) {
+         if (isOllamaNative) {
+            body.addProperty("stream", false);
+         } else if (isOpenAiReasoning) {
+            body.addProperty("max_completion_tokens", 4096);
+         } else {
+            body.addProperty("max_tokens", 4096);
+         }
+         if (apiKey != null && !apiKey.isBlank()) {
             rb.header("Authorization", "Bearer " + apiKey);
          }
          if (provider == AiProvider.OPENROUTER) {
@@ -217,12 +257,20 @@ public final class AiChatAgent {
       }
 
       rb.POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(body), StandardCharsets.UTF_8));
-      HttpResponse<String> resp = this.http.send(rb.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+      HttpClient client = isLocal ? this.localHttp : this.http;
+      HttpResponse<String> resp = client.send(rb.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
       if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-         throw new RuntimeException("HTTP " + resp.statusCode() + ": " + shorten(resp.body(), 200));
+         throw new RuntimeException("HTTP " + resp.statusCode() + ": " + shorten(resp.body(), 220));
       }
 
       JsonObject json = JsonParser.parseString(resp.body()).getAsJsonObject();
+      if (json.has("error") && !json.get("error").isJsonNull()) {
+         var errEl = json.get("error");
+         String errTxt = errEl.isJsonObject() && errEl.getAsJsonObject().has("message")
+            ? errEl.getAsJsonObject().get("message").getAsString()
+            : errEl.toString();
+         throw new RuntimeException(shorten(errTxt, 220));
+      }
       if (provider.anthropicFormat) {
          JsonArray content = json.getAsJsonArray("content");
          if (content != null && !content.isEmpty()) {
@@ -230,11 +278,29 @@ public final class AiChatAgent {
          }
          return "";
       }
+      // Native Ollama /api/chat format
+      if (json.has("message") && json.get("message").isJsonObject()) {
+         JsonObject msg = json.getAsJsonObject("message");
+         if (msg.has("content") && !msg.get("content").isJsonNull()) {
+            return msg.get("content").getAsString();
+         }
+      }
+      // Standard OpenAI chat/completions format
       JsonArray choices = json.getAsJsonArray("choices");
       if (choices != null && !choices.isEmpty()) {
          JsonObject msg = choices.get(0).getAsJsonObject().getAsJsonObject("message");
-         if (msg != null && msg.has("content") && !msg.get("content").isJsonNull()) {
-            return msg.get("content").getAsString();
+         if (msg != null) {
+            if (msg.has("content") && !msg.get("content").isJsonNull()) {
+               String c = msg.get("content").getAsString();
+               if (!c.isBlank()) return c;
+            }
+            // Fallback for reasoning models that put code or exhausted tokens in reasoning_content
+            String rKey = msg.has("reasoning_content") ? "reasoning_content" : (msg.has("reasoning") ? "reasoning" : null);
+            if (rKey != null && !msg.get(rKey).isJsonNull()) {
+               String rc = msg.get(rKey).getAsString();
+               if (CODE_FENCE.matcher(rc).find()) return rc;
+               if (!rc.isBlank()) return "Модель израсходовала лимит токенов на размышления. Попробуй другую модель или упрости запрос.";
+            }
          }
       }
       return "";

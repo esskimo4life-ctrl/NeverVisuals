@@ -164,6 +164,16 @@ public class EmoteEditorScreen extends NeverStyledScreen {
          }
          moves.add(mv0);
          moves.add(mv1);
+         if (this.loopCustom) {
+            JsonObject mv2 = new JsonObject();
+            mv2.addProperty("tick", this.durationTicks);
+            for (int i = 0; i < BONES.length; i++) {
+               JsonObject p2 = new JsonObject();
+               p2.addProperty("pitch", 0); p2.addProperty("yaw", 0); p2.addProperty("roll", 0);
+               mv2.add(BONES[i], p2);
+            }
+            moves.add(mv2);
+         }
          emote.add("moves", moves);
          root.add("emote", emote);
          Files.writeString(new File(dir, id + ".json").toPath(), GSON.toJson(root), StandardCharsets.UTF_8);

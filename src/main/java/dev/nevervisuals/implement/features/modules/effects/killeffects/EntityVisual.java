@@ -28,7 +28,8 @@ record EntityVisual(
       long startedAtNanos
    ) {
       boolean supported = switch (mode) {
-         case BUS, LIGHTNING, BURN, FREEZE, BALLOON, SINGULARITY, PIANO, METEOR, TORNADO, SAKURA, SLASH, SHATTER, GRAVE, TRAIN, TOILET -> true;
+         case BUS, LIGHTNING, BURN, FREEZE, BALLOON, SINGULARITY, PIANO, METEOR, TORNADO, SAKURA, SLASH, SHATTER, GRAVE, TRAIN, TOILET,
+              BLOOD_NOVA, DIVINE_WRATH, COFFIN, END_PORTAL, UFO, ANVIL_DROP, ORBITAL_STRIKE, DARK_GRASP, DRAGON_SWOOP -> true;
          default -> false; // SPIRIT uses GhostPlayerSprite instead
       };
       if (!supported) {
@@ -431,6 +432,79 @@ record EntityVisual(
             } else {
                return;
             }
+         }
+         case BLOOD_NOVA -> {
+            double u = ShahedTiming.smooth(0.0, 0.36, t);
+            dy = Math.sin(u * Math.PI) * 0.55 - 0.15 * u;
+            pitchDeg = 28.0 * u;
+            scaleX = scaleY = scaleZ = 1.0 - ShahedTiming.smooth(0.28, 0.72, t);
+         }
+         case DIVINE_WRATH, ORBITAL_STRIKE -> {
+            double impactAt = mode == KillEffectMode.DIVINE_WRATH ? 0.26 : 0.28;
+            if (t < impactAt) {
+               double p = t / impactAt;
+               dy = p * 0.45;
+               yawSpinDeg = p * 90.0;
+            } else {
+               double u = Math.min(1.0, (t - impactAt) / 0.25);
+               scaleX = scaleY = scaleZ = 1.0 - u;
+               dy = 0.45 * (1.0 - u);
+            }
+         }
+         case COFFIN -> {
+            double fade = 1.0 - ShahedTiming.smooth(0.05, 0.25, t);
+            dy = 0.45 * ShahedTiming.smooth(0.0, 0.20, t);
+            pitchDeg = 75.0 * ShahedTiming.smooth(0.0, 0.20, t);
+            scaleX = scaleY = scaleZ = fade;
+         }
+         case END_PORTAL -> {
+            double drag = ShahedTiming.smooth(0.20, 0.80, t);
+            dy = 0.25 * Math.sin(drag * Math.PI * 0.5) - drag * 1.45;
+            yawSpinDeg = drag * 320.0;
+            pitchDeg = drag * 22.0;
+            scaleX = scaleY = scaleZ = 1.0 - ShahedTiming.smooth(0.62, 0.86, t);
+         }
+         case UFO -> {
+            if (t < 0.20) {
+               dy = 0.0;
+            } else if (t < 0.78) {
+               double bt = (t - 0.20) / 0.58;
+               dy = bt * 3.85;
+               yawSpinDeg = bt * 480.0;
+               double sh = 1.0 - ShahedTiming.smooth(0.72, 1.0, bt);
+               scaleX = scaleY = scaleZ = sh;
+            } else {
+               return;
+            }
+         }
+         case ANVIL_DROP -> {
+            double impactAt = 0.30;
+            if (t >= impactAt) {
+               double u = Math.min(1.0, (t - impactAt) / 0.14);
+               scaleY = Math.max(0.14, 1.0 - 0.86 * u);
+               scaleX = scaleZ = 1.0 + 0.32 * u;
+               double fade = 1.0 - ShahedTiming.smooth(0.68, 0.96, t);
+               scaleX *= fade; scaleZ *= fade; scaleY *= fade;
+            }
+         }
+         case DARK_GRASP -> {
+            double rise = ShahedTiming.smooth(0.10, 0.36, t);
+            double pull = ShahedTiming.smooth(0.52, 0.80, t);
+            double clamp = ShahedTiming.smooth(0.32, 0.50, t);
+            dy = rise * 0.48 - pull * 1.75;
+            scaleX = scaleZ = 1.0 - clamp * 0.16;
+            double fade = 1.0 - ShahedTiming.smooth(0.66, 0.84, t);
+            scaleX *= fade; scaleY *= fade; scaleZ *= fade;
+         }
+         case DRAGON_SWOOP -> {
+            double u = ShahedTiming.smooth(0.32, 0.78, t);
+            double ex = Math.sin(this.viewYaw);
+            double ez = Math.cos(this.viewYaw);
+            dx = -ex * u * 3.2;
+            dz = -ez * u * 3.2;
+            dy = Math.sin(u * Math.PI) * 1.65;
+            pitchDeg = u * 240.0;
+            scaleX = scaleY = scaleZ = 1.0 - ShahedTiming.smooth(0.45, 0.95, t);
          }
          default -> {
          }

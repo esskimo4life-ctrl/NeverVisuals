@@ -65,7 +65,7 @@ public final class GuiSharedState {
    }
 
    public static boolean isGeneralSettingsModule(Module m) {
-      return isClientSettingsModule(m) && !(m instanceof Theme) && !(m instanceof Gps);
+      return isClientSettingsModule(m) && !(m instanceof Theme) && !(m instanceof Gps) && !(m instanceof MacroManager);
    }
 
    public List<NavTab> buildTabs(boolean includeFavorites) {
@@ -78,6 +78,15 @@ public final class GuiSharedState {
             tabs.add(new NavTab("cat:" + cat.getIdentifier(), cat.getLocalizedName(), TabKind.CATEGORY, cat));
          }
       }
+      if (Main.getInstance().getModuleProvider() != null) {
+         java.util.Set<String> seenCustom = new java.util.HashSet<>();
+         for (Module m : Main.getInstance().getModuleProvider().getModules()) {
+            Category c = m.getCategory();
+            if (c != null && !(c instanceof ModuleCategory) && seenCustom.add(c.getIdentifier())) {
+               tabs.add(new NavTab("cat:" + c.getIdentifier(), c.getLocalizedName(), TabKind.CATEGORY, c));
+            }
+         }
+      }
       return tabs;
    }
 
@@ -87,7 +96,7 @@ public final class GuiSharedState {
       }
       int count = 0;
       for (Module m : Main.getInstance().getModuleProvider().getModules()) {
-         if (!m.isEnabled()) {
+         if (!m.isEnabled() || !m.isVisible()) {
             continue;
          }
          if (tab.kind() == TabKind.FAVORITES) {
@@ -119,6 +128,9 @@ public final class GuiSharedState {
       List<Module> starts = new ArrayList<>();
       List<Module> contains = new ArrayList<>();
       for (Module m : Main.getInstance().getModuleProvider().getModules()) {
+         if (!m.isVisible()) {
+            continue;
+         }
          if (!q.isEmpty()) {
             String n = m.getVisibleName() != null ? m.getVisibleName().toLowerCase(Locale.ROOT) : "";
             String raw = m.getIdentifier() != null ? m.getIdentifier().toLowerCase(Locale.ROOT) : "";
@@ -155,7 +167,7 @@ public final class GuiSharedState {
          return result;
       }
       for (Module m : Main.getInstance().getModuleProvider().getModules()) {
-         if (isGeneralSettingsModule(m)) {
+         if (m.isVisible() && isGeneralSettingsModule(m)) {
             result.add(m);
          }
       }

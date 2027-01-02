@@ -8,6 +8,12 @@ public class ModuleDescription {
       String descKey = moduleName;
       if (moduleName != null && moduleName.endsWith(".name")) {
          descKey = moduleName.substring(0, moduleName.length() - 5) + ".desc";
+      } else if (moduleName != null && !moduleName.isEmpty() && !moduleName.contains(".")) {
+         String fallbackKey = "module." + moduleName.toLowerCase(java.util.Locale.ROOT) + ".desc";
+         String fallbackDesc = localizationManager.get(fallbackKey);
+         if (!fallbackDesc.equals(fallbackKey)) {
+            return fallbackDesc;
+         }
       }
 
       String localizedDescription = localizationManager.get(descKey);

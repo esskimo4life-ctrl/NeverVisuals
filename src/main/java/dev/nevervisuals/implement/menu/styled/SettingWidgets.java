@@ -33,6 +33,9 @@ public final class SettingWidgets implements QuickImports {
    private static final int[] HUE_COLORS = new int[]{
       0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0xFF0000FF, 0xFFFF00FF, 0xFFFF0000
    };
+   private static final int[] PRESET_COLORS = new int[]{
+      0xFFFFFFFF, 0xFF7B61FF, 0xFF38BDF8, 0xFF4ADE80, 0xFFFACC15, 0xFFFF4D6D
+   };
 
    private final Set<Setting> expandedGroups = new HashSet<>();
    private final Set<Setting> expandedDropdowns = new HashSet<>();
@@ -160,7 +163,7 @@ public final class SettingWidgets implements QuickImports {
          float h = 18.0F;
          if (this.expandedDropdowns.contains(sel) && sel.getList() != null) {
             int count = sel.getList().size();
-            h += ((count + 2) / 3) * 18.0F + 3.0F;
+            h += ((count + 1) / 2) * 18.0F + 3.0F;
          }
          return h;
       }
@@ -173,10 +176,10 @@ public final class SettingWidgets implements QuickImports {
          return h;
       }
       if (s instanceof ColorSetting cs) {
-         return this.openColorSetting == cs ? 88.0F : 18.0F;
+         return this.openColorSetting == cs ? 104.0F : 18.0F;
       }
       if (s instanceof MultiColorSetting mcs) {
-         return this.openMultiColorSetting == mcs ? 92.0F : 19.0F;
+         return this.openMultiColorSetting == mcs ? 108.0F : 19.0F;
       }
       if (s instanceof GroupSetting gs) {
          float h = 18.0F;
@@ -212,8 +215,8 @@ public final class SettingWidgets implements QuickImports {
    private float renderSetting(
       Object matrix, Setting s, float x, float y, float w, UiPalette p, int mouseX, int mouseY
    ) {
-      FontRenderer labelFont = Fonts.getSize(12, Fonts.Type.INTER_BOLD);
-      FontRenderer smallFont = Fonts.getSize(11, Fonts.Type.INTER_BOLD);
+      FontRenderer labelFont = Fonts.getSize(11, Fonts.Type.INTER_BOLD);
+      FontRenderer smallFont = Fonts.getSize(10, Fonts.Type.INTER_BOLD);
       String name = s.getName();
 
       if (s instanceof BooleanSetting bs) {
@@ -321,7 +324,7 @@ public final class SettingWidgets implements QuickImports {
          float used = 18.0F;
          if (open && raw != null) {
             if (!raw.isEmpty()) {
-               int columns = Math.min(3, raw.size());
+               int columns = Math.min(2, raw.size());
                float step = (w + 3.0F) / columns;
                for (int i = 0; i < raw.size(); i++) {
                   String option = raw.get(i);
@@ -337,7 +340,7 @@ public final class SettingWidgets implements QuickImports {
                   smallFont.drawStringWithScroll(matrix, label, left + 5, top + 4, step - 13, active ? UiPalette.contrastText(p.accent) : p.textSecondary);
                   this.hitAreas.add(new HitArea(left, top, step - 3, 15, ACT_SELECT_OPT, sel, option));
                }
-               return used + ((raw.size() + 2) / 3) * 18.0F + 3.0F;
+               return used + ((raw.size() + 1) / 2) * 18.0F + 3.0F;
             }
             float optY = y + 17.0F;
             p.drawControl(matrix, x + 4.0F, optY, w - 4.0F, raw.size() * 13.0F + 2.0F, 7.0F, false);
@@ -411,7 +414,7 @@ public final class SettingWidgets implements QuickImports {
          this.hitAreas.add(new HitArea(x, y, w, 16.0F, ACT_COLOR_TOGGLE, cs, null));
          if (this.openColorSetting == cs) {
             this.renderInlineColorPicker(matrix, cs, x, y + 18.0F, w, p);
-            return 88.0F;
+            return 104.0F;
          }
          return 18.0F;
       }
@@ -437,7 +440,7 @@ public final class SettingWidgets implements QuickImports {
          if (this.openMultiColorSetting == mcs && !list.isEmpty()) {
             int idx = Math.max(0, Math.min(this.activeMultiColorIndex, list.size() - 1));
             this.renderInlineColorPicker(matrix, list.get(idx), x, y + 19.0F, w, p);
-            return 92.0F;
+            return 108.0F;
          }
          return 19.0F;
       }
@@ -476,7 +479,7 @@ public final class SettingWidgets implements QuickImports {
          p.drawControl(matrix, x + w - kw, y + 1.5F, kw, 13.5F, 4.0F, listening);
          smallFont.drawCenteredInRow(matrix, keyLabel, x + w - kw, y + 1.5F, kw, 13.5F, listening ? p.accent : p.textPrimary);
          this.hitAreas.add(new HitArea(x + w - kw, y + 1.0F, kw, 15.0F, ACT_BIND, bs, null));
-         return 17.0F;
+         return 18.0F;
       }
 
       if (s instanceof ButtonSetting btn) {
@@ -499,10 +502,10 @@ public final class SettingWidgets implements QuickImports {
             smallFont.drawCenteredInRow(matrix, btnLabel, x, y + 1.5F, w, 14.0F, p.textPrimary);
             this.hitAreas.add(new HitArea(x, y + 1.5F, w, 14.0F, ACT_BUTTON, btn, null));
          }
-         return 17.0F;
+         return 18.0F;
       }
 
-      return 17.0F;
+      return 18.0F;
    }
 
    private void renderInlineColorPicker(Object matrix, ColorSetting cs, float x, float y, float w, UiPalette p) {
@@ -553,6 +556,24 @@ public final class SettingWidgets implements QuickImports {
       float ax = x + Math.max(0.0F, Math.min(w - 3.0F, cs.getAlpha() * w - 1.5F));
       rectangle.render(ShapeProperties.create(matrix, ax, alphaY - 1.0F, 3.0F, 8.0F).round(1.5F).color(0xFFFFFFFF).build());
       this.hitAreas.add(new HitArea(x, alphaY - 1.0F, w, 8.0F, ACT_COLOR_ALPHA, cs, new float[]{x, alphaY, w, 6.0F}));
+
+      float presetY = y + svH + 22.0F;
+      float gap = 3.0F;
+      float swW = (w - gap * (PRESET_COLORS.length - 1)) / PRESET_COLORS.length;
+      for (int i = 0; i < PRESET_COLORS.length; i++) {
+         int pc = PRESET_COLORS[i];
+         float px = x + i * (swW + gap);
+         boolean active = (cs.getColor() & 0xFFFFFF) == (pc & 0xFFFFFF);
+         rectangle.render(
+            ShapeProperties.create(matrix, px, presetY, swW, 11.0F)
+               .round(3.0F)
+               .thickness(active ? 1.0F : 0.6F)
+               .outlineColor(active ? p.accent : p.ctrlBorder)
+               .color(pc)
+               .build()
+         );
+         this.hitAreas.add(new HitArea(px, presetY, swW, 11.0F, ACT_COLOR_PRESET, cs, pc));
+      }
    }
 
    public boolean mouseClicked(double mouseX, double mouseY, int button) {
@@ -660,6 +681,11 @@ public final class SettingWidgets implements QuickImports {
             case ACT_COLOR_ALPHA -> {
                float[] b = (float[])area.extra;
                this.startColorDrag((ColorSetting)area.payload, 3, b[0], b[1], b[2], b[3], mouseX, mouseY);
+               return true;
+            }
+            case ACT_COLOR_PRESET -> {
+               ColorSetting cs = (ColorSetting)area.payload;
+               cs.setColor((Integer)area.extra);
                return true;
             }
             case ACT_GROUP_EXPAND -> {
@@ -776,6 +802,20 @@ public final class SettingWidgets implements QuickImports {
          String cur = this.focusedText.getText() != null ? this.focusedText.getText() : "";
          if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER) {
             this.focusedText = null;
+            return true;
+         }
+         if (keyCode == GLFW.GLFW_KEY_V && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
+            if (mc != null && mc.keyboardHandler != null) {
+               String clip = mc.keyboardHandler.getClipboard();
+               if (clip != null && !clip.isEmpty()) {
+                  String clean = clip.replace("\r", "").replace("\n", " ");
+                  String next = cur + clean;
+                  if (next.length() > this.focusedText.getMax()) {
+                     next = next.substring(0, this.focusedText.getMax());
+                  }
+                  this.focusedText.setText(next);
+               }
+            }
             return true;
          }
          if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !cur.isEmpty()) {

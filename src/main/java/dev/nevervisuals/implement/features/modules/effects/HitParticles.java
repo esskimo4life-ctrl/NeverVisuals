@@ -163,6 +163,10 @@ public class HitParticles extends Module implements IParticleModule {
       return this.damageColor.getColor();
    }
 
+   public MultiSelectSetting getMode() {
+      return this.mode;
+   }
+
    private String getRandomMode() {
       List<String> selected = this.mode.getSelected();
       int allowedCount = 0;

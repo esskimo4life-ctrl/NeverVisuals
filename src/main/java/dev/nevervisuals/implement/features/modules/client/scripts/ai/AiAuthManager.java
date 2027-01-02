@@ -36,12 +36,18 @@ public final class AiAuthManager {
    private static final AiAuthManager INSTANCE = new AiAuthManager();
 
    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(12)).build();
+   private final HttpClient localHttp = HttpClient.newBuilder()
+      .version(HttpClient.Version.HTTP_1_1)
+      .connectTimeout(Duration.ofSeconds(6))
+      .build();
    private final Map<AiProvider, String> apiKeys = new EnumMap<>(AiProvider.class);
    private final Map<AiProvider, String> selectedModels = new EnumMap<>(AiProvider.class);
 
    private AiProvider activeProvider = AiProvider.OPENROUTER;
-   private String localEndpoint = "http://127.0.0.1:1234/v1/chat/completions";
-   private String localModel = "qwen2.5-coder";
+   private String localEndpoint = "http://127.0.0.1:11434/v1/chat/completions";
+   private String localModel = "local-model";
+   private volatile java.util.List<String> discoveredLocalModels = java.util.List.of();
+   private volatile String localDiscoveryStatus = "";
    private boolean loaded = false;
 
    // OpenRouter PKCE OAuth state
@@ -185,7 +191,15 @@ public final class AiAuthManager {
 
    public void cycleModel(AiProvider p) {
       ensureLoaded();
-      if (p == AiProvider.LOCAL || p.models.size() <= 1) return;
+      if (p == AiProvider.LOCAL) {
+         java.util.List<String> list = this.discoveredLocalModels;
+         if (list.isEmpty()) return;
+         int idx = list.indexOf(this.localModel);
+         this.localModel = list.get((idx + 1) % list.size());
+         save();
+         return;
+      }
+      if (p.models.size() <= 1) return;
       String cur = getSelectedModelId(p);
       int idx = 0;
       for (int i = 0; i < p.models.size(); i++) {
@@ -206,13 +220,124 @@ public final class AiAuthManager {
    public void setLocalEndpoint(String url) {
       ensureLoaded();
       String s = url != null ? url.trim() : "";
-      if (!s.isEmpty()) {
-         if (!s.endsWith("/chat/completions")) {
-            s = s.endsWith("/") ? s + "v1/chat/completions" : (s.endsWith("/v1") ? s + "/chat/completions" : s + "/v1/chat/completions");
-         }
-         this.localEndpoint = s;
+      if (s.isEmpty()) {
+         this.localEndpoint = "http://127.0.0.1:11434/v1/chat/completions";
          save();
+         return;
       }
+      if (!s.startsWith("http://") && !s.startsWith("https://")) {
+         s = "http://" + s;
+      }
+      while (s.endsWith("/")) {
+         s = s.substring(0, s.length() - 1);
+      }
+      if (s.endsWith("/chat/completions") || s.endsWith("/api/chat")) {
+         // Already a full chat endpoint
+      } else if (s.endsWith("/v1")) {
+         s = s + "/chat/completions";
+      } else {
+         s = s + "/v1/chat/completions";
+      }
+      this.localEndpoint = s;
+      save();
+   }
+
+   public void applyLocalPreset(String preset) {
+      ensureLoaded();
+      String ep = switch (preset == null ? "" : preset.toLowerCase(java.util.Locale.ROOT)) {
+         case "lmstudio" -> "http://127.0.0.1:1234/v1/chat/completions";
+         case "llamacpp" -> "http://127.0.0.1:8080/v1/chat/completions";
+         case "jan" -> "http://127.0.0.1:1337/v1/chat/completions";
+         default -> "http://127.0.0.1:11434/v1/chat/completions"; // ollama
+      };
+      this.localEndpoint = ep;
+      save();
+   }
+
+   public java.util.List<String> getDiscoveredLocalModels() {
+      return this.discoveredLocalModels;
+   }
+
+   public String getLocalDiscoveryStatus() {
+      return this.localDiscoveryStatus;
+   }
+
+   private static String extractBaseOrigin(String endpoint) {
+      try {
+         URI u = URI.create(endpoint);
+         int port = u.getPort();
+         return u.getScheme() + "://" + u.getHost() + (port > 0 ? ":" + port : "");
+      } catch (Exception e) {
+         return "http://127.0.0.1:11434";
+      }
+   }
+
+   public void discoverLocalModelsAsync() {
+      ensureLoaded();
+      final String base = extractBaseOrigin(this.localEndpoint);
+      this.localDiscoveryStatus = "Поиск моделей...";
+      Thread t = new Thread(() -> {
+         java.util.List<String> found = new java.util.ArrayList<>();
+         String lastErr = null;
+         // 1) OpenAI-compatible /v1/models (LM Studio, llama.cpp, Jan, Ollama >=0.1.24)
+         try {
+            HttpRequest.Builder rb = HttpRequest.newBuilder(URI.create(base + "/v1/models"))
+               .timeout(Duration.ofSeconds(6))
+               .GET();
+            String key = getApiKey(AiProvider.LOCAL);
+            if (!key.isBlank()) rb.header("Authorization", "Bearer " + key);
+            HttpResponse<String> resp = this.localHttp.send(rb.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
+               JsonObject json = JsonParser.parseString(resp.body()).getAsJsonObject();
+               if (json.has("data") && json.get("data").isJsonArray()) {
+                  for (var el : json.getAsJsonArray("data")) {
+                     if (el.isJsonObject() && el.getAsJsonObject().has("id")) {
+                        String id = el.getAsJsonObject().get("id").getAsString().trim();
+                        if (!id.isEmpty() && !found.contains(id)) found.add(id);
+                     }
+                  }
+               }
+            }
+         } catch (Exception e) {
+            lastErr = e.getClass().getSimpleName();
+         }
+         // 2) Fallback: native Ollama /api/tags
+         if (found.isEmpty()) {
+            try {
+               HttpRequest req = HttpRequest.newBuilder(URI.create(base + "/api/tags"))
+                  .timeout(Duration.ofSeconds(6))
+                  .GET()
+                  .build();
+               HttpResponse<String> resp = this.localHttp.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+               if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
+                  JsonObject json = JsonParser.parseString(resp.body()).getAsJsonObject();
+                  if (json.has("models") && json.get("models").isJsonArray()) {
+                     for (var el : json.getAsJsonArray("models")) {
+                        if (el.isJsonObject() && el.getAsJsonObject().has("name")) {
+                           String name = el.getAsJsonObject().get("name").getAsString().trim();
+                           if (!name.isEmpty() && !found.contains(name)) found.add(name);
+                        }
+                     }
+                  }
+               }
+            } catch (Exception e) {
+               lastErr = e.getClass().getSimpleName();
+            }
+         }
+         if (!found.isEmpty()) {
+            this.discoveredLocalModels = java.util.List.copyOf(found);
+            if (this.localModel == null || this.localModel.isBlank() || "local-model".equals(this.localModel) || !found.contains(this.localModel)) {
+               this.localModel = found.get(0);
+               save();
+            }
+            this.localDiscoveryStatus = "Найдено моделей: " + found.size();
+         } else {
+            this.discoveredLocalModels = java.util.List.of();
+            this.localDiscoveryStatus = "Нет связи с " + base + (lastErr != null ? " (" + lastErr + ")" : "");
+         }
+      }, "NV-LocalAI-Discover");
+      t.setDaemon(true);
+      t.start();
    }
 
    public String getLocalModel() {
