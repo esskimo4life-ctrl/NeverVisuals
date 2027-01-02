@@ -302,7 +302,7 @@ public final class BentoDockClickGui implements QuickImports {
       }
 
       FontRenderer verFont = Fonts.getSize(9, Fonts.Type.INTER_DEFAULT);
-      verFont.drawLeftInRow(matrix, "v1.1.47", tileX + tileS + 7.0F, sy + 22.0F, 12.0F, p.textMuted);
+      verFont.drawLeftInRow(matrix, "v1.1.48", tileX + tileS + 7.0F, sy + 22.0F, 12.0F, p.textMuted);
 
       rectangle.render(ShapeProperties.create(matrix, sx + 10.0F, sy + BRAND_H, SIDEBAR_W - 20.0F, 0.65F).color(p.divider).build());
 

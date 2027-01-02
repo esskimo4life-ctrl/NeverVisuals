@@ -327,6 +327,12 @@ public final class Studio3DStage {
          if (showWeapon) {
             renderRealMinecraftWeapon(mc, this.previewWeapon);
          }
+         // BackItems preview: render a diamond sword strapped cleanly across the back in Studio!
+         dev.nevervisuals.implement.features.modules.cosmetics.BackItems backMod =
+            dev.nevervisuals.implement.features.modules.cosmetics.BackItems.getInstance();
+         if (backMod != null && backMod.isEnabled() && !"Выкл".equals(backMod.weaponMode.getSelected())) {
+            renderStudioBackItem(mc, backMod);
+         }
 
          // PASS 3A: Opaque solid 3D Cosmetics (Hats, Halo, Cubic Pet, Weapon Charm)
          LegacyShaderProgram pc2 = LegacyShaderProgram.bind(POS_COL_KEY);
@@ -463,33 +469,59 @@ public final class Studio3DStage {
       WEAPON_MAT.set(RARM_MAT).translate(0.0F, -9.2F * px, 2.8F * px);
 
       // Rotate real vanilla item quad (oriented diagonally in XY plane) into right hand grip
-      // Per-weapon natural attachment anchor (hilt/guard/collar/rail/shaft)
+      // Per-weapon natural attachment anchor matching vanilla 16x16 pixel coords centered at [-0.5..+0.5]
       return switch (weapon) {
          case AXE -> {
             WEAPON_MAT.rotateX(-0.35F).rotateY(-1.57F).rotateZ(-0.55F).scale(0.86F, 0.86F, 0.86F);
-            yield new float[]{-0.04F, -0.14F, 0.02F};
+            yield new float[]{-0.094F, -0.094F, 0.0F}; // pixel (6.5, 6.5)
          }
          case BOW -> {
             WEAPON_MAT.translate(0.0F, 0.08F, 0.14F).rotateY(-1.57F).rotateZ(0.25F).scale(0.88F, 0.88F, 0.88F);
-            yield new float[]{-0.10F, -0.18F, 0.03F};
+            yield new float[]{-0.156F, -0.156F, 0.0F}; // pixel (5.5, 5.5)
          }
          case CROSSBOW -> {
             WEAPON_MAT.translate(0.0F, 0.06F, 0.16F).rotateX(1.38F).rotateZ(0.78F).scale(0.82F, 0.82F, 0.82F);
-            yield new float[]{0.06F, -0.06F, -0.03F};
+            yield new float[]{-0.094F, -0.094F, 0.0F}; // pixel (6.5, 6.5)
          }
          case MACE -> {
             WEAPON_MAT.rotateX(-0.35F).rotateY(-1.57F).rotateZ(-0.48F).scale(0.95F, 0.95F, 0.95F);
-            yield new float[]{-0.02F, -0.12F, 0.02F};
+            yield new float[]{-0.031F, -0.031F, 0.0F}; // pixel (7.5, 7.5)
          }
          case TRIDENT -> {
             WEAPON_MAT.rotateX(-0.28F).rotateY(-1.57F).rotateZ(-0.58F).scale(0.96F, 0.96F, 0.96F);
-            yield new float[]{-0.08F, -0.16F, 0.02F};
+            yield new float[]{0.0F, -0.12F, 0.0F}; // trident shaft center
          }
          default -> { // SWORD
             WEAPON_MAT.rotateX(-0.32F).rotateY(-1.57F).rotateZ(-0.62F).scale(0.88F, 0.88F, 0.88F);
-            yield new float[]{-0.18F, -0.22F, 0.02F};
+            yield new float[]{-0.219F, -0.219F, 0.0F}; // pixel (4.5, 4.5) crossguard
          }
       };
+   }
+
+   private void renderStudioBackItem(Minecraft mc, dev.nevervisuals.implement.features.modules.cosmetics.BackItems backMod) {
+      if (mc.getItemModelResolver() == null) {
+         return;
+      }
+      Matrix4f saved = new Matrix4f(WEAPON_MAT);
+      try {
+         String wm = backMod.weaponMode.getSelected();
+         PreviewWeapon pw = switch (wm) {
+            case "Топор" -> PreviewWeapon.AXE;
+            case "Булава" -> PreviewWeapon.MACE;
+            case "Трезубец" -> PreviewWeapon.TRIDENT;
+            case "Лук" -> PreviewWeapon.BOW;
+            case "Арбалет" -> PreviewWeapon.CROSSBOW;
+            default -> PreviewWeapon.SWORD;
+         };
+         float zBack = -(0.155F + backMod.offsetZ.getValue());
+         float sc = 0.72F * backMod.scale.getValue();
+         String orient = backMod.orientation.getSelected();
+         float rotZ = "Слева направо".equals(orient) ? 1.5708F : ("Вертикально".equals(orient) ? 0.7854F : 0.0F);
+         WEAPON_MAT.set(BODY_MAT).translate(0.0F, 0.34F, zBack).rotateZ(rotZ).scale(sc, sc, sc);
+         renderRealMinecraftWeapon(mc, pw);
+      } finally {
+         WEAPON_MAT.set(saved);
+      }
    }
 
    private void buildStudioFloor(BufferBuilder vb, boolean duel, float mainX, float mainZ, float dummyX, float dummyZ) {
@@ -562,7 +594,7 @@ public final class Studio3DStage {
          return;
       }
 
-      // 3 & 4. Cape and Wings are rendered 1:1 with REAL CapeCloth & WingsMesh in renderTexturedCapeAndWings()
+      // 3 & 4. Cape and realistic textured Wings are rendered 1:1 in renderTexturedCapeAndWings()
 
       // 5. Cubic 3D Pet beside player
       Pet pet = Pet.getInstance();
@@ -596,14 +628,14 @@ public final class Studio3DStage {
       // 6. 1:1 Weapon Charm attached to the real Minecraft weapon
       WeaponCharms wc = WeaponCharms.getInstance();
       if (wc != null && wc.isEnabled()) {
-         float cs = wc.scale.getValue() * 0.115F;
+         float cs = wc.scale.getValue() * 0.095F;
          boolean showChain = wc.showChain.isValue();
          List<WeaponCharmRenderer.Box> ring = WeaponCharmRenderer.getRingBoxes();
          List<WeaponCharmRenderer.Box> charm = WeaponCharmRenderer.getCharmBoxes(wc.charm.getSelected());
 
          // Transform charm anchor point from WEAPON_MAT space into world space so charm always hangs straight down (Y-up)
          Vector3f worldAnchor = WEAPON_MAT.transformPosition(charmAnchor[0], charmAnchor[1], charmAnchor[2], new Vector3f());
-         TMP.identity().translate(worldAnchor.x, worldAnchor.y + wc.offsetY.getValue() * 0.55F, worldAnchor.z);
+         TMP.identity().translate(worldAnchor.x, worldAnchor.y + wc.offsetY.getValue(), worldAnchor.z);
          if (showChain) {
             Matrix4f rMat = new Matrix4f(TMP).scale(cs, cs, cs);
             for (WeaponCharmRenderer.Box b : ring) {
@@ -704,66 +736,27 @@ public final class Studio3DStage {
          }
       }
 
-      // Exact 1:1 in-game sculpted WingsMesh parented directly to animated BODY_MAT!
+      // Realistic painted & curved anatomical Wings rendered 1:1 with in-game NeverWingsMesh!
       Wings wings = Wings.getInstance();
       if (wings != null && wings.isEnabled()) {
-         dev.nevervisuals.base.util.render.cosmetics.WingStyle ws =
-            dev.nevervisuals.base.util.render.cosmetics.WingStyle.byName(wings.style.getSelected());
-         int texId = resolveGlTexId(mc, ws.texture());
+         int texId = resolveGlTexId(mc, wings.resolveTexture());
          if (texId > 0) {
-            float sz = wings.size.getValue();
-            int tint = wings.rainbow.isValue()
-               ? ColorUtil.rainbow(8, 0, 0.72F, 1.0F, 1.0F)
-               : wings.color.getColor();
-            float flapPhase = this.animTime * wings.flapSpeed.getValue() * 0.45F;
-            float flap = Mth.sin(flapPhase * 6.283185F);
-            com.mojang.blaze3d.vertex.PoseStack ps = new com.mojang.blaze3d.vertex.PoseStack();
-            ps.last().pose().set(BODY_MAT).scale(1.0F, -1.0F, -1.0F);
+            float flapPhase = this.animTime * wings.flapSpeed.getValue() * 0.40F;
             dev.nevervisuals.base.util.render.cosmetics.WingAnimator.Pose wp =
                new dev.nevervisuals.base.util.render.cosmetics.WingAnimator.Pose(
-                  0.78F,
-                  24.0F + flap * 4.0F,
-                  18.0F,
-                  22.0F,
-                  42.0F + flap * 6.0F,
-                  18.0F,
-                  flapPhase,
-                  0.32F,
-                  0.12F,
-                  this.animTime,
-                  0.25F
+                  0.78F, 20.0F, 18.0F, 12.0F, 28.0F, 16.0F, flapPhase, 0.18F, 0.12F, this.animTime, 0.25F
                );
-            dev.nevervisuals.base.util.render.cosmetics.WingsMesh mesh =
-               new dev.nevervisuals.base.util.render.cosmetics.WingsMesh(wp, sz, false);
-
-            // Alpha-cutout opaque feather pass (zero depth-buffer seam artifacts!)
-            currentAlphaCutout = 0.5F;
+            currentAlphaCutout = 0.35F;
             GL11.glDisable(GL11.GL_BLEND);
-            bindTexturedShader(texId, GL11.GL_NEAREST);
+            bindTexturedShader(texId, GL11.GL_LINEAR);
             BufferBuilder wb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            StudioTexConsumer sink = new StudioTexConsumer(wb);
-            mesh.emit(ps.last(), sink, tint | 0xFF000000, 15728880, 0, ws);
+            dev.nevervisuals.base.util.render.cosmetics.NeverWingsMesh.emitStudio(
+               BODY_MAT, wb, wings.style.getSelected(), wp, wings.size.getValue(), wings.resolveTint()
+            );
             MeshData wm = wb.build();
             if (wm != null) RawShaderDraw.drawWithoutClearing(wm);
             GL11.glEnable(GL11.GL_BLEND);
             currentAlphaCutout = 0.003F;
-
-            if (wings.glow.isValue()) {
-               Identifier glowId = Identifier.fromNamespaceAndPath("nevervisuals", "textures/cosmetics/wings/" + ws.id() + "_glow.png");
-               int gTex = resolveGlTexId(mc, glowId);
-               if (gTex > 0) {
-                  GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-                  GL11.glDepthMask(false);
-                  bindTexturedShader(gTex, GL11.GL_LINEAR);
-                  BufferBuilder wgb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-                  StudioTexConsumer gSink = new StudioTexConsumer(wgb);
-                  mesh.emit(ps.last(), gSink, tint | 0xFF000000, 15728880, 0, ws);
-                  MeshData wgm = wgb.build();
-                  if (wgm != null) RawShaderDraw.drawWithoutClearing(wgm);
-                  GL11.glDepthMask(true);
-                  GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-               }
-            }
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
          }
       }

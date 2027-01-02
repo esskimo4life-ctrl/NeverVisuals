@@ -313,7 +313,7 @@ public final class ScriptMcpServer {
       res.add("capabilities", caps);
       JsonObject info = new JsonObject();
       info.addProperty("name", "NeverVisuals-Scripts");
-      info.addProperty("version", "1.1.47");
+      info.addProperty("version", "1.1.48");
       res.add("serverInfo", info);
       return res;
    }

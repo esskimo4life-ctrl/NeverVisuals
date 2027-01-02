@@ -133,11 +133,11 @@ public class NeverStudioScreen extends Screen implements QuickImports {
       if (wings != null) {
          for (String st : wings.style.getList()) {
             int col = switch (st) {
-               case "Phoenix" -> 0xFFF97316;
-               case "Void" -> 0xFF8B5CF6;
-               case "Frost" -> 0xFF67E8F9;
-               case "Demon" -> 0xFFDC2626;
-               default -> 0xFF93C5FD;
+               case "Ворон" -> 0xFF374151;
+               case "Орёл" -> 0xFFB48A5A;
+               case "Феникс" -> 0xFFDC6824;
+               case "Дракон" -> 0xFF6B2A2A;
+               default -> 0xFFE5EAF4;
             };
             this.allCards.add(new StyleCard(CosCategory.WINGS, st, st, col));
          }
@@ -212,6 +212,7 @@ public class NeverStudioScreen extends Screen implements QuickImports {
       addIfPresent(Hats.getInstance());
       addIfPresent(Halo.getInstance());
       addIfPresent(Wings.getInstance());
+      addIfPresent(dev.nevervisuals.implement.features.modules.cosmetics.BackItems.getInstance());
       addIfPresent(Cape.getInstance());
       addIfPresent(Pet.getInstance());
       addIfPresent(WeaponCharms.getInstance());

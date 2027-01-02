@@ -126,6 +126,7 @@ public class ModuleRepository {
          new SeeInvisibles(),
          new ShulkerViewer(),
          new dev.nevervisuals.implement.features.modules.visuals.SmoothUI(),
+         new dev.nevervisuals.implement.features.modules.visuals.SmoothChat(),
          new dev.nevervisuals.implement.features.modules.visuals.StyleHub(),
          new dev.nevervisuals.implement.features.modules.visuals.SwingEditor(),
          new TargetRender(),
@@ -167,6 +168,7 @@ public class ModuleRepository {
          new WorldTheme(),
 
          // COSMETICS
+         new dev.nevervisuals.implement.features.modules.cosmetics.BackItems(),
          new Cape(),
          new dev.nevervisuals.implement.features.modules.cosmetics.CustomTotem(),
          new dev.nevervisuals.implement.features.modules.cosmetics.EmoteEditor(),

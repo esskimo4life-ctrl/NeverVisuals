@@ -24,15 +24,16 @@ import dev.nevervisuals.api.repository.friend.FriendUtils;
 import dev.nevervisuals.base.QuickImports;
 import dev.nevervisuals.base.util.color.ColorUtil;
 import dev.nevervisuals.base.util.entity.VisibleUtils;
+import dev.nevervisuals.base.util.render.cosmetics.BackItemsRenderer;
 import dev.nevervisuals.base.util.render.cosmetics.CapeCloth;
 import dev.nevervisuals.base.util.render.cosmetics.CosmeticStyleData;
 import dev.nevervisuals.base.util.render.cosmetics.Geo;
 import dev.nevervisuals.base.util.render.cosmetics.HaloMesh;
 import dev.nevervisuals.base.util.render.cosmetics.HatMesh;
+import dev.nevervisuals.base.util.render.cosmetics.NeverWingsMesh;
 import dev.nevervisuals.base.util.render.cosmetics.PetWalker;
 import dev.nevervisuals.base.util.render.cosmetics.WingAnimator;
-import dev.nevervisuals.base.util.render.cosmetics.WingStyle;
-import dev.nevervisuals.base.util.render.cosmetics.WingsMesh;
+import dev.nevervisuals.implement.features.modules.cosmetics.BackItems;
 import dev.nevervisuals.implement.features.modules.cosmetics.Cape;
 import dev.nevervisuals.implement.features.modules.cosmetics.FakePlayerEntity;
 import dev.nevervisuals.implement.features.modules.cosmetics.Halo;
@@ -65,6 +66,9 @@ public class NeverCosmeticsFeatureRenderer extends RenderLayer<AvatarRenderState
       boolean isSelf = mc.player != null && state.id == mc.player.getId();
       boolean isFake = target instanceof FakePlayerEntity;
       boolean isFriend = !isSelf && !isFake && FriendUtils.isFriend(target);
+
+      BackItemsRenderer.render(matrices, queue, light, state, target, this.getParentModel(), isSelf, isFake, isFriend);
+
       if (!isSelf && !isFriend && !isFake) {
          return;
       }
@@ -229,28 +233,20 @@ public class NeverCosmeticsFeatureRenderer extends RenderLayer<AvatarRenderState
       Wings wings,
       Vec3 cam
    ) {
-      CosmeticStyleData data = wings.toCosmeticData();
       WingAnimator.Pose pose = WingAnimator.update(player, state);
       boolean chestplate = !state.chestEquipment.isEmpty();
-      WingStyle style = WingStyle.byName(wings.style.getSelected());
-      int tint = data.tint(0.0F);
+      String styleName = wings.style.getSelected();
+      int tint = wings.resolveTint();
       float sz = wings.size.getValue();
+      Identifier tex = wings.resolveTexture();
 
       matrices.pushPose();
       this.getParentModel().body.translateAndRotate(matrices);
       queue.submitCustomGeometry(
          matrices,
-         RenderTypes.entityCutout(style.texture()),
-         (p, vc) -> new WingsMesh(pose, sz, chestplate).emit(p, vc, tint, light, overlay, style)
+         RenderTypes.entityCutoutNoCull(tex),
+         (p, vc) -> NeverWingsMesh.emitWorld(p, vc, styleName, pose, sz, chestplate, tint, light, overlay)
       );
-      if (wings.glow.isValue()) {
-         Identifier glowTex = Identifier.fromNamespaceAndPath("nevervisuals", "textures/cosmetics/wings/" + style.id() + "_glow.png");
-         queue.submitCustomGeometry(
-            matrices,
-            RenderTypes.entityTranslucentEmissive(glowTex),
-            (p, vc) -> new WingsMesh(pose, sz, chestplate).emit(p, vc, tint, 15728880, overlay, style)
-         );
-      }
       matrices.popPose();
    }
 

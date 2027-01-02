@@ -14,6 +14,7 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.model.ItemTransform;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -28,6 +29,7 @@ import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 /**
  * 1:1 3D voxel weapon charm renderer with dark-iron curved collar ring, silver U-clasp,
@@ -79,6 +81,78 @@ public final class WeaponCharmRenderer {
       return MESH_CACHE.computeIfAbsent(name == null ? "Дракончик" : name, WeaponCharmRenderer::buildCharmMesh);
    }
 
+   private static final ItemTransform HANDHELD_1P = new ItemTransform(
+      new Vector3f(0.0F, -90.0F, 25.0F), new Vector3f(1.13F / 16.0F, 3.2F / 16.0F, 1.13F / 16.0F), new Vector3f(0.68F, 0.68F, 0.68F)
+   );
+   private static final ItemTransform HANDHELD_3P = new ItemTransform(
+      new Vector3f(0.0F, -90.0F, 55.0F), new Vector3f(0.0F, 4.0F / 16.0F, 0.5F / 16.0F), new Vector3f(0.85F, 0.85F, 0.85F)
+   );
+   private static final ItemTransform MACE_1P = new ItemTransform(
+      new Vector3f(0.0F, -90.0F, 25.0F), new Vector3f(0.0F, 3.0F / 16.0F, 0.8F / 16.0F), new Vector3f(0.9F, 0.9F, 0.9F)
+   );
+   private static final ItemTransform MACE_3P = new ItemTransform(
+      new Vector3f(0.0F, -90.0F, 55.0F), new Vector3f(0.0F, 4.0F / 16.0F, 1.0F / 16.0F), new Vector3f(1.0F, 1.0F, 1.0F)
+   );
+   private static final ItemTransform BOW_1P = HANDHELD_1P;
+   private static final ItemTransform BOW_3P = new ItemTransform(
+      new Vector3f(-80.0F, 260.0F, -40.0F), new Vector3f(-1.0F / 16.0F, -2.0F / 16.0F, 2.5F / 16.0F), new Vector3f(0.9F, 0.9F, 0.9F)
+   );
+   private static final ItemTransform CROSSBOW_1P = new ItemTransform(
+      new Vector3f(-90.0F, 0.0F, -55.0F), new Vector3f(1.13F / 16.0F, 3.2F / 16.0F, 1.13F / 16.0F), new Vector3f(0.68F, 0.68F, 0.68F)
+   );
+   private static final ItemTransform CROSSBOW_3P = new ItemTransform(
+      new Vector3f(-90.0F, 0.0F, -60.0F), new Vector3f(2.0F / 16.0F, 0.1F / 16.0F, -3.0F / 16.0F), new Vector3f(0.9F, 0.9F, 0.9F)
+   );
+   private static final ItemTransform TRIDENT_1P = new ItemTransform(
+      new Vector3f(0.0F, -90.0F, 25.0F), new Vector3f(-3.0F / 16.0F, 17.0F / 16.0F, 1.0F / 16.0F), new Vector3f(1.0F, 1.0F, 1.0F)
+   );
+   private static final ItemTransform TRIDENT_3P = new ItemTransform(
+      new Vector3f(0.0F, 60.0F, 0.0F), new Vector3f(11.0F / 16.0F, 17.0F / 16.0F, -2.0F / 16.0F), new Vector3f(1.0F, 1.0F, 1.0F)
+   );
+
+   /**
+    * Computes the exact weapon-surface attachment point using Minecraft 1.21.11's own ItemTransform math.
+    * Eliminates all floating offsets in both 1st person and 3rd person.
+    */
+   private static Vector3f computeAnchor(WeaponType type, boolean firstPerson, boolean leftHand, boolean crossbowCharged, float userOffsetY) {
+      ItemTransform tr = switch (type) {
+         case SWORD, AXE -> firstPerson ? HANDHELD_1P : HANDHELD_3P;
+         case MACE -> firstPerson ? MACE_1P : MACE_3P;
+         case BOW -> firstPerson ? BOW_1P : BOW_3P;
+         case CROSSBOW -> firstPerson ? CROSSBOW_1P : CROSSBOW_3P;
+         case TRIDENT -> firstPerson ? TRIDENT_1P : TRIDENT_3P;
+      };
+      // Model-space [0..1] pixel coordinate directly on weapon hilt / guard / shaft / riser
+      float lx;
+      float ly;
+      float lz = 0.5F;
+      if (type == WeaponType.TRIDENT) {
+         // TridentModel pole runs (0, 2/16..27/16, 0) inverted by TridentSpecialRenderer scale(1, -1, -1)
+         PoseStack tmp = new PoseStack();
+         tr.apply(leftHand, tmp.last());
+         tmp.scale(1.0F, -1.0F, -1.0F);
+         // y = 7.5px sits right on the pole just below the prongs / above the grip
+         Vector3f out = new Vector3f(0.0F, 7.5F / 16.0F, 0.0F);
+         tmp.last().pose().transformPosition(out);
+         out.y += userOffsetY;
+         return out;
+      }
+      switch (type) {
+         case SWORD -> { lx = 4.5F / 16.0F; ly = 4.5F / 16.0F; }
+         case AXE -> { lx = 6.5F / 16.0F; ly = 6.5F / 16.0F; }
+         case MACE -> { lx = 7.5F / 16.0F; ly = 7.5F / 16.0F; }
+         case BOW -> { lx = 5.5F / 16.0F; ly = 5.5F / 16.0F; }
+         case CROSSBOW -> { lx = (crossbowCharged ? 7.5F : 6.5F) / 16.0F; ly = 6.5F / 16.0F; }
+         default -> { lx = 0.5F; ly = 0.5F; }
+      }
+      PoseStack tmp = new PoseStack();
+      tr.apply(leftHand, tmp.last());
+      Vector3f out = new Vector3f(lx, ly, lz);
+      tmp.last().pose().transformPosition(out);
+      out.y += userOffsetY;
+      return out;
+   }
+
    public static void renderInHand(
       LivingEntity entity,
       ItemStack stack,
@@ -108,74 +182,14 @@ public final class WeaponCharmRenderer {
       }
 
       boolean rightHand = displayContext == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
+      boolean leftHand = !rightHand;
       float side = rightHand ? 1.0F : -1.0F;
+      boolean charged = type == WeaponType.CROSSBOW && CrossbowItem.isCharged(stack);
 
-      float yOff = mod.offsetY.getValue();
-      float ax;
-      float ay;
-      float az;
-      switch (type) {
-         case SWORD -> {
-            // Hangs cleanly from the crossguard / pommel base
-            ax = -0.055F * side;
-            ay = 0.085F + yOff;
-            az = 0.045F;
-         }
-         case AXE -> {
-            // Collar right underneath the axe head
-            ax = -0.045F * side;
-            ay = 0.135F + yOff;
-            az = 0.035F;
-         }
-         case BOW -> {
-            // Lower grip / riser, smoothly tracking draw tension
-            float draw = player.isUsingItem() && player.getUsedItemHand() == hand
-               ? Math.min(1.0F, player.getTicksUsingItem() / 20.0F) : 0.0F;
-            ax = -0.032F * side;
-            ay = 0.065F - draw * 0.025F + yOff;
-            az = 0.048F;
-         }
-         case CROSSBOW -> {
-            boolean charged = CrossbowItem.isCharged(stack);
-            boolean charging = player.isUsingItem() && player.getUsedItemHand() == hand && !charged;
-            if (charged) {
-               // Side rail / stock hook when crossbow is held horizontally
-               ax = 0.115F * side;
-               ay = 0.105F + yOff;
-               az = -0.075F;
-            } else if (charging) {
-               ax = 0.055F * side;
-               ay = 0.090F + yOff;
-               az = -0.040F;
-            } else {
-               ax = 0.045F * side;
-               ay = 0.095F + yOff;
-               az = -0.030F;
-            }
-         }
-         case MACE -> {
-            // Metal collar right below the heavy mace head
-            ax = -0.042F * side;
-            ay = 0.140F + yOff;
-            az = 0.038F;
-         }
-         case TRIDENT -> {
-            // Grip ring on the trident shaft; shifts smoothly when raised to throw
-            boolean aiming = player.isUsingItem() && player.getUsedItemHand() == hand;
-            if (aiming) {
-               ax = -0.020F * side;
-               ay = 0.060F + yOff;
-               az = 0.055F;
-            } else {
-               ax = -0.026F * side;
-               ay = 0.110F + yOff;
-               az = 0.025F;
-            }
-         }
-         default -> {
-            return;
-         }
-      }
+      Vector3f anchor = computeAnchor(type, true, leftHand, charged, mod.offsetY.getValue());
+      float ax = anchor.x;
+      float ay = anchor.y;
+      float az = anchor.z;
 
       if (STATES.size() > 64) {
          STATES.clear();
@@ -184,7 +198,7 @@ public final class WeaponCharmRenderer {
       PendulumState st = STATES.computeIfAbsent(key, h -> new PendulumState());
       updatePhysics(st, player, swingProgress, side, mod.swingPhysics.isValue());
 
-      float s = mod.scale.getValue() * 0.115F;
+      float s = mod.scale.getValue() * 0.095F;
       boolean showChain = mod.showChain.isValue();
       List<Box> boxes = getCharmBoxes(mod.charm.getSelected());
       int lit = LightTexture.pack(Math.max(12, LightTexture.block(light)), Math.max(12, LightTexture.sky(light)));
@@ -258,20 +272,13 @@ public final class WeaponCharmRenderer {
       }
 
       boolean rightHand = arm == HumanoidArm.RIGHT;
+      boolean leftHand = !rightHand;
       float side = rightHand ? 1.0F : -1.0F;
-      float yOff3 = mod.offsetY.getValue();
-      float ax;
-      float ay;
-      float az;
-      switch (type) {
-         case SWORD -> { ax = -0.02F * side; ay = 0.095F + yOff3; az = 0.115F; }
-         case AXE -> { ax = -0.015F * side; ay = 0.145F + yOff3; az = 0.130F; }
-         case BOW -> { ax = -0.035F * side; ay = 0.075F + yOff3; az = 0.095F; }
-         case CROSSBOW -> { ax = 0.085F * side; ay = 0.110F + yOff3; az = -0.055F; }
-         case MACE -> { ax = -0.015F * side; ay = 0.155F + yOff3; az = 0.125F; }
-         case TRIDENT -> { ax = -0.020F * side; ay = 0.125F + yOff3; az = 0.110F; }
-         default -> { return; }
-      }
+      boolean charged = type == WeaponType.CROSSBOW && CrossbowItem.isCharged(stack);
+      Vector3f anchor = computeAnchor(type, false, leftHand, charged, mod.offsetY.getValue());
+      float ax = anchor.x;
+      float ay = anchor.y;
+      float az = anchor.z;
 
       if (STATES.size() > 64) {
          STATES.clear();
@@ -280,7 +287,7 @@ public final class WeaponCharmRenderer {
       PendulumState st = STATES.computeIfAbsent(key, h -> new PendulumState());
       updatePhysics(st, player, state.attackTime, side, mod.swingPhysics.isValue());
 
-      float s = mod.scale.getValue() * 0.105F;
+      float s = mod.scale.getValue() * 0.095F;
       boolean showChain = mod.showChain.isValue();
       List<Box> boxes = getCharmBoxes(mod.charm.getSelected());
       int lit = LightTexture.pack(Math.max(10, LightTexture.block(light)), Math.max(10, LightTexture.sky(light)));
@@ -369,17 +376,17 @@ public final class WeaponCharmRenderer {
       int darkIron = 0xFF2B2E38;
       int midIron  = 0xFF3E4352;
       int segs = 8;
-      float rx = 0.28F;
-      float ry = 0.34F;
+      float rx = 0.21F;
+      float ry = 0.22F;
       for (int i = 0; i < segs; i++) {
          double a = Math.PI * 2.0 * i / segs;
          float cx = (float)Math.cos(a) * rx;
-         float cy = (float)Math.sin(a) * ry + 0.14F;
+         float cy = (float)Math.sin(a) * ry + 0.06F;
          int col = (i & 1) == 0 ? darkIron : midIron;
-         add(ring, cx - 0.085F, cy - 0.085F, -0.08F, cx + 0.085F, cy + 0.085F, 0.08F, col);
+         add(ring, cx - 0.075F, cy - 0.075F, -0.075F, cx + 0.075F, cy + 0.075F, 0.075F, col);
       }
       // Small lower eyelet link joining the ring to the silver clasp
-      add(ring, -0.08F, -0.34F, -0.08F, 0.08F, -0.16F, 0.08F, midIron);
+      add(ring, -0.075F, -0.26F, -0.075F, 0.075F, -0.10F, 0.075F, midIron);
       return ring;
    }
 

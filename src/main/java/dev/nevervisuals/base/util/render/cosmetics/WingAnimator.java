@@ -140,23 +140,28 @@ public final class WingAnimator {
          tFlutter = 0.0F;
       } else {
          float walk = Math.min(1.0F, horizontal / 0.28F);
-         tSpread = 0.38F - walk * 0.26F;
-         tLift = 26.0F + walk * 10.0F;
-         tSweep = 18.0F + walk * 8.0F;
-         tElbow = 18.0F;
-         tWrist = 72.0F + walk * 40.0F;
-         tTilt = 20.0F + walk * 12.0F;
-         tAmp = 0.0F;
-         tFreq = 1.0F;
-         tFlutter = 0.12F + walk * 0.35F;
+         tSpread = 0.62F - walk * 0.14F;
+         tLift = 20.0F + walk * 8.0F;
+         tSweep = 16.0F + walk * 10.0F;
+         tElbow = 12.0F;
+         tWrist = 32.0F + walk * 24.0F;
+         tTilt = 16.0F + walk * 10.0F;
+         tAmp = 0.14F + walk * 0.08F;
+         tFreq = 0.65F + walk * 0.35F;
+         tFlutter = 0.16F + walk * 0.30F;
          float cycle = (time * 0.08F + s.seed * 7.0F) % 1.0F;
          float stretch = smooth(0.9F, 0.94F, cycle) * (1.0F - smooth(0.975F, 1.0F, cycle)) * (1.0F - walk);
-         tSpread += stretch * 0.62F;
-         tLift -= stretch * 14.0F;
-         tWrist -= stretch * 66.0F;
-         tElbow -= stretch * 14.0F;
-         tAmp = stretch * 0.25F;
-         tFreq = 1.1F;
+         tSpread += stretch * 0.36F;
+         tLift -= stretch * 10.0F;
+         tWrist -= stretch * 28.0F;
+         tElbow -= stretch * 8.0F;
+         tAmp = Math.max(tAmp, stretch * 0.28F);
+         tFreq = Math.max(tFreq, 0.95F);
+      }
+
+      var wingsMod = dev.nevervisuals.implement.features.modules.cosmetics.Wings.getInstance();
+      if (wingsMod != null) {
+         tFreq *= wingsMod.flapSpeed.getValue();
       }
 
       if (advance) {
